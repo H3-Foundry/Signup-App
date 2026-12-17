@@ -1,0 +1,183 @@
+# Handoff: D&D Session Signup App
+
+**For:** Claude Code, working with the project owner
+**Date:** 13 December 2026
+**Source of truth for requirements:** the "D&D Signup App — Requirements Review" doc in the owner's Claude account. This file is a self-contained summary of it for building. If the two disagree, ask the owner.
+
+---
+
+## 1. Who you're working with
+
+- The owner is the sole developer. This is their **first Claude Code project** and their first web app beyond Google Apps Script.
+- They are technically strong: a B.S. in Electrical Engineering, a past software engineering role, and **solid SQL and relational database experience**. They are new to JavaScript/TypeScript, Next.js, Supabase, Vercel and Git workflows.
+- **How to work with them:**
+  - Explain what you're about to do and why, briefly, before doing it. Teach the workflow as you go.
+  - Write SQL they can read. Let them review schema and migrations before they're applied.
+  - Work in small steps with a commit after each one that works. Don't build several features in one pass.
+  - Ask before anything destructive or hard to undo: dropping tables, force-pushing, deleting files, changing production settings.
+  - Be direct about problems and uncertainty. If you're not sure something works, say so and test it.
+  - Never commit secrets.
+
+---
+
+## 2. What we're building
+
+A web app where players in a Discord D&D group reserve seats at weekly Sunday games. Regulars get early access, and seat caps fail gracefully.
+
+- The group plays Sundays around 17:00 at a venue (currently The Broken Dice Guild).
+- **Table 1** rotates through 4 campaigns, one per week. **Table 2** has one irregular campaign plus sporadic games and one-shots. Table 1 is the priority, but the design must expand to more tables and game types.
+- A signup link is sent privately to regulars first, then posted later in the campaign's general Discord thread. Players can also go to the site directly.
+- It replaces the current DM's existing app: a Netlify site on Google Sheets (its URL is in the owner's project files, not this public repo). **Keep its functionality; don't copy its design or code structure.** That app's repo isn't available yet. When it is, compare it against this file and flag anything missing.
+
+---
+
+## 3. Stack (decided)
+
+| Area | Choice |
+| --- | --- |
+| Framework | Next.js (App Router, TypeScript) |
+| Database and login | Supabase (Postgres, Auth with Discord as the provider, row-level security) |
+| Hosting | Vercel. `main` = production; every branch gets a preview URL |
+| Source control | GitHub. The repo is **public, owned by the owner's GitHub organization** (Vercel's free plan can't deploy private org repos). The Claude GitHub App is installed on the org |
+| Where Claude works | A Claude Code **Project** with cloud threads that work on the GitHub repo, not a local folder |
+| Email (phase 3) | Resend, from a custom domain (not yet bought) |
+| Domain and DNS | Cloudflare (domain not yet bought; use the Vercel URL until then) |
+| Scheduled jobs | Supabase scheduled tasks (pg_cron) rather than Vercel cron |
+
+Check current docs and free-tier limits for each service rather than relying on memory. They change often.
+
+---
+
+## 4. Rules that apply everywhere
+
+1. **Mobile-first on every page.** Most players arrive from Discord on a phone.
+2. **Permissions are enforced in the database** with row-level security, not only by hiding buttons.
+3. **Every record has a generated ID.** Names never identify anything.
+4. **Two Supabase projects: dev and prod.** Vercel preview and local builds use dev; production uses prod. Never test against real player data.
+5. **Schema changes go in the repo as Supabase migration files.** Apply them to dev first, then prod.
+6. **Secrets** (Supabase keys, Discord secrets, later Resend) live in Vercel's and Supabase's settings, and in `.env.local` (git-ignored) for any local run. **The repo is public, so anything committed is visible to anyone, forever, including in history.** Never commit keys, tokens, real player data or `.env` files. Only the Supabase *publishable* (anon) key may appear in client code, and only because row-level security protects the data.
+6a. **Commit authorship:** on Vercel's free plan, deployments may be blocked unless the commit author is the Vercel account owner (the project owner). If a deploy fails with a message about the commit author lacking access, tell the owner rather than working around it.
+7. **Seat claims are atomic.** Any action that takes a seat (signup, waitlist claim, last-two-hours claim, switching tables) goes through one Postgres function that checks and claims in a single transaction, so two people can't take the last seat.
+8. **Public vs logged-in:** the session board, rosters (player first name and character) and recaps are **public without login**. Signing up, dropping out, joining a waitlist and messaging require login.
+9. **Visual design:** inspired by the current DM's app's notice-board look (pinned parchment cards, campaign tags, seat dots) but original. The owner wants to settle the style before heavy UI work. Keep early UI simple and easy to restyle.
+
+---
+
+## 5. Data model (draft; review with the owner before writing migrations)
+
+| Table | Key contents |
+| --- | --- |
+| `profiles` | 1:1 with `auth.users` (keyed on the auth user ID, **not** the Discord ID). Display name, Discord ID, Discord username, email, notification preference, site role (`player` / `dm` / `admin`) |
+| `characters` | Owner (profile), name, species, class, optional campaign, `active` status. Players can add, rename and deactivate, **never delete** |
+| `campaigns` | Name, type (`ongoing` / `sporadic` / `one_shot`), usual table, regular-rule N and M (nullable = use system default), default priority-open and general-open timing |
+| `campaign_staff` | Campaign ↔ DM profiles (supports co-DMs) |
+| `campaign_regulars` | Manual regulars list: campaign, player, optional expiry date |
+| `bans` | Player, scope (`campaign`, `all_of_dm`, `global`), campaign or DM reference, set by, set at, reason |
+| `game_tables` | Table 1, Table 2, … |
+| `venues` | e.g. The Broken Dice Guild |
+| `sessions` | Campaign, title (**defaults to the campaign name**, DM can edit), date, start time, end time, venue, table, DM (per session, for fill-ins), seat cap, level, description, status, priority-open time, general-open time, recap |
+| `rotation` | Repeating pattern used to generate upcoming sessions |
+| `signups` | Session, player, character, status (`confirmed` / `waitlist` / `cancelled`), optional note to DM, timestamps |
+| `waitlist_offers` (phase 2) | Signup, offered at, expires at, outcome |
+| `attendance` | Session, player, attended / no-show, marked by, marked at |
+| `conversations`, `messages` (phase 4) | In-app messaging |
+
+**Constraints to enforce:**
+- One signup per player per session.
+- A signup's character must belong to the signing player.
+- Character names may repeat across players and campaigns. At most, one name per player per campaign.
+- **No overlapping confirmed seats:** a player can't hold confirmed seats in two sessions whose time ranges overlap. Waitlist entries don't count. Session times and signups are in different tables, so enforce this in the seat-claim function (an exclusion constraint alone won't span both tables).
+- Two sessions can't use the same table at overlapping times.
+- Fixed status values (enums or check constraints) and timestamps on every row.
+- Signups and attendance stay separate.
+
+---
+
+## 6. Phase 1: Foundation (build this first)
+
+Goal: Table 1 can actually take signups. Nothing in later phases should be needed for this to be useful.
+
+**Step 0. Pipeline proof (do this first):**
+1. Scaffold a Next.js app (TypeScript, App Router) in the project's repo, on a branch, with a `.gitignore` that excludes `.env*` files. Open a pull request.
+2. The owner connects the repo to Vercel (in Vercel's dashboard; walk them through it) and merges the pull request, so a "hello world" page goes live on a Vercel URL.
+3. Show the owner how a branch produces a preview URL and a merge to `main` updates production.
+
+**Step 1. Supabase and Discord login:**
+- Create the dev Supabase project first (the owner may need to create the account; ask). Prod comes later.
+- Set up Supabase Auth with Discord as the provider. Discord is the **only** login method in phase 1. Accounts are created through Discord.
+- Add the Vercel preview URLs to Supabase's allowed redirect addresses (a wildcard pattern) so login works on preview deploys.
+- Create the `profiles` row automatically on first login.
+
+**Step 2. Schema and core features:**
+- Migrations for the phase 1 tables: profiles, characters, campaigns, campaign_staff, game_tables, venues, sessions, signups.
+- Row-level security on every table.
+- DM/admin pages: create and edit campaigns and sessions (seat cap, times, venue, table, title, level, description). DMs edit only their own campaigns' sessions; admins edit everything.
+- Public session board: cards with campaign, title, date and time, table, DM, venue, level, seats taken out of the cap, a full/seats-left indicator, description and roster. Filter by campaign.
+- Logged-in signup: pick a session, **pick from saved active characters** (or create a new one inline), add an optional note to the DM, claim a seat through the atomic function.
+- Full session: a clear message offering another session at an overlapping time, if one has seats. (The waitlist itself is phase 2.)
+- Players can cancel their own signup.
+- Profile page: display name, characters (add, rename, activate, deactivate).
+
+**Phase 1 is done when:** a player can log in with Discord on a phone, see the board, sign up with a saved character, be refused cleanly when a session is full or overlaps a seat they hold, and cancel. A DM can create a session and change its cap. Admin-only and DM-only actions are blocked at the database level, not just hidden.
+
+---
+
+## 7. Later phases (don't build yet; design so they fit)
+
+**Phase 2: Fairness**
+- **Priority window:** regulars can sign up from a session's priority-open time; everyone else from its general-open time. Enforce by checking who the user is and the current time, never by the link alone. Example default: priority offered Thursday, general opens Sunday at 10:01 for a ~17:00 game. Campaigns set defaults; each session copies them, and the DM can edit them.
+- **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default, which each campaign can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
+- **Waitlist:**
+  - Open seats are **offered**, not assigned automatically. The first player on the waitlist is notified with an exact deadline, e.g. "A seat has opened at Table 1. Claim it by 2:15 PM or it will be offered to the next player on the waitlist."
+  - Offer time limits are settings: one before general signup opens (value TBD), and 1 hour after.
+  - A player whose offer expires moves to the **bottom** of the waitlist, and offers keep cycling.
+  - Every offer ends at its own deadline or at the cutoff, whichever is earlier. The cutoff is **2 hours before start** (a setting).
+  - After the cutoff it's a **free-for-all**: the whole waitlist is notified, and anyone, waitlisted or not, can claim the seat. First claim wins, through the atomic function.
+  - A player offered a seat while holding an overlapping one must choose, with a double confirmation: take it (giving up the other seat, which goes to that session's waitlist, all in one transaction) or keep their current seat (leaving this waitlist). No response counts as keeping the current seat.
+  - Late responses get a plain "this seat has gone to another player" message.
+  - Every waitlist notification includes a one-tap "leave the waitlist" option.
+  - Lowering a cap below current signups moves the latest signups to the waitlist and notifies them, after a warning to the DM.
+- **Bans:** a DM's private list (visible only to that DM and admins), scoped to one campaign or all of that DM's campaigns, plus a global list that all DMs and admins can see. Banned players see a neutral "unable to sign up, please contact an admin."
+- Rotation table that generates upcoming sessions. Campaign staff, so co-DMs and fill-in DMs work.
+
+**Phase 3: Notifications**
+- Profile preference: Discord DM, email, or both. Email addresses are verified before use.
+- Confirmations, reminders, seat changes, waitlist offers, and an email to the DM on each signup.
+- Discord DMs need a bot. Fall back to email or a role ping if a player blocks DMs.
+- Optional channel posts of signups and seats left: **off by default**, on per campaign, ideally one message per session edited in place.
+- Backup **email login, linked to an existing account only** (it can't create new accounts), for when Discord is down.
+
+**Phase 4: Messaging and attendance**
+- In-app player ↔ DM messages. Notifications say only that a new message arrived. Block and report.
+- Attendance is marked by the session's DM or an admin. Alert if still unmarked two weeks after a session.
+- Session log page: past sessions, recaps, who attended.
+
+**Phase 5: Calendar**
+- Month view colored by campaign, a list view on phones, filters, DMs click a day to create a session, and a calendar subscribe link (an iCal feed).
+
+**Later:** game requests (players mark nights they'd play), themes, two-way email relay.
+
+---
+
+## 8. Open decisions (ask the owner; don't assume)
+
+- Whether a returning player can bump a confirmed newer player (the current DM's app allows it until the Friday before). To be discussed with the DMs.
+- Whether priority means early access only (the owner's view) or a seat held until a deadline (the current DM's view).
+- Default open times. The owner proposes priority Thursday and general Sunday 10:01; the DMs may differ.
+- The offer time limit before general signup opens, and whether offers pause overnight.
+- The system default N and M for regulars.
+- One name for "regulars" across the app.
+- The current DM's developer access to GitHub and Vercel (they'll be a site admin either way).
+- Visual style. Domain name.
+
+---
+
+## 9. Your first session
+
+1. Read this file. Confirm you understand phase 1 and list anything unclear.
+2. Commit this file to the repo as `docs/HANDOFF.md`, and create a short `CLAUDE.md` at the repo root that points to it and lists the rules in section 4. Every new thread reads `CLAUDE.md` when it starts.
+3. Do Step 0 (pipeline proof) and stop when the hello-world page is live on Vercel. Show the owner the URL.
+4. Propose the phase 1 schema as SQL for the owner to review **before** creating any migrations.
+5. Keep a short `PROGRESS.md` in the repo: what's done, what's next, and decisions made. Update it at the end of each thread, so the next thread can pick up cleanly. When the owner makes a decision or corrects you, also save it to project memory.
+
+**Cloud-thread notes:** cloud threads load the repo's `CLAUDE.md`, but not `.claude/settings.json` hooks, permission rules or `env`, so don't rely on those. Steps that need the owner's accounts (Vercel, Supabase, the Discord developer portal) are theirs to do: tell them exactly what to click and what value to paste where, and never ask them to paste secrets into the chat or the repo.
