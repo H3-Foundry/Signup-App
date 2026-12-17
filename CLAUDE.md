@@ -2,6 +2,8 @@
 
 Discord-based signup app for weekly D&D sessions. Requirements, stack, data model and phase plan are in [docs/HANDOFF.md](docs/HANDOFF.md). Read it before starting work. Current status and decisions are in [PROGRESS.md](PROGRESS.md).
 
+@AGENTS.md
+
 ## Working with the owner
 
 - Explain what you're about to do and why before doing it. The owner is new to JS/TS, Next.js, Supabase, Vercel and Git workflows, but strong in SQL.

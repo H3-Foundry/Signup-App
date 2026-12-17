@@ -14,6 +14,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 ## Decisions
 
 - Stack, rules and phase plan as in `docs/HANDOFF.md` sections 3 and 4.
+- Step 0 scaffold (PR #1): Next.js 16.5.1, App Router, TypeScript, `src/` directory, ESLint. No Tailwind until the visual style is settled.
 - 2026-12-17: No personal names in the public repo. Refer to people by role ("the owner", "the current DM"). The original handoff with names stays in the owner's private project files.
 
 ## Open questions
