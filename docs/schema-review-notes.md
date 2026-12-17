@@ -14,7 +14,7 @@
 - Not tested on hosted: simultaneous claims (needs several connections; covered only by the local test).
 
 ### Advisor findings on dev
-- **ERROR, security definer view (2):** `session_board`, `session_roster`. Deliberate: they are how the public reads rosters without being able to read `profiles` or `signups`, and they expose only fixed, non-sensitive columns. Removing the finding would mean splitting private columns (email, Discord id, note to DM) into separate tables. Owner decision pending.
+- **ERROR, security definer view (2):** `session_board`, `session_roster`. Deliberate: they are how the public reads rosters without being able to read `profiles` or `signups`, and they expose only fixed, non-sensitive columns. Removing the finding would mean splitting private columns (email, Discord id, note to DM) into separate tables. Owner decision 2026-12-17: accepted as is; revisit only if needed.
 - **WARN, signed-in users can execute SECURITY DEFINER functions (6):** `claim_seat`, `cancel_signup`, `set_character_active`, `set_character_dm_block`, `attach_import_row`, `attach_pending_imports`. Deliberate: these are the API; each checks the caller inside. Tests confirm the checks.
 - **INFO, unindexed foreign keys (13)** and **unused indexes (9, the database is empty):** no effect at this size. Can be added in a later small migration.
 - **WARN, multiple permissive policies** on `sessions` SELECT for authenticated: minor cost; could be merged into one policy later.

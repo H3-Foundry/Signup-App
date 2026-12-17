@@ -12,10 +12,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 ## Next
 
 1. Step 1: Discord login on the dev project; verify the Discord metadata keys used by `private.handle_new_user()`.
-2. Decide whether to address the advisor findings listed in `docs/schema-review-notes.md` (security-definer views; unindexed foreign keys).
+2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Decisions
 
+- 2026-12-17: Supabase advisor "security definer view" findings on `session_board`/`session_roster` accepted by the owner; move private columns to separate tables later only if needed.
 - 2026-12-17: Phase 1 schema reviewed as a draft through 4 revisions, then written as one migration. Notes, gaps and choices: `docs/schema-review-notes.md`. Local tests: `supabase/tests/local/run_tests.sh` (plain Postgres with an auth stub, not Supabase).
 - Supabase CLI config is `supabase/config.jsonc` (CLI 3.x). Internal SQL functions live in schema `private`, not exposed by the Data API.
 
