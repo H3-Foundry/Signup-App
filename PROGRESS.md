@@ -9,9 +9,13 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Next
 
-1. Propose the phase 1 schema as SQL for the owner to review, before any migration files.
+1. Apply `supabase/migrations/20261217190454_phase1_schema.sql` to the dev Supabase project (not yet created/applied as of 2026-12-17), run the advisors, and re-test there.
+2. Step 1: Discord login on dev; verify the Discord metadata keys used by `private.handle_new_user()`.
 
 ## Decisions
+
+- 2026-12-17: Phase 1 schema reviewed as a draft through 4 revisions, then written as one migration. Notes, gaps and choices: `docs/schema-review-notes.md`. Local tests: `supabase/tests/local/run_tests.sh` (plain Postgres with an auth stub, not Supabase).
+- Supabase CLI config is `supabase/config.jsonc` (CLI 3.x). Internal SQL functions live in schema `private`, not exposed by the Data API.
 
 - Stack, rules and phase plan as in `docs/HANDOFF.md` sections 3 and 4.
 - Step 0 scaffold (PR #1): Next.js 16.5.1, App Router, TypeScript, `src/` directory, ESLint. No Tailwind until the visual style is settled.
