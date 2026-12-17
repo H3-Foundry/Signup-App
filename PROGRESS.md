@@ -7,10 +7,12 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - 2026-12-13: Added `docs/HANDOFF.md` (requirements and plan), `CLAUDE.md` (rules for every thread) and this file.
 - 2026-12-17: Phase 1, Step 0 done. Next.js scaffold merged (PR #1). The repo is connected to Vercel (Hobby, team `h3-foundry`, project `signup-app`). The branch preview and the production deploy of `main` both built and served the hello-world page.
 
+- 2026-12-17: Dev Supabase project `signup-app-dev` created (org H3 Foundry, free plan, us-east-1, Postgres 17). Phase 1 migration applied as version `20261217214759`; schema verified identical to the local test database; 41-case smoke test (`supabase/tests/remote/smoke_test.sql`) passed and rolled back. No prod project yet.
+
 ## Next
 
-1. Apply `supabase/migrations/20261217190454_phase1_schema.sql` to the dev Supabase project (not yet created/applied as of 2026-12-17), run the advisors, and re-test there.
-2. Step 1: Discord login on dev; verify the Discord metadata keys used by `private.handle_new_user()`.
+1. Step 1: Discord login on the dev project; verify the Discord metadata keys used by `private.handle_new_user()`.
+2. Decide whether to address the advisor findings listed in `docs/schema-review-notes.md` (security-definer views; unindexed foreign keys).
 
 ## Decisions
 

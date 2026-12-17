@@ -7,6 +7,18 @@
 - **Former gap 6 fixed.** A campaign's default open time can land after a session starts, for example a 10:01 default for a morning game. A session insert in that case now fails with a clear `OPEN_TIME_AFTER_START` error that says what to do, instead of a raw check-constraint failure. The DM sets the open time explicitly for that session.
 - **Why I found this:** the tests started failing today. They created sessions at "now + N days", and at 14:50 UTC that is 09:50 in New York, before the 10:01 default. The tests now use fixed 17:00 UTC start times so they don't depend on the time of day. This is a real case DMs would hit, not just a test problem.
 
+## Applied to dev (2026-12-17)
+- Applied to the dev project with Supabase's migration tool. The file was renamed to the version Supabase recorded (`20261217214759`), so the CLI sees it as already applied.
+- Functions, policies, constraints, columns, views, triggers and the anon/authenticated grants are identical to the local test database (compared by checksum). The only difference: the platform gives `service_role` a few extra table rights (TRUNCATE, REFERENCES, TRIGGER) by default. That role is server-only.
+- Smoke test: 41/41 cases passed on Postgres 17 with Supabase's real `auth` schema and roles; the test rolled back, leaving 0 users and 0 rows apart from the seeded lookup tables.
+- Not tested on hosted: simultaneous claims (needs several connections; covered only by the local test).
+
+### Advisor findings on dev
+- **ERROR, security definer view (2):** `session_board`, `session_roster`. Deliberate: they are how the public reads rosters without being able to read `profiles` or `signups`, and they expose only fixed, non-sensitive columns. Removing the finding would mean splitting private columns (email, Discord id, note to DM) into separate tables. Owner decision pending.
+- **WARN, signed-in users can execute SECURITY DEFINER functions (6):** `claim_seat`, `cancel_signup`, `set_character_active`, `set_character_dm_block`, `attach_import_row`, `attach_pending_imports`. Deliberate: these are the API; each checks the caller inside. Tests confirm the checks.
+- **INFO, unindexed foreign keys (13)** and **unused indexes (9, the database is empty):** no effect at this size. Can be added in a later small migration.
+- **WARN, multiple permissive policies** on `sessions` SELECT for authenticated: minor cost; could be merged into one policy later.
+
 ## Revision 3 changes (owner decision, 2026-12-16)
 - **Inactive applies to the character.** A character belongs to at most one campaign, so "inactive in that campaign" is the character's existing `active` flag. New columns `active_changed_by` and `active_changed_at` record who made the last change and when.
 - **Reactivation:** a player can reactivate (or deactivate) their own characters at any time. That includes one a DM deactivated; the stamp shows who did it. An inactive character can't be used to sign up.
@@ -19,7 +31,8 @@
 
 
 Files:
-- `supabase/migrations/20261217190454_phase1_schema.sql`: the schema as a migration.
+- `supabase/migrations/20261217214759_phase1_schema.sql`: the schema as a migration.
+- `supabase/tests/remote/smoke_test.sql`: 41 cases run on the hosted dev project inside one block that rolls itself back.
 - `supabase/tests/local/run_tests.sh`: loads a stub of Supabase's `auth` schema (`auth_stub.sql`) and the migrations into a scratch local Postgres, then runs every test case. Each case states what it expects.
 
 ## Migration changes (2026-12-17)
