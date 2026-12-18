@@ -13,10 +13,13 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-18: Public session board on `/` (phase 1, step 2, item 1). Reads the `session_board` and `session_roster` views, shows upcoming sessions (not yet ended) soonest first, with campaign filter links (`/?campaign=<id>`). Times shown in the venue's time zone via `Intl.DateTimeFormat`, with CST/CDT. Cancelled sessions stay listed, struck through, without a roster. Deployments with no Supabase env vars show a "not connected" notice instead of failing. Checked locally against a fake API with sample data; not yet checked against real dev data (dev has no sessions).
 
+- 2026-12-18: Profile page at `/profile` (phase 1, step 2). Edit display name; list own characters (from `character_summary`, filtered by owner because DMs can also read their campaigns' characters); add a character (name, optional species, optional campaign); rename; activate/deactivate through `set_character_active()`. No delete. DM-blocked characters show a notice; the player can still toggle active but can't lift the block, and `claim_seat` refuses them. `/account` redirects to `/profile`. The database side was tested on dev with `supabase/tests/remote/profile_test.sql` (30/30, rolled back). Classes (`character_classes`) are not editable in the UI yet.
+
 ## Next
 
-1. Phase 1 step 2, remaining items: profile page, signup and cancel, DM/admin pages.
-2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
+1. Phase 1 step 2, remaining items: signup and cancel, DM/admin pages. Then the recaps PR.
+2. Character classes and levels on the profile page (table exists, no UI yet).
+3. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Decisions
 

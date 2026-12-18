@@ -15,7 +15,7 @@ export default function Home({ searchParams }: { searchParams: SearchParams }) {
       <header className="board-header">
         <h1>Upcoming sessions</h1>
         <p>
-          <Link href="/account">Your account</Link>
+          <Link href="/profile">Your profile</Link>
         </p>
       </header>
       <Suspense fallback={<p className="muted">Loading sessions…</p>}>
