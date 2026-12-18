@@ -11,9 +11,12 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-18: Phase 1, Step 1 done on dev (PR #5). Discord login via Supabase Auth: `/login`, `/auth/callback` (PKCE), session refresh in `src/proxy.ts`, `/account` "signed in as" check reading the own profile row through RLS. The owner signed in on the preview and the `handle_new_user()` trigger created the profile row with the correct values.
 
+- 2026-12-18: Public session board on `/` (phase 1, step 2, item 1). Reads the `session_board` and `session_roster` views, shows upcoming sessions (not yet ended) soonest first, with campaign filter links (`/?campaign=<id>`). Times shown in the venue's time zone via `Intl.DateTimeFormat`, with CST/CDT. Cancelled sessions stay listed, struck through, without a roster. Deployments with no Supabase env vars show a "not connected" notice instead of failing. Checked locally against a fake API with sample data; not yet checked against real dev data (dev has no sessions).
+
 ## Next
 
-1. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
+1. Phase 1 step 2, remaining items: profile page, signup and cancel, DM/admin pages.
+2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Decisions
 

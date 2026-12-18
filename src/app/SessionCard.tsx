@@ -1,0 +1,95 @@
+// One session on the public board. Server Component: no client JavaScript.
+import type { BoardSession, RosterEntry } from "@/lib/board/data";
+import { formatLevels, formatSessionTime, isoStart, seatsLabel } from "@/lib/board/format";
+
+export function SessionCard({
+  session: s,
+  roster,
+}: {
+  session: BoardSession;
+  roster: RosterEntry[];
+}) {
+  const cancelled = s.status === "cancelled";
+  const full = s.seats_left <= 0;
+  const confirmed = roster.filter((r) => r.status === "confirmed");
+  const waitlist = roster.filter((r) => r.status === "waitlist");
+
+  return (
+    <article className={`session-card${cancelled ? " is-cancelled" : ""}`} aria-labelledby={`s-${s.id}`}>
+      <p className="session-tags">
+        <span className="tag">{s.campaign_name}</span>
+        <span className="tag tag-quiet">{s.campaign_type_label}</span>
+      </p>
+
+      <h2 id={`s-${s.id}`}>{s.title}</h2>
+
+      <p className="session-when">
+        <time dateTime={isoStart(s.starts_at)}>
+          {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone)}
+        </time>
+      </p>
+
+      <dl className="session-facts">
+        <dt>Where</dt>
+        <dd>
+          {s.table_name} · {s.venue_name}
+        </dd>
+        <dt>DM</dt>
+        <dd>{s.dm_name ?? "To be announced"}</dd>
+        <dt>Level</dt>
+        <dd>{formatLevels(s.min_level, s.max_level)}</dd>
+      </dl>
+
+      {cancelled ? (
+        <p className="seat-status status-cancelled">Cancelled</p>
+      ) : (
+        <div className="seat-status-row">
+          <p className={`seat-status ${full ? "status-full" : "status-open"}`}>{seatsLabel(s.seats_left)}</p>
+          <p className="muted">
+            {s.seats_taken} of {s.seat_cap} taken
+          </p>
+          <span className="seat-dots" aria-hidden="true">
+            {Array.from({ length: s.seat_cap }, (_, i) => (
+              <span key={i} className={i < s.seats_taken ? "dot dot-taken" : "dot"} />
+            ))}
+          </span>
+        </div>
+      )}
+
+      {s.description ? <p className="session-description">{s.description}</p> : null}
+
+      {cancelled ? null : (
+        <details className="roster">
+          <summary>
+            Roster ({confirmed.length}
+            {waitlist.length > 0 ? `, ${waitlist.length} waiting` : ""})
+          </summary>
+          {confirmed.length === 0 ? (
+            <p className="muted">No one has signed up yet.</p>
+          ) : (
+            <RosterList entries={confirmed} />
+          )}
+          {waitlist.length > 0 ? (
+            <>
+              <h3>Waitlist</h3>
+              <RosterList entries={waitlist} ordered />
+            </>
+          ) : null}
+        </details>
+      )}
+    </article>
+  );
+}
+
+function RosterList({ entries, ordered = false }: { entries: RosterEntry[]; ordered?: boolean }) {
+  const items = entries.map((r) => {
+    const detail = [r.species, r.classes].filter(Boolean).join(" · ");
+    return (
+      <li key={r.signup_id}>
+        <strong>{r.character_name}</strong> <span className="muted">({r.player_name})</span>
+        {detail ? <span className="roster-detail">{detail}</span> : null}
+      </li>
+    );
+  });
+  return ordered ? <ol className="roster-list">{items}</ol> : <ul className="roster-list">{items}</ul>;
+}
