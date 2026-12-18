@@ -116,3 +116,167 @@ a {
 .facts dt {
   font-weight: 600;
 }
+
+/* ---- Session board. Plain on purpose: easy to restyle later. ---- */
+.board-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.campaign-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.page a.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  text-decoration: none;
+}
+
+.page a.chip-active {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.session-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.session-card h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.session-card.is-cancelled h2,
+.session-card.is-cancelled .session-when {
+  text-decoration: line-through;
+}
+
+.session-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tag {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.tag-quiet {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+
+.session-when {
+  font-weight: 600;
+}
+
+.session-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.15rem 0.75rem;
+}
+
+.session-facts dt {
+  opacity: 0.7;
+}
+
+.seat-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.seat-status {
+  font-weight: 700;
+}
+
+.status-open {
+  color: #2e7d32;
+}
+
+.status-full,
+.status-cancelled {
+  color: #c62828;
+}
+
+@media (prefers-color-scheme: dark) {
+  .status-open {
+    color: #81c784;
+  }
+  .status-full,
+  .status-cancelled {
+    color: #ef9a9a;
+  }
+}
+
+.seat-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+}
+
+.dot-taken {
+  background: currentColor;
+}
+
+.session-description {
+  white-space: pre-line;
+}
+
+.roster summary {
+  padding: 0.6rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.roster h3 {
+  font-size: 1rem;
+  margin-top: 0.5rem;
+}
+
+.roster-list {
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.roster-detail {
+  display: block;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}
