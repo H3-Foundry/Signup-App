@@ -40,6 +40,10 @@ insert into public.campaigns(id, name, type_id, created_by)
 insert into public.campaign_staff(campaign_id, profile_id)
   values ('50000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-0000000000d1')
   on conflict do nothing;
+-- A second campaign with no staff, for characters outside the DM's campaign.
+insert into public.campaigns(id, name, type_id)
+  select '50000000-0000-4000-8000-000000000002', 'ZZ Other Camp', id
+  from public.campaign_types where key='one_shot';
 -- A character of p1's with a known id, so other users can target it by id
 -- (they can't look it up themselves: RLS hides it from them).
 insert into public.characters(id, owner_id, name)
@@ -52,26 +56,29 @@ perform pg_temp.t('blank display name refused', '00000000-0000-4000-8000-0000000
 perform pg_temp.t('65-char display name refused', '00000000-0000-4000-8000-0000000000a1', $$update public.profiles set display_name=repeat('x',65) where id=auth.uid() returning 1$$, 'ERR: new row for relation%violates check constraint%');
 
 -- add character
-perform pg_temp.t('p1 adds character, owner defaults to p1', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, species, campaign_id) values ('Brin', 'Dwarf', null) returning owner_id::text$$, '00000000-0000-4000-8000-0000000000a1');
-perform pg_temp.t('same name, no campaign, other case -> duplicate', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('brin') returning 1$$, 'ERR: duplicate key value%');
+perform pg_temp.t('p1 adds character, owner defaults to p1', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, species, campaign_id) values ('Brin', 'Dwarf', '50000000-0000-4000-8000-000000000002') returning owner_id::text$$, '00000000-0000-4000-8000-0000000000a1');
+perform pg_temp.t('same name, same campaign, other case -> duplicate', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('brin', '50000000-0000-4000-8000-000000000002') returning 1$$, 'ERR: duplicate key value%');
 perform pg_temp.t('same name in a campaign is allowed', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('Brin', '50000000-0000-4000-8000-000000000001') returning name$$, 'Brin');
 perform pg_temp.t('p1 cannot add a character for p2', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(owner_id, name) values ('00000000-0000-4000-8000-0000000000a2', 'Sneaky') returning 1$$, 'ERR: permission denied%');
-perform pg_temp.t('p2 can reuse the name Brin', '00000000-0000-4000-8000-0000000000a2', $$insert into public.characters(name) values ('Brin') returning name$$, 'Brin');
-perform pg_temp.t('p1 adds a second no-campaign character', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('Cora') returning name$$, 'Cora');
-perform pg_temp.t('blank character name refused', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('  ') returning 1$$, 'ERR: new row for relation%violates check constraint%');
+perform pg_temp.t('p2 can reuse the name Brin', '00000000-0000-4000-8000-0000000000a2', $$insert into public.characters(name, campaign_id) values ('Brin', '50000000-0000-4000-8000-000000000002') returning name$$, 'Brin');
+perform pg_temp.t('p1 adds a second character in Other Camp', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('Cora', '50000000-0000-4000-8000-000000000002') returning name$$, 'Cora');
+perform pg_temp.t('character with no campaign refused', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('Nomad') returning 1$$, 'ERR: new row violates row-level security%');
+perform pg_temp.t('blank character name refused', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('  ', '50000000-0000-4000-8000-000000000002') returning 1$$, 'ERR: new row for relation%violates check constraint%');
 
 -- list (character_summary, filtered by owner as the page does)
 perform pg_temp.t('p1 lists own characters', '00000000-0000-4000-8000-0000000000a1', $$select count(*)::text from public.character_summary where owner_id=auth.uid()$$, '4');
 perform pg_temp.t('p2 sees only own character', '00000000-0000-4000-8000-0000000000a2', $$select count(*)::text from public.character_summary$$, '1');
 perform pg_temp.t('DM sees p1''s campaign character (why the page filters by owner)', '00000000-0000-4000-8000-0000000000d1', $$select count(*)::text from public.character_summary where owner_id='00000000-0000-4000-8000-0000000000a1'$$, '1');
 perform pg_temp.t('anon cannot read characters', 'anon', $$select count(*)::text from public.character_summary$$, 'ERR: permission denied%');
-perform pg_temp.t('campaign list readable', '00000000-0000-4000-8000-0000000000a1', $$select count(*)::text from public.campaigns where name='ZZ Profile Camp'$$, '1');
+perform pg_temp.t('campaign list with signup-open status', '00000000-0000-4000-8000-0000000000a1', $$select count(*)::text from public.campaigns c join public.campaign_statuses cs on cs.id = c.status_id where c.name like 'ZZ %' and cs.allows_signups$$, '2');
 
 -- rename character
-perform pg_temp.t('p1 renames own character', '00000000-0000-4000-8000-0000000000a1', $$with u as (update public.characters set name='Brin Stonefoot' where owner_id=auth.uid() and campaign_id is null and name='Brin' returning 1) select count(*)::text from u$$, '1');
+perform pg_temp.t('p1 renames own character', '00000000-0000-4000-8000-0000000000a1', $$with u as (update public.characters set name='Brin Stonefoot' where owner_id=auth.uid() and campaign_id='50000000-0000-4000-8000-000000000002' and name='Brin' returning 1) select count(*)::text from u$$, '1');
 perform pg_temp.t('rename into an existing name -> duplicate', '00000000-0000-4000-8000-0000000000a1', $$update public.characters set name='brin stonefoot' where owner_id=auth.uid() and name='Cora' returning 1$$, 'ERR: duplicate key value%');
 perform pg_temp.t('p2 cannot rename p1''s character (0 rows)', '00000000-0000-4000-8000-0000000000a2', $$with u as (update public.characters set name='Mine now' where owner_id='00000000-0000-4000-8000-0000000000a1' returning 1) select count(*)::text from u$$, '0');
 perform pg_temp.t('DM cannot rename p1''s character (0 rows)', '00000000-0000-4000-8000-0000000000d1', $$with u as (update public.characters set name='DM edit' where owner_id='00000000-0000-4000-8000-0000000000a1' returning 1) select count(*)::text from u$$, '0');
+perform pg_temp.t('p1 cannot move a character to another campaign', '00000000-0000-4000-8000-0000000000a1', $$update public.characters set campaign_id='50000000-0000-4000-8000-000000000001' where owner_id=auth.uid() and name='Cora' returning 1$$, 'ERR: permission denied%');
+perform pg_temp.t('p1 cannot change active by plain UPDATE', '00000000-0000-4000-8000-0000000000a1', $$update public.characters set active=false where owner_id=auth.uid() and name='Cora' returning 1$$, 'ERR: permission denied%');
 perform pg_temp.t('p1 cannot delete a character', '00000000-0000-4000-8000-0000000000a1', $$delete from public.characters where owner_id=auth.uid() returning 1$$, 'ERR: permission denied%');
 
 -- activate / deactivate
@@ -81,10 +88,12 @@ perform pg_temp.t('p1 reactivates own', '00000000-0000-4000-8000-0000000000a1', 
 perform pg_temp.t('p2 cannot toggle p1''s character', '00000000-0000-4000-8000-0000000000a2', $$select active::text from public.set_character_active('40000000-0000-4000-8000-0000000000a1', false)$$, 'ERR: NOT_ALLOWED');
 perform pg_temp.t('anon cannot toggle', 'anon', $$select active::text from public.set_character_active(gen_random_uuid(), false)$$, 'ERR: permission denied%');
 
--- DM block: the player can still toggle active, but can't lift the block
+-- DM block: the player can deactivate, but not reactivate or lift the block
 perform pg_temp.t('DM blocks p1''s campaign character', '00000000-0000-4000-8000-0000000000d1', $$select dm_blocked::text from public.set_character_dm_block((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), true)$$, 'true');
 perform pg_temp.t('p1 sees the block', '00000000-0000-4000-8000-0000000000a1', $$select dm_blocked::text from public.character_summary where campaign_id='50000000-0000-4000-8000-000000000001'$$, 'true');
-perform pg_temp.t('p1 can still deactivate/activate a blocked character', '00000000-0000-4000-8000-0000000000a1', $$select active::text from public.set_character_active((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), true)$$, 'true');
+perform pg_temp.t('p1 deactivates a blocked character', '00000000-0000-4000-8000-0000000000a1', $$select active::text from public.set_character_active((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), false)$$, 'false');
+perform pg_temp.t('p1 cannot reactivate a blocked character', '00000000-0000-4000-8000-0000000000a1', $$select active::text from public.set_character_active((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), true)$$, 'ERR: CHARACTER_BLOCKED');
+perform pg_temp.t('DM can reactivate it (block stays)', '00000000-0000-4000-8000-0000000000d1', $$select active::text || '|' || dm_blocked::text from public.set_character_active((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), true)$$, 'true|true');
 perform pg_temp.t('p1 cannot lift the block', '00000000-0000-4000-8000-0000000000a1', $$select dm_blocked::text from public.set_character_dm_block((select id from public.characters where campaign_id='50000000-0000-4000-8000-000000000001'), false)$$, 'ERR: NOT_ALLOWED');
 
   raise exception 'TEST_RESULTS %', (select json_agg(json_build_object('n',n,'ok',ok,'name',name,'got',got) order by n) from r);

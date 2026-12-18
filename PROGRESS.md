@@ -15,6 +15,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-18: Profile page at `/profile` (phase 1, step 2). Edit display name; list own characters (from `character_summary`, filtered by owner because DMs can also read their campaigns' characters); add a character (name, optional species, optional campaign); rename; activate/deactivate through `set_character_active()`. No delete. DM-blocked characters show a notice; the player can still toggle active but can't lift the block, and `claim_seat` refuses them. `/account` redirects to `/profile`. The database side was tested on dev with `supabase/tests/remote/profile_test.sql` (30/30, rolled back). Classes (`character_classes`) are not editable in the UI yet.
 
+- 2026-12-18 (migration `20261218221020_campaign_status_and_blocks`, owner decisions): `campaign_statuses` lookup table (active, paused, inactive, completed; the app checks `allows_signups`, never a key), every campaign has a `status_id` (default active). `claim_seat` refuses a character from another campaign (`CHARACTER_WRONG_CAMPAIGN`) and campaigns whose status doesn't allow signups (`CAMPAIGN_NOT_OPEN`). Players must pick a campaign when adding a character and can't change it afterwards; to play the same character elsewhere they add it again there (same name allowed). Players change `active` only through `set_character_active()`, which refuses to let them reactivate a DM-blocked character (`CHARACTER_BLOCKED`); DMs and admins still can. Profile page updated to match. Tests: local suite updated; smoke test 41/41 and profile test 35/35 on local Postgres.
+
 ## Next
 
 1. Phase 1 step 2, remaining items: signup and cancel, DM/admin pages. Then the recaps PR.
