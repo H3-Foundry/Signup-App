@@ -19,7 +19,12 @@ export type Character = {
   classes_text: string | null;
 };
 
-export type CampaignOption = { id: string; name: string };
+export type CampaignOption = {
+  id: string;
+  name: string;
+  status_label: string;
+  allows_signups: boolean;
+};
 
 export async function loadProfile(supabase: SupabaseClient, userId: string) {
   const { data, error } = await supabase
@@ -46,12 +51,26 @@ export async function loadCharacters(supabase: SupabaseClient, userId: string) {
   return data ?? [];
 }
 
-export async function loadCampaignOptions(supabase: SupabaseClient) {
+type CampaignRow = {
+  id: string;
+  name: string;
+  campaign_statuses: { label: string; allows_signups: boolean } | null;
+};
+
+// All campaigns with their status. The page names each character's campaign
+// (whatever its status) and offers only campaigns that allow signups when
+// adding a character.
+export async function loadCampaignOptions(supabase: SupabaseClient): Promise<CampaignOption[]> {
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id, name")
+    .select("id, name, campaign_statuses(label, allows_signups)")
     .order("name", { ascending: true })
-    .overrideTypes<CampaignOption[], { merge: false }>();
+    .overrideTypes<CampaignRow[], { merge: false }>();
   if (error) throw new Error(`Couldn't load campaigns: ${error.message}`);
-  return data ?? [];
+  return (data ?? []).map((c) => ({
+    id: c.id,
+    name: c.name,
+    status_label: c.campaign_statuses?.label ?? "Unknown",
+    allows_signups: c.campaign_statuses?.allows_signups ?? false,
+  }));
 }

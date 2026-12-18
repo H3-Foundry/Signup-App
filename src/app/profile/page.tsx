@@ -57,7 +57,7 @@ async function ProfileContent() {
     );
   }
 
-  const campaignNames = new Map(campaigns.map((c) => [c.id, c.name]));
+  const campaignsById = new Map(campaigns.map((c) => [c.id, c]));
 
   return (
     <>
@@ -79,7 +79,7 @@ async function ProfileContent() {
               <CharacterItem
                 key={c.id}
                 character={c}
-                campaignName={c.campaign_id ? (campaignNames.get(c.campaign_id) ?? null) : null}
+                campaign={c.campaign_id ? (campaignsById.get(c.campaign_id) ?? null) : null}
               />
             ))}
           </ul>

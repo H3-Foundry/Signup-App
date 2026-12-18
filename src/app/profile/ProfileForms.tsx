@@ -50,6 +50,10 @@ export function DisplayNameForm({ current }: { current: string }) {
 
 export function AddCharacterForm({ campaigns }: { campaigns: CampaignOption[] }) {
   const [state, action, pending] = useActionState(addCharacter, null);
+  const open = campaigns.filter((c) => c.allows_signups);
+  if (open.length === 0) {
+    return <p className="muted">No campaigns are taking signups right now.</p>;
+  }
   return (
     // key resets the inputs after a successful add.
     <form action={action} className="stack-form" key={state?.ok ? state.message : "form"}>
@@ -57,10 +61,22 @@ export function AddCharacterForm({ campaigns }: { campaigns: CampaignOption[] })
       <input id="new_name" name="name" required maxLength={64} autoComplete="off" />
       <label htmlFor="new_species">Species (optional)</label>
       <input id="new_species" name="species" maxLength={64} autoComplete="off" />
-      <label htmlFor="new_campaign">Campaign (optional)</label>
-      <select id="new_campaign" name="campaign_id" defaultValue="">
-        <option value="">No campaign</option>
-        {campaigns.map((c) => (
+      <label htmlFor="new_campaign">Campaign</label>
+      <p className="muted hint" id="new_campaign_hint">
+        A character stays in the campaign you pick. To play the same character in another
+        campaign, add it again there with the same name.
+      </p>
+      <select
+        id="new_campaign"
+        name="campaign_id"
+        defaultValue=""
+        required
+        aria-describedby="new_campaign_hint"
+      >
+        <option value="" disabled>
+          Pick a campaign
+        </option>
+        {open.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
@@ -76,10 +92,10 @@ export function AddCharacterForm({ campaigns }: { campaigns: CampaignOption[] })
 
 export function CharacterItem({
   character,
-  campaignName,
+  campaign,
 }: {
   character: Character;
-  campaignName: string | null;
+  campaign: CampaignOption | null;
 }) {
   const [renameState, renameAction, renaming] = useActionState(renameCharacter, null);
   const [activeState, activeAction, toggling] = useActionState(setCharacterActive, null);
@@ -95,22 +111,40 @@ export function CharacterItem({
         </span>
       </div>
       <p className="muted">
-        {[c.species, c.classes_text, campaignName ?? "No campaign"].filter(Boolean).join(" · ")}
+        {[
+          c.species,
+          c.classes_text,
+          campaign
+            ? campaign.allows_signups
+              ? campaign.name
+              : `${campaign.name} (${campaign.status_label})`
+            : "No campaign",
+        ]
+          .filter(Boolean)
+          .join(" · ")}
       </p>
       {c.dm_blocked && (
         <p className="error">
-          Blocked by a DM: this character can&apos;t be used to sign up until the DM lifts it.
+          {c.active
+            ? "Blocked by the DM: this character can't be used to sign up."
+            : "This character was blocked by the DM and can't be reactivated."}{" "}
+          Contact the DM, or create a new character for another campaign. If you&apos;re
+          reusing this character in another campaign, create it there with the same name.
         </p>
       )}
 
       <div className="character-actions">
-        <form action={activeAction}>
-          <input type="hidden" name="character_id" value={c.id} />
-          <input type="hidden" name="active" value={c.active ? "false" : "true"} />
-          <button type="submit" className="btn btn-secondary" disabled={toggling}>
-            {toggling ? "Saving…" : c.active ? "Deactivate" : "Activate"}
-          </button>
-        </form>
+        {/* A blocked character can be deactivated but not reactivated by its
+            player; the database enforces this too. */}
+        {!(c.dm_blocked && !c.active) && (
+          <form action={activeAction}>
+            <input type="hidden" name="character_id" value={c.id} />
+            <input type="hidden" name="active" value={c.active ? "false" : "true"} />
+            <button type="submit" className="btn btn-secondary" disabled={toggling}>
+              {toggling ? "Saving…" : c.active ? "Deactivate" : "Activate"}
+            </button>
+          </form>
+        )}
         <details>
           <summary className="btn btn-secondary">Rename</summary>
           <form action={renameAction} className="stack-form">

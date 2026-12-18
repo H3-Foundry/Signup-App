@@ -80,7 +80,8 @@ t "p1 reads p2's characters (expect 0)"; as 1 "select count(*) from characters w
 t "DM updates a character directly (expect permission/RLS: 0 rows or error)"; as d "update characters set name='X' where id='$C1' returning 1"
 t "DM marks Brin inactive via function (expect f, changed_by dm)"; as d "select active, active_changed_by from set_character_active('$C1', false)"
 t "p2 tries to change p1's character (expect NOT_ALLOWED)"; as 2 "select set_character_active('$C1', true)"
-t "p1 reactivates own character with plain UPDATE (expect t, changed_by p1)"; as 1 "update characters set active=true where id='$C1' returning active, active_changed_by"
+t "p1 changes active with plain UPDATE (expect permission denied; only set_character_active may)"; as 1 "update characters set active=true where id='$C1' returning 1"
+t "p1 reactivates own character via function (expect t, changed_by p1)"; as 1 "select active, active_changed_by from set_character_active('$C1', true)"
 t "p2 reactivates Faded via function (expect t)"; as 2 "select active from set_character_active('$CF', true)"
 q "update characters set active=false where id='$CF'"
 t "a DM of another campaign cannot (expect NOT_ALLOWED)"
@@ -93,7 +94,9 @@ t "player blocks/unblocks own character via function (expect NOT_ALLOWED)"; as 1
 t "player sets dm_blocked by UPDATE (expect permission denied)"; as 1 "update characters set dm_blocked=false where id='$C1'"
 t "other campaign's DM blocks (expect NOT_ALLOWED)"; as e "select set_character_dm_block('$C1', true)"
 t "DM blocks Brin (expect t, dm id)"; as d "select dm_blocked, dm_blocked_by from set_character_dm_block('$C1', true)"
-t "player reactivation does not lift block (expect t|t)"; as 1 "update characters set active=true where id='$C1' returning active, dm_blocked"
+t "player deactivates blocked character (expect f|t)"; as 1 "select active, dm_blocked from set_character_active('$C1', false)"
+t "player reactivates blocked character (expect CHARACTER_BLOCKED)"; as 1 "select set_character_active('$C1', true)"
+t "DM reactivates blocked character; block stays (expect t|t)"; as d "select active, dm_blocked from set_character_active('$C1', true)"
 q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000b1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '40 days'), (date_trunc('day', now()) + interval '17 hours' + interval '40 days 4 hours'),3,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000b1'"
 t "blocked character claims (expect CHARACTER_BLOCKED)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000b1','$C1')"
 t "admin lifts block (expect f)"; as a "select dm_blocked from set_character_dm_block('$C1', false)"
@@ -146,7 +149,27 @@ SU1=$(q "select id from signups where player_id='${U}1'")
 t "p2 cancels p1's signup (SIGNUP_NOT_FOUND)"; as 2 "select cancel_signup('$SU1')"
 t "p1 cancels; p3 claims; p1 re-claims (cancelled, confirmed, SESSION_FULL)"; as 1 "select status from cancel_signup('$SU1')"; as 3 "select status from claim_seat('$S1','$C3')"; as 1 "select claim_seat('$S1','$C1')"
 t "p1 takes S2 now (confirmed)"; as 1 "select status from claim_seat('$S2','$C1')"
-t "inactive character (CHARACTER_INVALID)"; as 3 "update characters set active=false returning name"; as 3 "select claim_seat('$S2','$C3')"; q "update characters set active=true"
+t "inactive character (CHARACTER_INVALID)"; as 3 "select active from set_character_active('$C3', false)"; as 3 "select claim_seat('$S2','$C3')"; q "update characters set active=true"
+
+echo "=== CAMPAIGN STATUS AND CAMPAIGN RULES (migration 20261218221020)"
+t "seeded statuses (expect active:t,paused:f,inactive:f,completed:f)"; as anon "select string_agg(key||':'||allows_signups, ',' order by sort_order) from campaign_statuses"
+t "existing campaign got active (expect active)"; as anon "select cs.key from campaigns c join campaign_statuses cs on cs.id=c.status_id where c.id='$CID'"
+t "new campaign defaults to active (expect active)"; as d "insert into campaigns(name,type_id) select 'Fresh', id from campaign_types where key='one_shot' returning (select key from campaign_statuses where id=status_id)"
+t "DM adds a status (expect RLS error)"; as d "insert into campaign_statuses(key,label) values ('x','X')"
+t "admin adds a status (expect recruiting)"; as a "insert into campaign_statuses(key,label,allows_signups) values ('recruiting','Recruiting',true) returning key"
+t "status in use can't be deleted (expect foreign key error)"; as a "delete from campaign_statuses where key='active'"
+FRESH=$(q "select id from campaigns where name='Fresh'")
+t "player adds character with no campaign (expect RLS error)"; as 1 "insert into characters(name) values ('Nomad') returning 1"
+t "player adds character in Fresh (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$FRESH') returning name"
+t "player adds same name in Curse (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$CID') returning name"
+t "player moves a character to another campaign (expect permission denied)"; as 1 "update characters set campaign_id='$FRESH' where name='Nomad' and campaign_id='$CID' returning 1"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000c1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),4,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000c1'"
+t "Fresh character claims a Curse session (expect CHARACTER_WRONG_CAMPAIGN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$FRESH'))"
+t "DM pauses Curse (expect paused)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='paused') where id='$CID' returning (select key from campaign_statuses where id=status_id)"
+t "claim in a paused campaign (expect CAMPAIGN_NOT_OPEN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
+t "player changes campaign status (expect 0 rows)"; as 1 "update campaigns set status_id=(select id from campaign_statuses where key='active') where id='$CID' returning 1"
+t "DM reactivates Curse; claim works (expect active, confirmed)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='active') where id='$CID' returning (select key from campaign_statuses where id=status_id)"; as 1 "select status from claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
+q "delete from signups where session_id='30000000-0000-0000-0000-0000000000c1'; delete from sessions where id='30000000-0000-0000-0000-0000000000c1'"
 
 echo "=== CONCURRENCY"
 q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values
@@ -161,7 +184,7 @@ tx 2 30000000-0000-0000-0000-000000000003 $C2 3 & sleep 1; tx 3 30000000-0000-00
 t "same player, overlapping sessions at once (expect claimed, OVERLAPPING_SEAT)"
 tx 2 30000000-0000-0000-0000-000000000004 $C2 3 & sleep 1; tx 2 30000000-0000-0000-0000-000000000005 $C2 0; wait
 q "insert into auth.users(id) select ('00000000-0000-0000-0001-'||lpad(g::text,12,'0'))::uuid from generate_series(1,40) g;
-   insert into characters(owner_id,name) select id,'Hero' from profiles where id::text like '00000000-0000-0000-0001-%';"
+   insert into characters(owner_id,name,campaign_id) select id,'Hero','$CID' from profiles where id::text like '00000000-0000-0000-0001-%';"
 t "40 simultaneous claims on 6 seats (expect 6 confirmed, 34 SESSION_FULL)"
 for g in $(seq 1 40); do UU=00000000-0000-0000-0001-$(printf %012d $g)
  ( $P -c "set role authenticated; set request.jwt.claim.sub='$UU'; select status from claim_seat('30000000-0000-0000-0000-000000000006',(select id from characters where owner_id='$UU'));" 2>&1 | grep -oE 'confirmed|ERROR: .*' ) &

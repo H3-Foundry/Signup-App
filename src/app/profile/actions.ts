@@ -64,10 +64,14 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
   if (!name) return { ok: false, message: `Enter a character name of 1 to ${NAME_MAX} characters.` };
   const species = cleanOptional(formData.get("species"));
   if (species === undefined) return { ok: false, message: `Species can be at most ${NAME_MAX} characters.` };
-  const campaignId = cleanOptional(formData.get("campaign_id"));
-  if (campaignId === undefined) return { ok: false, message: "Pick a campaign from the list." };
+  const campaignId = formData.get("campaign_id");
+  if (typeof campaignId !== "string" || !campaignId) {
+    return { ok: false, message: "Pick the campaign this character plays in." };
+  }
 
   // owner_id defaults to the caller in the database, and RLS pins it there.
+  // RLS also refuses a character with no campaign; the campaign can't be
+  // changed later.
   const { error } = await supabase
     .from("characters")
     .insert({ name, species, campaign_id: campaignId });
@@ -75,7 +79,9 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
     if (error.code === "23505") {
       return { ok: false, message: `You already have a character named "${name}" in that campaign.` };
     }
-    if (error.code === "23503") return { ok: false, message: "That campaign no longer exists." };
+    if (error.code === "23503" || error.code === "22P02") {
+      return { ok: false, message: "That campaign no longer exists." };
+    }
     return { ok: false, message: `Couldn't add the character: ${error.message}` };
   }
 
@@ -129,6 +135,9 @@ export async function setCharacterActive(_prev: FormState, formData: FormData): 
     p_active: active === "true",
   });
   if (error) {
+    if (error.message.includes("CHARACTER_BLOCKED")) {
+      return { ok: false, message: "A DM blocked this character, so it can't be reactivated. Contact the DM." };
+    }
     if (error.message.includes("NOT_ALLOWED") || error.message.includes("CHARACTER_NOT_FOUND")) {
       return { ok: false, message: "Couldn't change it: character not found." };
     }
