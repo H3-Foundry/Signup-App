@@ -47,3 +47,72 @@ a {
     color-scheme: dark;
   }
 }
+
+/* Minimal, easy-to-restyle basics until the visual style is settled.
+   Mobile-first: full-width content and tap targets at least 44px tall. */
+.page {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  line-height: 1.5;
+}
+
+.page h1 {
+  font-size: 1.75rem;
+}
+
+.page a {
+  text-decoration: underline;
+}
+
+.btn {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.7rem 1.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #5865f2;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.page a.btn {
+  text-decoration: none;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--foreground);
+  border: 1px solid currentColor;
+}
+
+.muted {
+  opacity: 0.7;
+}
+
+.error {
+  color: #c62828;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  overflow-wrap: anywhere;
+}
+
+.facts dt {
+  font-weight: 600;
+}

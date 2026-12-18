@@ -9,10 +9,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-17: Dev Supabase project `signup-app-dev` created (org H3 Foundry, free plan, us-east-1, Postgres 17). Phase 1 migration applied as version `20261217214759`; schema verified identical to the local test database; 41-case smoke test (`supabase/tests/remote/smoke_test.sql`) passed and rolled back. No prod project yet.
 
+- 2026-12-18: Phase 1, Step 1 done on dev (PR #5). Discord login via Supabase Auth: `/login`, `/auth/callback` (PKCE), session refresh in `src/proxy.ts`, `/account` "signed in as" check reading the own profile row through RLS. The owner signed in on the preview and the `handle_new_user()` trigger created the profile row with the correct values.
+
 ## Next
 
-1. Step 1: Discord login on the dev project; verify the Discord metadata keys used by `private.handle_new_user()`.
-2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
+1. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Decisions
 
@@ -26,6 +27,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-17: `vercel.json` pins `"framework": "nextjs"`, because the project was imported before the app existed and Vercel picked the "Other" preset (build failed with `STATIC_BUILD_NO_OUT_DIR`). The dashboard preset has also been set to Next.js.
 - Vercel only builds pushes made after the repo is connected. To get a preview for an older branch, push a new commit to it.
+
+- 2026-12-18: Discord metadata keys verified on a real login (`auth.users.raw_user_meta_data`): `iss`, `sub`, `name` (`username#0` for new-style usernames, so don't use it as the username), `full_name` (the username), `provider_id` (= `sub`, the Discord ID), `custom_claims.global_name` (Discord display name), `email`, `email_verified`, `phone_verified`, `picture` and `avatar_url` (same URL). No banner is stored. `handle_new_user()` maps them correctly: display_name from `global_name`, discord_username from `full_name`, discord_id from `provider_id`.
+- Discord scopes requested: `identify` and `email` (Supabase defaults). Consent screen confirms the app cannot read or send messages.
+- Vercel env vars `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are type Config (public values), Preview only for now; prod gets its own when the prod Supabase project exists. `NEXT_PUBLIC_` values are inlined at build time, so redeploy after changing them.
+- Dev Supabase redirect allowlist: `https://signup-*-h3-foundry.vercel.app/**` and `http://localhost:3000/**`. Production will use exact URLs.
 
 ## Open questions
 
