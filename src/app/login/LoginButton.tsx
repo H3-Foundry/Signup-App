@@ -15,7 +15,7 @@ export default function LoginButton() {
     // it back to /auth/callback on whatever site this page is served from.
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/account` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=/profile` },
     });
     if (error) {
       setError(error.message);

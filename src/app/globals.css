@@ -280,3 +280,112 @@ a {
   font-size: 0.9rem;
   opacity: 0.7;
 }
+
+/* ---- Profile page ---- */
+.profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.profile-section h2 {
+  font-size: 1.25rem;
+}
+
+.hint {
+  font-size: 0.9rem;
+}
+
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.stack-form label {
+  font-weight: 600;
+}
+
+.stack-form .hint {
+  margin-top: -0.3rem;
+}
+
+.page input,
+.page select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  /* 16px or more stops iOS Safari zooming in on focus. */
+  font: inherit;
+  font-size: 1rem;
+}
+
+.inline-field {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.inline-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.character-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.character {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.character.is-inactive h3 {
+  opacity: 0.7;
+}
+
+.character-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.character-head h3 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.character-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.character-actions details[open] {
+  flex: 1 1 100%;
+}
+
+.character-actions details > summary {
+  list-style: none;
+  width: fit-content;
+}
+
+.character-actions details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.character-actions details[open] > summary {
+  margin-bottom: 0.5rem;
+}
