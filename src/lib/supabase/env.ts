@@ -13,3 +13,12 @@ export function supabaseEnv() {
   }
   return { url, key };
 }
+
+// True when both public Supabase settings are present. The proxy uses this to
+// skip session refresh instead of failing every request on a deployment that
+// has no Supabase project configured yet (e.g. production before prod exists).
+export function hasSupabaseEnv(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  );
+}
