@@ -4,10 +4,17 @@
 // themselves whether they need a signed-in user.
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseEnv } from "./env";
+import { hasSupabaseEnv, supabaseEnv } from "./env";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+
+  // No Supabase configured for this deployment: serve public pages anyway.
+  // Sign-in pages still report the missing settings when used.
+  if (!hasSupabaseEnv()) {
+    console.warn("Supabase env vars missing; skipping session refresh.");
+    return response;
+  }
   const { url, key } = supabaseEnv();
 
   const supabase = createServerClient(url, key, {
