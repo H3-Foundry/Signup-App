@@ -389,3 +389,72 @@ a {
 .character-actions details[open] > summary {
   margin-bottom: 0.5rem;
 }
+
+/* Signup / cancel on a session card */
+.signup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.signup-panel .btn {
+  width: 100%;
+}
+
+.signed-up,
+.signup-ok {
+  color: #2e7d32;
+}
+
+@media (prefers-color-scheme: dark) {
+  .signed-up,
+  .signup-ok {
+    color: #81c784;
+  }
+}
+
+.note-field summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.page textarea {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.confirm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.button-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.btn-danger {
+  background: #c62828;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

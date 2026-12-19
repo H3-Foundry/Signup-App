@@ -22,6 +22,7 @@ export type BoardSession = {
   seat_cap: number;
   seats_taken: number;
   seats_left: number;
+  general_open_at: string | null;
 };
 
 export type RosterEntry = {
@@ -51,7 +52,7 @@ export async function loadBoard(now: Date): Promise<Board> {
     .select(
       "id, campaign_id, campaign_name, campaign_type_label, title, starts_at, ends_at, " +
         "venue_name, venue_timezone, table_name, dm_name, min_level, max_level, " +
-        "description, status, seat_cap, seats_taken, seats_left",
+        "description, status, seat_cap, seats_taken, seats_left, general_open_at",
     )
     .gt("ends_at", now.toISOString())
     .order("starts_at", { ascending: true })
