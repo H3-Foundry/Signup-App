@@ -12,12 +12,16 @@
 
 html {
   height: 100%;
+  /* Keep jumps to a session card (/#s-<id>) clear of the sticky nav bar. */
+  scroll-padding-top: 3.5rem;
 }
 
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes body a scroll container, which stops the
+     sticky navigation bar from sticking. */
+  overflow-x: clip;
 }
 
 body {
@@ -617,4 +621,42 @@ a {
 .char-count {
   text-align: right;
   margin-top: -0.25rem;
+}
+
+/* ---- Site navigation (top of every page). Kept plain so it's easy to restyle. ---- */
+.site-nav {
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--background, Canvas);
+}
+
+.site-nav-links {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  max-width: 40rem;
+  display: flex;
+  gap: 0.25rem 1.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.site-nav-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.site-nav-links a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  text-decoration-thickness: 2px;
+}
+
+.site-nav-signin {
+  margin-left: auto;
 }

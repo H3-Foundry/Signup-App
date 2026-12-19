@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { SiteNav, SiteNavFallback } from "./SiteNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,7 +20,14 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <nav className="site-nav" aria-label="Main">
+          <Suspense fallback={<SiteNavFallback />}>
+            <SiteNav />
+          </Suspense>
+        </nav>
+        {children}
+      </body>
     </html>
   );
 }
