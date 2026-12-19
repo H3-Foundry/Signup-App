@@ -1,4 +1,5 @@
-// Public session board: upcoming sessions, seats left and rosters.
+// Public session board: upcoming sessions, seats left and rosters, then the
+// three most recent past sessions with their recaps.
 // Readable without signing in; signed-in players can sign up and cancel here.
 import Link from "next/link";
 import { connection } from "next/server";
@@ -6,8 +7,10 @@ import { Suspense } from "react";
 import { loadBoard, type BoardSession } from "@/lib/board/data";
 import { panelFor } from "@/lib/board/panel";
 import { loadViewer, type Viewer } from "@/lib/board/viewer";
+import { loadPastSessions, type PastSession } from "@/lib/recaps/data";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { PastSessionCard } from "./PastSessionCard";
 import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
 
@@ -43,9 +46,16 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
   }
 
   const now = new Date();
+  const requested = typeof params.campaign === "string" ? params.campaign : undefined;
   const { sessions, rosters } = await loadBoard(now);
   if (sessions.length === 0) {
-    return <p className="muted">No upcoming sessions yet. Check back soon.</p>;
+    const recent = await loadPastSessions(now, { limit: RECENT_COUNT });
+    return (
+      <>
+        <p className="muted">No upcoming sessions yet. Check back soon.</p>
+        <RecentSessions sessions={recent} />
+      </>
+    );
   }
 
   // Signed in: also load the player's characters and signups, to show a
@@ -54,14 +64,15 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
   // getClaims() verifies the token. Never trust getSession() on the server.
   const { data: auth } = await supabase.auth.getClaims();
   const userId = typeof auth?.claims?.sub === "string" ? auth.claims.sub : null;
-  const viewer: Viewer | null = userId
-    ? await loadViewer(supabase, userId, sessions.map((s) => s.id))
-    : null;
-
   const campaigns = uniqueCampaigns(sessions);
-  const requested = typeof params.campaign === "string" ? params.campaign : undefined;
   const selected = campaigns.find((c) => c.id === requested);
   const shown = selected ? sessions.filter((s) => s.campaign_id === selected.id) : sessions;
+
+  // The recent list follows the campaign filter, like the upcoming list.
+  const [viewer, recent]: [Viewer | null, PastSession[]] = await Promise.all([
+    userId ? loadViewer(supabase, userId, sessions.map((s) => s.id)) : null,
+    loadPastSessions(now, { campaignId: selected?.id, limit: RECENT_COUNT }),
+  ]);
 
   return (
     <>
@@ -100,7 +111,25 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
           />
         ))}
       </div>
+
+      <RecentSessions sessions={recent} />
     </>
+  );
+}
+
+const RECENT_COUNT = 3;
+
+function RecentSessions({ sessions }: { sessions: PastSession[] }) {
+  if (sessions.length === 0) return null;
+  return (
+    <section className="recent-sessions" aria-labelledby="recent-heading">
+      <h2 id="recent-heading">Recent sessions</h2>
+      <div className="session-list">
+        {sessions.map((s) => (
+          <PastSessionCard key={s.id} session={s} showCampaign />
+        ))}
+      </div>
+    </section>
   );
 }
 
