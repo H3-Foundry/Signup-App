@@ -13,6 +13,7 @@ import {
 import { loadCampaignSessions } from "@/lib/manage/sessions";
 import { MANAGE } from "@/lib/messages";
 import { CampaignForm } from "../../CampaignForm";
+import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
 import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
 
@@ -70,7 +71,6 @@ async function EditCampaignContent({ params, searchParams }: Props) {
         </p>
       )}
       <p className="muted">
-        DM{dms.length === 1 ? "" : "s"}: {dms.length ? dms.join(", ") : "none"} ·{" "}
         <Link href={`/campaigns/${campaign.id}`}>Public page</Link>
       </p>
       <section className="profile-section">
@@ -81,6 +81,29 @@ async function EditCampaignContent({ params, searchParams }: Props) {
           </Link>
         </p>
         <SessionList sessions={sessions} now={new Date()} timeFormat={gate.manager.timeFormat} />
+      </section>
+      <section className="profile-section" aria-labelledby="dms-heading">
+        <h2 id="dms-heading">DMs</h2>
+        {dms.staff.length === 0 ? (
+          <p className="muted">This campaign has no DM yet.</p>
+        ) : (
+          <ul className="dm-list">
+            {dms.staff.map((d) => (
+              <li key={d.id}>
+                <span>
+                  {d.name ?? "Someone who no longer has the DM role"}
+                  {d.id === manager.userId && " (you)"}
+                </span>
+                <RemoveCoDmForm
+                  campaignId={campaign.id}
+                  profileId={d.id}
+                  label={d.name ?? "this former DM"}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <AddCoDmForm campaignId={campaign.id} candidates={dms.candidates} />
       </section>
       <section className="profile-section">
         <h2>Campaign settings</h2>

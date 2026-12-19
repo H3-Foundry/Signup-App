@@ -179,3 +179,34 @@ export const RECAP = {
   saved: "Recap saved.",
   cleared: "Recap removed.",
 };
+
+// ---- DM/admin pages: roles and co-DMs -------------------------------------------
+
+export const DB_ROLES: Record<string, string> = {
+  NOT_ALLOWED: "Only admins can change roles.",
+  LAST_ADMIN: "You can't remove the last admin. Make someone else an admin first.",
+  PROFILE_NOT_FOUND: "That person no longer exists. Reload the page.",
+};
+
+export const DB_CO_DM: Record<string, string> = {
+  NOT_ALLOWED: "Only this campaign's DMs and admins can change its DMs.",
+  DM_NOT_ELIGIBLE: "Only people with the DM role can be added. Ask an admin to give them the role.",
+  LAST_DM: "You can't remove the campaign's last DM. Add another DM first, or ask an admin.",
+  CAMPAIGN_NOT_FOUND: "That campaign no longer exists.",
+};
+
+export const ROLES = {
+  signedOut: "You're signed out. Sign in again.",
+  pickRole: "Pick a role.",
+  missing: "Missing person.",
+  saveFailed: "Couldn't change the role",
+  saved: (name: string, role: string) => `${name} is now ${role === "admin" ? "an admin" : role === "dm" ? "a DM" : "a player"}.`,
+};
+
+export const CO_DM = {
+  pickDm: "Pick a DM to add.",
+  addFailed: "Couldn't add the DM",
+  removeFailed: "Couldn't remove the DM",
+  added: "DM added.",
+  removed: "DM removed.",
+};
