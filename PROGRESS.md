@@ -32,6 +32,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Decisions
 
+- 2026-12-19 (owner): player-facing message text stays in code, gathered in `src/lib/messages.ts` and keyed by the database's refusal codes (`SESSION_FULL`, `CHARACTER_BLOCKED`, ...). Changing wording = edit that file and redeploy. Move it to a `messages (code, text)` table only if admins need to edit text without a deploy.
+
 - 2026-12-17: Supabase advisor "security definer view" findings on `session_board`/`session_roster` accepted by the owner; move private columns to separate tables later only if needed.
 - 2026-12-17: Phase 1 schema reviewed as a draft through 4 revisions, then written as one migration. Notes, gaps and choices: `docs/schema-review-notes.md`. Local tests: `supabase/tests/local/run_tests.sh` (plain Postgres with an auth stub, not Supabase).
 - Supabase CLI config is `supabase/config.jsonc` (CLI 3.x). Internal SQL functions live in schema `private`, not exposed by the Data API.
