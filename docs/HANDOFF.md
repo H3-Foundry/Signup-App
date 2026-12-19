@@ -157,6 +157,42 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
 
+### Planned: archived characters and a state filter on the profile page
+
+Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or app change has been made for it.** Review the open questions below with the owner before writing a migration.
+
+**Why:** characters can never be deleted, so in a group that runs for years the profile page fills up with old characters.
+
+**What:**
+- Characters get three states instead of today's two (`characters.active` true/false):
+  - **Active**: in use. Can sign up (if not DM-blocked and the campaign's status allows signups).
+  - **Deactivated**: not playing right now, may come back. This is today's `active = false`.
+  - **Archived**: retired. Kept for history (rosters, recaps, attendance still name it), hidden by default.
+- The profile page shows **one state at a time**, with a three-way toggle (Active / Deactivated / Archived), defaulting to Active, ideally with a count on each option. On a phone this is a segmented control at the top of the character list. The chosen state goes in the URL (for example `/profile?show=archived`) so links can land on it; the existing "Go to your profile" link from a session card (`?campaign=&from=`) should land on the tab that holds the character the player needs.
+- Archiving never deletes anything.
+
+**Likely schema shape (to review when built):** replace the `active` boolean with a status. For consistency with `campaign_statuses` (owner decision 2026-12-18), a `character_statuses` lookup table with an `allows_signups` column, the app checking that column, never a key. All changes go through one function (today's `set_character_active()`, renamed or extended). Places that read `active` today and would change: `claim_seat()` (the "character belongs to the caller and is active" check), `set_character_active()`, the sheet import (sheet "Inactive" maps to Deactivated), the `character_summary` view, and the profile page.
+
+**How it fits the DM block and campaign-status rules (migration `20261218221020`):**
+- The DM block stays a separate flag, not a fourth state. Archiving doesn't lift or hide a block; a blocked archived character still shows the block notice.
+- Today a player may deactivate a blocked character but not reactivate it (`CHARACTER_BLOCKED`); DMs and admins can. The same rule applies to archive: a player may archive a blocked character but not bring it back to Active.
+- A character's campaign is fixed, so archiving can't be used to move a blocked character elsewhere.
+- Campaign status and character state stay independent. A campaign marked Completed does **not** archive its characters automatically, because a campaign's status can change back (for example Paused to Active).
+
+**Current behaviour that matters here (checked in the migrations on 2026-12-19):**
+- Deactivating a character does not cancel its confirmed signups. `set_character_active()` only flips the flag, and `claim_seat()` checks `active` only when a seat is taken. So a deactivated character can hold a seat in an upcoming session today.
+- The name rule (`characters_owner_campaign_name_uq` on owner, campaign, lower(name)) covers every character whatever its state, so an archived character still holds its name in that campaign.
+
+**Open questions (ask the owner):**
+1. Can an archived character be restored? To Active, to Deactivated, or both? By the player, or only by a DM/admin?
+2. Archiving (or deactivating) a character that holds a seat in an upcoming session: refuse until the player cancels, cancel the seat in the same transaction (subject to the cancel-locks-at-start rule), or allow it and keep the seat? Today deactivation keeps the seat.
+3. Who can archive: only the owner, or also the campaign's DMs and admins (who can deactivate today)?
+4. Should a blocked archived character be allowed back to Deactivated by the player? It gains no signup ability, so allowing it seems harmless.
+5. Should archiving free the name for a new character in the same campaign? Today it wouldn't.
+6. Completed campaigns: offer to archive their characters (a prompt or a bulk "archive all" action), or leave it to the player?
+7. Should the DM/admin pages (still to build) get the same filter for a campaign's characters?
+8. Labels: are "Deactivated" and "Archived" clear enough to players, or would "Not playing now" and "Retired" read better?
+
 ---
 
 ## 8. Open decisions (ask the owner; don't assume)
