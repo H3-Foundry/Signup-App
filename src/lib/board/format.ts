@@ -47,3 +47,15 @@ export function formatOpenTime(openAt: string, timeZone: string): string {
     timeZoneName: "short",
   }).format(new Date(openAt));
 }
+
+// Date only, for past sessions: "Sun, Dec 13, 2026". The year is included
+// because a campaign's log can run for years.
+export function formatSessionDate(startsAt: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone,
+  }).format(new Date(startsAt));
+}
