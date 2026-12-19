@@ -43,10 +43,20 @@ export async function loadPastSessions(
 // plain "not found" instead of a Postgres "invalid input syntax for uuid" error.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function loadCampaign(id: string): Promise<{ id: string; name: string } | null> {
+export type PublicCampaign = {
+  id: string;
+  name: string;
+  description: string | null;
+  start_min_level: number | null;
+  start_max_level: number | null;
+};
+
+export async function loadCampaign(id: string): Promise<PublicCampaign | null> {
   if (!UUID.test(id)) return null;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("campaigns").select("id, name").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("campaigns").select("id, name, description, start_min_level, start_max_level")
+    .eq("id", id)
+    .maybeSingle<PublicCampaign>();
   if (error) throw new Error(`Couldn't load the campaign: ${error.message}`);
   return data;
 }

@@ -47,6 +47,17 @@ async function CampaignLog({ params }: { params: PageProps<"/campaigns/[id]">["p
           <Link href={`/?campaign=${campaign.id}`}>Upcoming sessions</Link>
         </p>
       </header>
+      {(campaign.start_min_level != null || campaign.start_max_level != null) && (
+        <p className="muted">
+          {startingLevel(campaign.start_min_level, campaign.start_max_level)}
+        </p>
+      )}
+      {campaign.description?.trim() && (
+        <section>
+          <h2>Description</h2>
+          <p className="campaign-description">{campaign.description}</p>
+        </section>
+      )}
       <h2>Past sessions</h2>
       {past.length === 0 ? (
         <p className="muted">No past sessions yet.</p>
@@ -61,4 +72,11 @@ async function CampaignLog({ params }: { params: PageProps<"/campaigns/[id]">["p
       )}
     </>
   );
+}
+
+// "Starts at level 3", "Starts at levels 3–5", "Starts at up to level 5".
+function startingLevel(min: number | null, max: number | null): string {
+  if (min != null && max != null && min !== max) return `Starts at levels ${min}–${max}`;
+  if (min != null) return `Starts at level ${min}`;
+  return `Starts at up to level ${max}`;
 }

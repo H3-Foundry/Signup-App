@@ -151,6 +151,55 @@ export function CampaignForm({
         ))}
       </select>
 
+      <fieldset className="open-default">
+        <legend>Starting character level (optional)</legend>
+        <p className="muted hint" id="level_hint">
+          Shown to players. A new session starts with the level of this campaign&apos;s
+          previous session, or this one if there is none. For a single level, fill in just
+          the first box or the same number in both.
+        </p>
+        <div className="inline-field">
+          <label htmlFor="start_min_level">From</label>
+          <input
+            id="start_min_level"
+            name="start_min_level"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={20}
+            step={1}
+            defaultValue={campaign?.start_min_level ?? ""}
+            aria-describedby="level_hint"
+          />
+          <label htmlFor="start_max_level">to</label>
+          <input
+            id="start_max_level"
+            name="start_max_level"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={20}
+            step={1}
+            defaultValue={campaign?.start_max_level ?? ""}
+            aria-describedby="level_hint"
+          />
+        </div>
+      </fieldset>
+
+      <label htmlFor="description">Description (optional)</label>
+      <p className="muted hint" id="description_hint">
+        Public, on the campaign page. For example: house rules, banned classes or weapons,
+        Adventurers League rules. Up to 4000 characters; line breaks are kept.
+      </p>
+      <textarea
+        id="description"
+        name="description"
+        rows={6}
+        maxLength={4000}
+        defaultValue={campaign?.description ?? ""}
+        aria-describedby="description_hint"
+      />
+
       <OpenDefault
         prefix="general"
         legend="Signups open (default for new sessions)"

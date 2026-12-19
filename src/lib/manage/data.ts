@@ -32,6 +32,9 @@ export type CampaignDetail = {
   priority_open_time: string | null; // "HH:MM:SS"
   general_open_days_before: number | null;
   general_open_time: string | null;
+  start_min_level: number | null;
+  start_max_level: number | null;
+  description: string | null;
 };
 
 export type FormOptions = {
@@ -109,7 +112,8 @@ export async function loadCampaignDetail(
     .from("campaigns")
     .select(
       "id, name, type_id, usual_table_id, status_id, priority_open_days_before, " +
-        "priority_open_time, general_open_days_before, general_open_time",
+        "priority_open_time, general_open_days_before, general_open_time, " +
+        "start_min_level, start_max_level, description",
     )
     .eq("id", id)
     .maybeSingle<CampaignDetail>();

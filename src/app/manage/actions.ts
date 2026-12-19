@@ -14,6 +14,7 @@ export type FormState = { ok: boolean; message: string } | null;
 
 const NAME_MAX = 80;
 const DAYS_MAX = 30;
+const DESCRIPTION_MAX = 4000; // matches the check on campaigns.description
 
 async function signedInClient() {
   const supabase = await createClient();
@@ -55,7 +56,19 @@ type CampaignFields = {
   priority_open_time: string | null;
   general_open_days_before: number | null;
   general_open_time: string | null;
+  start_min_level: number | null;
+  start_max_level: number | null;
+  description: string | null;
 };
+
+// Optional level 1-20; empty = none. Returns undefined when invalid.
+function parseLevel(formData: FormData, key: string): number | null | undefined {
+  const raw = text(formData, key);
+  if (raw === "") return null;
+  if (!/^\d{1,2}$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= 1 && n <= 20 ? n : undefined;
+}
 
 function parseCampaign(formData: FormData): CampaignFields | string {
   const name = text(formData, "name");
@@ -76,6 +89,17 @@ function parseCampaign(formData: FormData): CampaignFields | string {
     return MANAGE.priorityAfterGeneral;
   }
 
+  const minLevel = parseLevel(formData, "start_min_level");
+  const maxLevel = parseLevel(formData, "start_max_level");
+  if (minLevel === undefined || maxLevel === undefined) return MANAGE.levelRange;
+  if (minLevel !== null && maxLevel !== null && minLevel > maxLevel) return MANAGE.levelOrder;
+
+  // Keep line breaks; normalise Windows ones so the length matches the database's.
+  const description = (typeof formData.get("description") === "string"
+    ? (formData.get("description") as string).replace(/\r\n/g, "\n").trim()
+    : "");
+  if (description.length > DESCRIPTION_MAX) return MANAGE.descriptionTooLong(DESCRIPTION_MAX);
+
   return {
     name,
     type_id: typeId,
@@ -85,6 +109,9 @@ function parseCampaign(formData: FormData): CampaignFields | string {
     priority_open_time: priority.time,
     general_open_days_before: general.days,
     general_open_time: general.time,
+    start_min_level: minLevel,
+    start_max_level: maxLevel,
+    description: description || null,
   };
 }
 

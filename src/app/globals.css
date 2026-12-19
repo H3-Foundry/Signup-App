@@ -546,3 +546,25 @@ a {
 .open-default input[type="time"] {
   flex: 1 1 8rem;
 }
+
+.page textarea {
+  width: 100%;
+  min-height: 8rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 1rem; /* stops iOS Safari zooming in on focus */
+  resize: vertical;
+}
+
+.open-default input[type="number"][name^="start_"] {
+  flex: 0 0 5rem;
+}
+
+.campaign-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
