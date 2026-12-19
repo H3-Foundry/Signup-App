@@ -73,6 +73,16 @@ function parseSession(formData: FormData): Parsed | string {
   const startTime = text(formData, "start_time");
   const endTime = text(formData, "end_time");
   if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime)) return SESSION_FORM.pickTimes;
+  // Quarter hours only (owner decision), unless the session already had that
+  // exact time from before the rule.
+  const quarter = (t: string) => ["00", "15", "30", "45"].includes(t.slice(3));
+  const keep = (key: string, t: string) => text(formData, key) === t;
+  if (
+    (!quarter(startTime) && !keep("orig_start_time", startTime)) ||
+    (!quarter(endTime) && !keep("orig_end_time", endTime))
+  ) {
+    return SESSION_FORM.quarterHours;
+  }
   // An end time at or before the start means the session runs past midnight.
   const endDate = endTime <= startTime ? nextDay(date) : date;
 

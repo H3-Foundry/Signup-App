@@ -110,6 +110,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
           priority_open_at: toLocalInput(session.priority_open_at, tz),
         }}
       />
+      <div className="bottom-nav">{back}</div>
     </>
   );
 }

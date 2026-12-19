@@ -20,6 +20,9 @@ export default function ManagePage() {
       <Suspense fallback={<p className="muted">Loading your campaigns…</p>}>
         <ManageContent />
       </Suspense>
+      <p className="bottom-nav">
+        <Link href="/">← Session board</Link>
+      </p>
     </main>
   );
 }

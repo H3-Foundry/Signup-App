@@ -138,6 +138,9 @@ export default function ProfilePage({ searchParams }: { searchParams: SearchPara
       <Suspense fallback={<p className="muted">Loading your profile…</p>}>
         <ProfileContent searchParams={searchParams} />
       </Suspense>
+      <p className="bottom-nav">
+        <Link href="/">← Session board</Link>
+      </p>
     </main>
   );
 }

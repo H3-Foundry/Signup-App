@@ -29,6 +29,9 @@ export default function EditCampaignPage({ params, searchParams }: Props) {
       <Suspense fallback={<p className="muted">Loading campaign…</p>}>
         <EditCampaignContent params={params} searchParams={searchParams} />
       </Suspense>
+      <p className="bottom-nav">
+        <Link href="/manage">← Manage campaigns</Link>
+      </p>
     </main>
   );
 }

@@ -105,6 +105,7 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
           priority_open_at: "",
         }}
       />
+      <div className="bottom-nav">{back}</div>
     </>
   );
 }

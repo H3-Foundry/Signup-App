@@ -32,6 +32,40 @@ function Result({ state }: { state: FormState }) {
   );
 }
 
+// Quarter-hour times, "00:00" to "23:45". A dropdown rather than
+// <input type="time" step>, because phone pickers ignore the step.
+const QUARTERS: string[] = Array.from({ length: 96 }, (_, i) => {
+  const h = String(Math.floor(i / 4)).padStart(2, "0");
+  const m = String((i % 4) * 15).padStart(2, "0");
+  return `${h}:${m}`;
+});
+
+// "17:30" -> "5:30 PM". (A 24-hour option comes with the time-format setting.)
+function label12(t: string): string {
+  const [h, m] = t.split(":").map(Number);
+  const suffix = h < 12 ? "AM" : "PM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+function TimeSelect({ name, value }: { name: string; value: string }) {
+  // Keep an existing off-quarter time (set before this rule) selectable, so
+  // opening the form doesn't silently change it.
+  const options = value && !QUARTERS.includes(value) ? [...QUARTERS, value].sort() : QUARTERS;
+  return (
+    <select id={name} name={name} required defaultValue={value} aria-describedby="time_hint">
+      <option value="" disabled>
+        Pick a time
+      </option>
+      {options.map((t) => (
+        <option key={t} value={t}>
+          {label12(t)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function LevelInput({ name, label, value }: { name: string; label: string; value: number | null }) {
   return (
     <>
@@ -89,7 +123,13 @@ export function SessionForm({
       }}
     >
       {campaignId && <input type="hidden" name="campaign_id" value={campaignId} />}
-      {sessionId && <input type="hidden" name="session_id" value={sessionId} />}
+      {sessionId && (
+        <>
+          <input type="hidden" name="session_id" value={sessionId} />
+          <input type="hidden" name="orig_start_time" value={values.start_time} />
+          <input type="hidden" name="orig_end_time" value={values.end_time} />
+        </>
+      )}
 
       <label htmlFor="title">Title (optional)</label>
       <p className="muted hint" id="title_hint">
@@ -125,25 +165,11 @@ export function SessionForm({
       <div className="inline-field">
         <div className="field">
           <label htmlFor="start_time">Starts</label>
-          <input
-            id="start_time"
-            name="start_time"
-            type="time"
-            required
-            defaultValue={values.start_time}
-            aria-describedby="time_hint"
-          />
+          <TimeSelect name="start_time" value={values.start_time} />
         </div>
         <div className="field">
           <label htmlFor="end_time">Ends</label>
-          <input
-            id="end_time"
-            name="end_time"
-            type="time"
-            required
-            defaultValue={values.end_time}
-            aria-describedby="time_hint"
-          />
+          <TimeSelect name="end_time" value={values.end_time} />
         </div>
       </div>
 

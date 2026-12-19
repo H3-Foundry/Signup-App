@@ -151,6 +151,7 @@ export const SESSION_FORM = {
   titleLength: (max: number) => `The title can be at most ${max} characters.`,
   pickDate: "Pick the session's date.",
   pickTimes: "Enter a start and an end time.",
+  quarterHours: "Start and end times must be on the quarter hour (:00, :15, :30 or :45).",
   pickTable: "Pick a table.",
   badCap: "The seat cap must be a whole number from 1 to 50.",
   levelRange: "Levels must be whole numbers from 1 to 20, or left empty.",
