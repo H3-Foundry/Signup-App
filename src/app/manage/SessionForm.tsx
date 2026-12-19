@@ -3,6 +3,7 @@
 // One form for creating and editing a session. Dates and times are the
 // venue's local wall-clock time; the action converts them. The database
 // decides who may save what.
+import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import { startTransition, useActionState } from "react";
 import { createSession, updateSession, type FormState } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
@@ -40,15 +41,7 @@ const QUARTERS: string[] = Array.from({ length: 96 }, (_, i) => {
   return `${h}:${m}`;
 });
 
-// "17:30" -> "5:30 PM". (A 24-hour option comes with the time-format setting.)
-function label12(t: string): string {
-  const [h, m] = t.split(":").map(Number);
-  const suffix = h < 12 ? "AM" : "PM";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
-}
-
-function TimeSelect({ name, value }: { name: string; value: string }) {
+function TimeSelect({ name, value, timeFormat }: { name: string; value: string; timeFormat: TimeFormat }) {
   // Keep an existing off-quarter time (set before this rule) selectable, so
   // opening the form doesn't silently change it.
   const options = value && !QUARTERS.includes(value) ? [...QUARTERS, value].sort() : QUARTERS;
@@ -59,7 +52,7 @@ function TimeSelect({ name, value }: { name: string; value: string }) {
       </option>
       {options.map((t) => (
         <option key={t} value={t}>
-          {label12(t)}
+          {formatClock(t, timeFormat)}
         </option>
       ))}
     </select>
@@ -94,6 +87,7 @@ export function SessionForm({
   sessionId = null,
   canChangeDm = true,
   openDefaultHint = null,
+  timeFormat,
 }: {
   values: SessionFormValues;
   tables: TableOption[];
@@ -106,6 +100,8 @@ export function SessionForm({
   canChangeDm?: boolean;
   // Create only: what the campaign default will fill in when left empty.
   openDefaultHint?: string | null;
+  // The DM's 12h/24h setting, for the time dropdown labels.
+  timeFormat: TimeFormat;
 }) {
   const [state, action, pending] = useActionState(sessionId ? updateSession : createSession, null);
   const currentDm = dms.find((d) => d.id === values.dm_id);
@@ -165,11 +161,11 @@ export function SessionForm({
       <div className="inline-field">
         <div className="field">
           <label htmlFor="start_time">Starts</label>
-          <TimeSelect name="start_time" value={values.start_time} />
+          <TimeSelect timeFormat={timeFormat} name="start_time" value={values.start_time} />
         </div>
         <div className="field">
           <label htmlFor="end_time">Ends</label>
-          <TimeSelect name="end_time" value={values.end_time} />
+          <TimeSelect timeFormat={timeFormat} name="end_time" value={values.end_time} />
         </div>
       </div>
 

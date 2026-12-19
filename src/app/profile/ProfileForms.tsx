@@ -9,8 +9,10 @@ import {
   renameCharacter,
   setCharacterActive,
   updateDisplayName,
+  updateTimeFormat,
   type FormState,
 } from "./actions";
+import type { TimeFormat } from "@/lib/time/format-pref";
 import { PROFILE } from "@/lib/messages";
 import type { CampaignOption, Character } from "@/lib/profile/data";
 
@@ -53,6 +55,31 @@ export function DisplayNameForm({ current }: { current: string }) {
           {pending ? "Saving…" : "Save"}
         </button>
       </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function TimeFormatForm({ current }: { current: TimeFormat }) {
+  const [state, action, pending] = useActionState(updateTimeFormat, null);
+  return (
+    <form action={action} className="stack-form">
+      <fieldset className="choice-group">
+        <legend>Show times as</legend>
+        <label className="choice">
+          <input type="radio" name="time_format" value="12h" defaultChecked={current === "12h"} />
+          12-hour (5:00 PM)
+        </label>
+        <label className="choice">
+          <input type="radio" name="time_format" value="24h" defaultChecked={current === "24h"} />
+          24-hour (17:00)
+        </label>
+      </fieldset>
+      <p>
+        <button type="submit" className="btn" disabled={pending}>
+          {pending ? "Saving…" : "Save"}
+        </button>
+      </p>
       <Result state={state} />
     </form>
   );

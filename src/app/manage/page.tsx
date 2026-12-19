@@ -75,7 +75,7 @@ async function ManageContent() {
       {fillIns.length > 0 && (
         <section className="profile-section">
           <h2>Sessions you&apos;re filling in for</h2>
-          <SessionList sessions={fillIns} now={now} />
+          <SessionList sessions={fillIns} now={now} timeFormat={manager.timeFormat} />
         </section>
       )}
     </>

@@ -55,6 +55,13 @@ perform pg_temp.t('p1 cannot rename p2 (0 rows)', '00000000-0000-4000-8000-00000
 perform pg_temp.t('blank display name refused', '00000000-0000-4000-8000-0000000000a1', $$update public.profiles set display_name='   ' where id=auth.uid() returning 1$$, 'ERR: new row for relation%violates check constraint%');
 perform pg_temp.t('65-char display name refused', '00000000-0000-4000-8000-0000000000a1', $$update public.profiles set display_name=repeat('x',65) where id=auth.uid() returning 1$$, 'ERR: new row for relation%violates check constraint%');
 
+-- time format (12h/24h display setting)
+perform pg_temp.t('time_format defaults to 12h', '00000000-0000-4000-8000-0000000000a1', $$select time_format from public.profiles where id=auth.uid()$$, '12h');
+perform pg_temp.t('p1 sets own time_format to 24h', '00000000-0000-4000-8000-0000000000a1', $$update public.profiles set time_format='24h' where id=auth.uid() returning time_format$$, '24h');
+perform pg_temp.t('other time_format values refused', '00000000-0000-4000-8000-0000000000a1', $$update public.profiles set time_format='am/pm' where id=auth.uid() returning 1$$, 'ERR: new row for relation%violates check constraint%');
+perform pg_temp.t('p1 cannot set p2''s time_format (0 rows)', '00000000-0000-4000-8000-0000000000a1', $$with u as (update public.profiles set time_format='24h' where id='00000000-0000-4000-8000-0000000000a2' returning 1) select count(*)::text from u$$, '0');
+perform pg_temp.t('anon cannot set time_format', 'anon', $$update public.profiles set time_format='24h' returning 1$$, 'ERR: permission denied%');
+
 -- add character
 perform pg_temp.t('p1 adds character, owner defaults to p1', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, species, campaign_id) values ('Brin', 'Dwarf', '50000000-0000-4000-8000-000000000002') returning owner_id::text$$, '00000000-0000-4000-8000-0000000000a1');
 perform pg_temp.t('same name, same campaign, other case -> duplicate', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('brin', '50000000-0000-4000-8000-000000000002') returning 1$$, 'ERR: duplicate key value%');

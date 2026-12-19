@@ -95,6 +95,7 @@ export const PROFILE = {
   renameMissing: "Couldn't rename: character not found.",
   changeFailed: "Couldn't change it",
   saved: "Saved.",
+  pickTimeFormat: "Pick 12-hour or 24-hour.",
   added: (name: string) => `Added ${name}.`,
   renamed: "Renamed.",
   activated: "Activated.",

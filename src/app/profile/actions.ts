@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { boardReturnPath } from "@/lib/board/return-to";
 import { DB_SET_ACTIVE, PROFILE, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
+import { isTimeFormat } from "@/lib/time/format-pref";
 
 export type FormState = { ok: boolean; message: string } | null;
 
@@ -49,6 +50,26 @@ export async function updateDisplayName(_prev: FormState, formData: FormData): P
   const { data, error } = await supabase
     .from("profiles")
     .update({ display_name: name })
+    .eq("id", userId)
+    .select("id");
+  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
+  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
+
+  refresh();
+  return { ok: true, message: PROFILE.saved };
+}
+
+// 12-hour or 24-hour times across the site. The database also checks the value.
+export async function updateTimeFormat(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOT_SIGNED_IN;
+
+  const value = formData.get("time_format");
+  if (!isTimeFormat(value)) return { ok: false, message: PROFILE.pickTimeFormat };
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({ time_format: value })
     .eq("id", userId)
     .select("id");
   if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };

@@ -2,10 +2,19 @@
 import Link from "next/link";
 import { formatSessionTime } from "@/lib/board/format";
 import type { ManagedSession } from "@/lib/manage/sessions";
+import type { TimeFormat } from "@/lib/time/format-pref";
 
 const STATUS_LABEL = { draft: "Draft", published: "Published", cancelled: "Cancelled" } as const;
 
-export function SessionList({ sessions, now }: { sessions: ManagedSession[]; now: Date }) {
+export function SessionList({
+  sessions,
+  now,
+  timeFormat,
+}: {
+  sessions: ManagedSession[];
+  now: Date;
+  timeFormat: TimeFormat;
+}) {
   if (sessions.length === 0) return <p className="muted">No sessions yet.</p>;
   return (
     <ul className="manage-list">
@@ -16,7 +25,7 @@ export function SessionList({ sessions, now }: { sessions: ManagedSession[]; now
             <Link href={`/manage/sessions/${s.id}`}>{s.title}</Link>
             <br />
             <span className="muted hint">
-              {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone)} ·{" "}
+              {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone, timeFormat)} ·{" "}
               {STATUS_LABEL[s.status]}
               {past && " · Ended"} · {s.confirmed}/{s.seat_cap} seats
             </span>

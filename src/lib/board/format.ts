@@ -2,18 +2,31 @@
 // (timestamptz) and always shown in the venue's own time zone, so a player
 // in another zone still sees the game's local start time, with its zone
 // abbreviation (CST/CDT) so there is no doubt.
+// Hours follow the viewer's setting: "5:00 PM" (12h) or "17:00" (24h).
+import { DEFAULT_TIME_FORMAT, type TimeFormat } from "@/lib/time/format-pref";
 
-export function formatSessionTime(startsAt: string, endsAt: string, timeZone: string): string {
+function hourCycle(tf: TimeFormat): "h12" | "h23" {
+  return tf === "24h" ? "h23" : "h12";
+}
+
+export function formatSessionTime(
+  startsAt: string,
+  endsAt: string,
+  timeZone: string,
+  tf: TimeFormat = DEFAULT_TIME_FORMAT,
+): string {
   const fmt = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    hourCycle: hourCycle(tf),
     timeZone,
     timeZoneName: "short",
   });
-  // formatRange collapses the shared date: "Sun, Dec 20, 5:00 – 9:00 PM CST".
+  // formatRange collapses the shared date: "Sun, Dec 20, 5:00 – 9:00 PM CST"
+  // or "Sun, Dec 20, 17:00 – 21:00 CST".
   // A session that runs past midnight keeps both dates.
   return fmt.formatRange(new Date(startsAt), new Date(endsAt));
 }
@@ -36,13 +49,18 @@ export function seatsLabel(seatsLeft: number): string {
 }
 
 // When signups open, in the venue's time zone: "Sun, Dec 20, 10:01 AM CST".
-export function formatOpenTime(openAt: string, timeZone: string): string {
+export function formatOpenTime(
+  openAt: string,
+  timeZone: string,
+  tf: TimeFormat = DEFAULT_TIME_FORMAT,
+): string {
   return new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    hourCycle: hourCycle(tf),
     timeZone,
     timeZoneName: "short",
   }).format(new Date(openAt));
