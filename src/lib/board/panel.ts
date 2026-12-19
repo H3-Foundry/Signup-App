@@ -3,6 +3,7 @@
 // button that would certainly fail; the database still checks everything.
 import type { PanelMode } from "@/app/SignupPanel";
 import type { BoardSession } from "./data";
+import { BOARD_NOTICE } from "@/lib/messages";
 import { formatOpenTime } from "./format";
 import type { Viewer } from "./viewer";
 
@@ -33,17 +34,17 @@ export function panelFor(
     };
   }
 
-  if (started) return { kind: "notice", text: "This session has started." };
+  if (started) return { kind: "notice", text: BOARD_NOTICE.started };
   if (viewer.campaignOpen.get(s.campaign_id) === false) {
-    return { kind: "notice", text: `${s.campaign_name} isn't taking signups right now.` };
+    return { kind: "notice", text: BOARD_NOTICE.campaignClosed(s.campaign_name) };
   }
   if (s.general_open_at && now.getTime() < Date.parse(s.general_open_at)) {
     return {
       kind: "notice",
-      text: `Signups open ${formatOpenTime(s.general_open_at, s.venue_timezone)}.`,
+      text: BOARD_NOTICE.opensAt(formatOpenTime(s.general_open_at, s.venue_timezone)),
     };
   }
-  if (s.seats_left <= 0) return { kind: "notice", text: "This session is full." };
+  if (s.seats_left <= 0) return { kind: "notice", text: BOARD_NOTICE.full };
 
   // A confirmed seat in another (not cancelled) session at the same time.
   const clash = all.find(
@@ -56,7 +57,7 @@ export function panelFor(
   if (clash) {
     return {
       kind: "notice",
-      text: `You already have a seat in "${clash.title}" at the same time. Cancel that one to sign up here.`,
+      text: BOARD_NOTICE.overlap(clash.title),
     };
   }
 
@@ -66,7 +67,7 @@ export function panelFor(
   if (usable.length === 0) {
     return {
       kind: "notice",
-      text: `You need an active character in ${s.campaign_name} to sign up.`,
+      text: BOARD_NOTICE.noCharacter(s.campaign_name),
       // The profile page pre-picks this campaign and, after an add or a
       // reactivation, sends the player straight back to this card.
       profileHref: `/profile?campaign=${s.campaign_id}&from=${s.id}`,

@@ -11,6 +11,7 @@ import {
   updateDisplayName,
   type FormState,
 } from "./actions";
+import { PROFILE } from "@/lib/messages";
 import type { CampaignOption, Character } from "@/lib/profile/data";
 
 // boardLink: after a success, offer the way back to the sessions, since a
@@ -147,11 +148,7 @@ export function CharacterItem({
       </p>
       {c.dm_blocked && (
         <p className="error">
-          {c.active
-            ? "Blocked by the DM: this character can't be used to sign up."
-            : "This character was blocked by the DM and can't be reactivated."}{" "}
-          Contact the DM, or create a new character for another campaign. If you&apos;re
-          reusing this character in another campaign, create it there with the same name.
+          {c.active ? PROFILE.blockedActive : PROFILE.blockedInactive} {PROFILE.blockedHelp}
         </p>
       )}
 
@@ -190,7 +187,7 @@ export function CharacterItem({
         </details>
       </div>
       <Result state={renameState} />
-      <Result state={activeState} boardLink={activeState?.message === "Activated."} />
+      <Result state={activeState} boardLink={activeState?.message === PROFILE.activated} />
     </li>
   );
 }
