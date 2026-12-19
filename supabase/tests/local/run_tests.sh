@@ -149,6 +149,13 @@ SU1=$(q "select id from signups where player_id='${U}1'")
 t "p2 cancels p1's signup (SIGNUP_NOT_FOUND)"; as 2 "select cancel_signup('$SU1')"
 t "p1 cancels; p3 claims; p1 re-claims (cancelled, confirmed, SESSION_FULL)"; as 1 "select status from cancel_signup('$SU1')"; as 3 "select status from claim_seat('$S1','$C3')"; as 1 "select claim_seat('$S1','$C1')"
 t "p1 takes S2 now (confirmed)"; as 1 "select status from claim_seat('$S2','$C1')"
+t "cancel after start (expect SESSION_STARTED, row still confirmed)"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000f9','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),3,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000f9'"
+as 2 "select status from claim_seat('30000000-0000-0000-0000-0000000000f9','$C2')"
+q "update sessions set starts_at=now() - interval '1 hour', ends_at=now() + interval '3 hours' where id='30000000-0000-0000-0000-0000000000f9'"
+SUC=$(q "select id from signups where session_id='30000000-0000-0000-0000-0000000000f9'")
+as 2 "select cancel_signup('$SUC')"; q "select status from signups where id='$SUC'"
+t "cancel an already-cancelled signup (expect ALREADY_CANCELLED)"; as 1 "select cancel_signup('$SU1')"
 t "inactive character (CHARACTER_INVALID)"; as 3 "select active from set_character_active('$C3', false)"; as 3 "select claim_seat('$S2','$C3')"; q "update characters set active=true"
 
 echo "=== CAMPAIGN STATUS AND CAMPAIGN RULES (migration 20261218221020)"
@@ -163,13 +170,13 @@ t "player adds character with no campaign (expect RLS error)"; as 1 "insert into
 t "player adds character in Fresh (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$FRESH') returning name"
 t "player adds same name in Curse (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$CID') returning name"
 t "player moves a character to another campaign (expect permission denied)"; as 1 "update characters set campaign_id='$FRESH' where name='Nomad' and campaign_id='$CID' returning 1"
-q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000c1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),4,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000c1'"
-t "Fresh character claims a Curse session (expect CHARACTER_WRONG_CAMPAIGN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$FRESH'))"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000e1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),4,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000e1'"
+t "Fresh character claims a Curse session (expect CHARACTER_WRONG_CAMPAIGN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000e1',(select id from characters where name='Nomad' and campaign_id='$FRESH'))"
 t "DM pauses Curse (expect paused)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='paused') where id='$CID' returning (select key from campaign_statuses where id=status_id)"
-t "claim in a paused campaign (expect CAMPAIGN_NOT_OPEN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
+t "claim in a paused campaign (expect CAMPAIGN_NOT_OPEN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000e1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
 t "player changes campaign status (expect 0 rows)"; as 1 "update campaigns set status_id=(select id from campaign_statuses where key='active') where id='$CID' returning 1"
-t "DM reactivates Curse; claim works (expect active, confirmed)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='active') where id='$CID' returning (select key from campaign_statuses where id=status_id)"; as 1 "select status from claim_seat('30000000-0000-0000-0000-0000000000c1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
-q "delete from signups where session_id='30000000-0000-0000-0000-0000000000c1'; delete from sessions where id='30000000-0000-0000-0000-0000000000c1'"
+t "DM reactivates Curse; claim works (expect active, confirmed)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='active') where id='$CID' returning (select key from campaign_statuses where id=status_id)"; as 1 "select status from claim_seat('30000000-0000-0000-0000-0000000000e1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
+q "delete from signups where session_id='30000000-0000-0000-0000-0000000000e1'; delete from sessions where id='30000000-0000-0000-0000-0000000000e1'"
 
 echo "=== CONCURRENCY"
 q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values

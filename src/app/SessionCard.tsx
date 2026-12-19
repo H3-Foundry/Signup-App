@@ -1,13 +1,17 @@
-// One session on the public board. Server Component: no client JavaScript.
+// One session on the public board. Server Component; only the signup part
+// (SignupPanel) runs in the browser.
 import type { BoardSession, RosterEntry } from "@/lib/board/data";
 import { formatLevels, formatSessionTime, isoStart, seatsLabel } from "@/lib/board/format";
+import { SignupPanel, type PanelMode } from "./SignupPanel";
 
 export function SessionCard({
   session: s,
   roster,
+  panel,
 }: {
   session: BoardSession;
   roster: RosterEntry[];
+  panel: PanelMode | null;
 }) {
   const cancelled = s.status === "cancelled";
   const full = s.seats_left <= 0;
@@ -57,6 +61,8 @@ export function SessionCard({
       )}
 
       {s.description ? <p className="session-description">{s.description}</p> : null}
+
+      {panel ? <SignupPanel sessionId={s.id} mode={panel} /> : null}
 
       {cancelled ? null : (
         <details className="roster">

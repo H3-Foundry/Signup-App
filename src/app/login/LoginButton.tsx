@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { safeNextPath } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginButton() {
@@ -11,11 +12,15 @@ export default function LoginButton() {
     setBusy(true);
     setError(null);
     const supabase = createClient();
+    // Return to the page that sent the player here (e.g. the board's "Sign in
+    // to sign up"), or the profile page. safeNextPath only allows paths on
+    // this site, and the callback checks it again.
+    const next = safeNextPath(new URLSearchParams(window.location.search).get("next"));
     // Sends the browser to Discord. Discord sends it to Supabase, which sends
     // it back to /auth/callback on whatever site this page is served from.
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "discord",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/profile` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     if (error) {
       setError(error.message);

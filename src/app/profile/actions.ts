@@ -6,6 +6,8 @@
 // the player's own profile and characters whatever this code does.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { boardReturnPath } from "@/lib/board/return-to";
+import { DB_SET_ACTIVE, PROFILE, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -35,25 +37,25 @@ function cleanOptional(value: FormDataEntryValue | null): string | null | undefi
   return text.length <= NAME_MAX ? text : undefined;
 }
 
-const NOT_SIGNED_IN: FormState = { ok: false, message: "You're signed out. Sign in again." };
+const NOT_SIGNED_IN: FormState = { ok: false, message: PROFILE.signedOut };
 
 export async function updateDisplayName(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return NOT_SIGNED_IN;
 
   const name = cleanName(formData.get("display_name"));
-  if (!name) return { ok: false, message: `Enter a name of 1 to ${NAME_MAX} characters.` };
+  if (!name) return { ok: false, message: PROFILE.nameLength(NAME_MAX) };
 
   const { data, error } = await supabase
     .from("profiles")
     .update({ display_name: name })
     .eq("id", userId)
     .select("id");
-  if (error) return { ok: false, message: `Couldn't save: ${error.message}` };
-  if (!data?.length) return { ok: false, message: "Couldn't save: profile not found." };
+  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
+  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
 
   refresh();
-  return { ok: true, message: "Saved." };
+  return { ok: true, message: PROFILE.saved };
 }
 
 export async function addCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -61,12 +63,12 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
   if (!userId) return NOT_SIGNED_IN;
 
   const name = cleanName(formData.get("name"));
-  if (!name) return { ok: false, message: `Enter a character name of 1 to ${NAME_MAX} characters.` };
+  if (!name) return { ok: false, message: PROFILE.characterNameLength(NAME_MAX) };
   const species = cleanOptional(formData.get("species"));
-  if (species === undefined) return { ok: false, message: `Species can be at most ${NAME_MAX} characters.` };
+  if (species === undefined) return { ok: false, message: PROFILE.speciesTooLong(NAME_MAX) };
   const campaignId = formData.get("campaign_id");
   if (typeof campaignId !== "string" || !campaignId) {
-    return { ok: false, message: "Pick the campaign this character plays in." };
+    return { ok: false, message: PROFILE.pickCampaign };
   }
 
   // owner_id defaults to the caller in the database, and RLS pins it there.
@@ -77,16 +79,20 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
     .insert({ name, species, campaign_id: campaignId });
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, message: `You already have a character named "${name}" in that campaign.` };
+      return { ok: false, message: PROFILE.duplicateName(name) };
     }
     if (error.code === "23503" || error.code === "22P02") {
-      return { ok: false, message: "That campaign no longer exists." };
+      return { ok: false, message: PROFILE.campaignGone };
     }
-    return { ok: false, message: `Couldn't add the character: ${error.message}` };
+    return { ok: false, message: `${PROFILE.addFailed}: ${error.message}` };
   }
 
+  // Came here from a session card: go straight back to it, ready to sign up.
+  const back = boardReturnPath(formData.get("return_to"));
+  if (back) redirect(back);
+
   refresh();
-  return { ok: true, message: `Added ${name}.` };
+  return { ok: true, message: PROFILE.added(name) };
 }
 
 export async function renameCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -95,8 +101,8 @@ export async function renameCharacter(_prev: FormState, formData: FormData): Pro
 
   const id = formData.get("character_id");
   const name = cleanName(formData.get("name"));
-  if (typeof id !== "string" || !id) return { ok: false, message: "Missing character." };
-  if (!name) return { ok: false, message: `Enter a name of 1 to ${NAME_MAX} characters.` };
+  if (typeof id !== "string" || !id) return { ok: false, message: PROFILE.missingCharacter };
+  if (!name) return { ok: false, message: PROFILE.nameLength(NAME_MAX) };
 
   // A DM can read a player's character but has no update policy on it, so
   // RLS would return zero rows; owner_id here just makes that explicit.
@@ -108,14 +114,14 @@ export async function renameCharacter(_prev: FormState, formData: FormData): Pro
     .select("id");
   if (error) {
     if (error.code === "23505") {
-      return { ok: false, message: `You already have a character named "${name}" in that campaign.` };
+      return { ok: false, message: PROFILE.duplicateName(name) };
     }
-    return { ok: false, message: `Couldn't rename: ${error.message}` };
+    return { ok: false, message: `${PROFILE.renameFailed}: ${error.message}` };
   }
-  if (!data?.length) return { ok: false, message: "Couldn't rename: character not found." };
+  if (!data?.length) return { ok: false, message: PROFILE.renameMissing };
 
   refresh();
-  return { ok: true, message: "Renamed." };
+  return { ok: true, message: PROFILE.renamed };
 }
 
 export async function setCharacterActive(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -125,7 +131,7 @@ export async function setCharacterActive(_prev: FormState, formData: FormData): 
   const id = formData.get("character_id");
   const active = formData.get("active");
   if (typeof id !== "string" || !id || (active !== "true" && active !== "false")) {
-    return { ok: false, message: "Missing character." };
+    return { ok: false, message: PROFILE.missingCharacter };
   }
 
   // set_character_active() checks that the caller owns the character (or runs
@@ -135,17 +141,16 @@ export async function setCharacterActive(_prev: FormState, formData: FormData): 
     p_active: active === "true",
   });
   if (error) {
-    if (error.message.includes("CHARACTER_BLOCKED")) {
-      return { ok: false, message: "A DM blocked this character, so it can't be reactivated. Contact the DM." };
-    }
-    if (error.message.includes("NOT_ALLOWED") || error.message.includes("CHARACTER_NOT_FOUND")) {
-      return { ok: false, message: "Couldn't change it: character not found." };
-    }
-    return { ok: false, message: `Couldn't change it: ${error.message}` };
+    return { ok: false, message: dbMessage(DB_SET_ACTIVE, error.message, PROFILE.changeFailed) };
+  }
+
+  if (active === "true") {
+    const back = boardReturnPath(formData.get("return_to"));
+    if (back) redirect(back);
   }
 
   refresh();
-  return { ok: true, message: active === "true" ? "Activated." : "Deactivated." };
+  return { ok: true, message: active === "true" ? PROFILE.activated : PROFILE.deactivated };
 }
 
 export async function signOut() {

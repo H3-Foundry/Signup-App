@@ -1,0 +1,108 @@
+// Every message the app shows players about signups, characters and their
+// profile, in one place so the wording can be read and changed without
+// hunting through the code. Plain module: safe to import from server and
+// client code alike.
+//
+// The DB_* tables are keyed by the codes the database functions raise
+// (claim_seat, cancel_signup, set_character_active). Those codes are stable,
+// so if admins ever need to edit this text without a deploy, these tables map
+// directly onto a `messages (code, text)` table.
+//
+// Messages that include a value (a campaign name, a time) are functions.
+
+// ---- Database refusal codes ---------------------------------------------------
+
+// claim_seat(): signing up for a session.
+export const DB_CLAIM: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  SESSION_NOT_FOUND: "This session isn't open for signups.",
+  SESSION_NOT_OPEN: "This session isn't open for signups.",
+  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened yet.",
+  SESSION_STARTED: "This session has already started.",
+  CHARACTER_INVALID: "That character isn't one of your active characters.",
+  CHARACTER_BLOCKED: "A DM blocked that character, so it can't sign up. Contact the DM.",
+  CHARACTER_WRONG_CAMPAIGN:
+    "That character plays in a different campaign. Pick one from this session's campaign.",
+  CAMPAIGN_NOT_OPEN: "This campaign isn't taking signups right now.",
+  ALREADY_SIGNED_UP: "You're already signed up for this session.",
+  OVERLAPPING_SEAT:
+    "You already have a seat in another session at the same time. Cancel that one first.",
+  SESSION_FULL: "Sorry, this session is full. Someone took the last seat.",
+};
+
+// cancel_signup(): cancelling your own signup.
+export const DB_CANCEL: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  SIGNUP_NOT_FOUND: "That signup wasn't found.",
+  SESSION_STARTED: "This session has started, so the signup can't be cancelled.",
+  ALREADY_CANCELLED: "That signup was already cancelled.",
+};
+
+// set_character_active(): activating or deactivating a character.
+export const DB_SET_ACTIVE: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  CHARACTER_BLOCKED: "A DM blocked this character, so it can't be reactivated. Contact the DM.",
+  NOT_ALLOWED: "Couldn't change it: character not found.",
+  CHARACTER_NOT_FOUND: "Couldn't change it: character not found.",
+};
+
+// The functions raise their code as the whole message, e.g. "SESSION_FULL".
+// Unknown errors keep the raw text after a short lead-in, so nothing is hidden.
+export function dbMessage(table: Record<string, string>, raw: string, fallback: string): string {
+  return table[raw.trim()] ?? `${fallback}: ${raw}`;
+}
+
+// ---- Session board: signup and cancel -----------------------------------------
+
+export const SIGNUP = {
+  missingSession: "Missing session.",
+  pickCharacter: "Pick a character.",
+  missingSignup: "Missing signup.",
+  noteTooLong: (max: number) => `The note to the DM can be at most ${max} characters.`,
+  claimFailed: "Couldn't sign up",
+  cancelFailed: "Couldn't cancel",
+  claimed: "You're in. Your seat is confirmed.",
+  cancelled: "Cancelled. Your seat is free for someone else.",
+};
+
+// Why a card shows no Sign up button. Mirrors claim_seat's rules; the
+// database still has the final say (DB_CLAIM).
+export const BOARD_NOTICE = {
+  started: "This session has started.",
+  campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
+  opensAt: (when: string) => `Signups open ${when}.`,
+  full: "This session is full.",
+  overlap: (otherTitle: string) =>
+    `You already have a seat in "${otherTitle}" at the same time. Cancel that one to sign up here.`,
+  noCharacter: (campaign: string) => `You need an active character in ${campaign} to sign up.`,
+};
+
+// ---- Profile: display name and characters -------------------------------------
+
+export const PROFILE = {
+  signedOut: "You're signed out. Sign in again.",
+  nameLength: (max: number) => `Enter a name of 1 to ${max} characters.`,
+  characterNameLength: (max: number) => `Enter a character name of 1 to ${max} characters.`,
+  speciesTooLong: (max: number) => `Species can be at most ${max} characters.`,
+  pickCampaign: "Pick the campaign this character plays in.",
+  duplicateName: (name: string) => `You already have a character named "${name}" in that campaign.`,
+  campaignGone: "That campaign no longer exists.",
+  missingCharacter: "Missing character.",
+  saveFailed: "Couldn't save",
+  profileMissing: "Couldn't save: profile not found.",
+  addFailed: "Couldn't add the character",
+  renameFailed: "Couldn't rename",
+  renameMissing: "Couldn't rename: character not found.",
+  changeFailed: "Couldn't change it",
+  saved: "Saved.",
+  added: (name: string) => `Added ${name}.`,
+  renamed: "Renamed.",
+  activated: "Activated.",
+  deactivated: "Deactivated.",
+  // Shown on a DM-blocked character in the list.
+  blockedActive: "Blocked by the DM: this character can't be used to sign up.",
+  blockedInactive: "This character was blocked by the DM and can't be reactivated.",
+  blockedHelp:
+    "Contact the DM, or create a new character for another campaign. If you're reusing " +
+    "this character in another campaign, create it there with the same name.",
+};

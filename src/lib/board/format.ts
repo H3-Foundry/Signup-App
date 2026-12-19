@@ -34,3 +34,16 @@ export function seatsLabel(seatsLeft: number): string {
   if (seatsLeft <= 0) return "Full";
   return seatsLeft === 1 ? "1 seat left" : `${seatsLeft} seats left`;
 }
+
+// When signups open, in the venue's time zone: "Sun, Dec 20, 10:01 AM CST".
+export function formatOpenTime(openAt: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+    timeZoneName: "short",
+  }).format(new Date(openAt));
+}

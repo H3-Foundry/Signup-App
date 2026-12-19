@@ -17,16 +17,22 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-18 (migration `20261218221020_campaign_status_and_blocks`, owner decisions): `campaign_statuses` lookup table (active, paused, inactive, completed; the app checks `allows_signups`, never a key), every campaign has a `status_id` (default active). `claim_seat` refuses a character from another campaign (`CHARACTER_WRONG_CAMPAIGN`) and campaigns whose status doesn't allow signups (`CAMPAIGN_NOT_OPEN`). Players must pick a campaign when adding a character and can't change it afterwards; to play the same character elsewhere they add it again there (same name allowed). Players change `active` only through `set_character_active()`, which refuses to let them reactivate a DM-blocked character (`CHARACTER_BLOCKED`); DMs and admins still can. Profile page updated to match. Tests: local suite updated; smoke test 41/41 and profile test 35/35 on local Postgres, then both passed again on dev after the migration was applied there (2026-12-18). The owner checked the profile page on the preview.
 
+- 2026-12-19: Signup and cancel on the board (phase 1, step 2). Signed-in players see, on each card: a signup form (pick one of their active, unblocked characters in that session's campaign, optional note to the DM), or "signed up as X" with a two-step cancel, or why they can't sign up (started, campaign not taking signups, not open yet with the open time in Central, full, a seat in an overlapping session, no active character in the campaign, with a link to the profile). Signed-out visitors get "Sign in to sign up", and login now returns to the page that sent them (`?next=`). `claim_seat()`/`cancel_signup()` enforce every rule; the app maps their codes to sentences (`src/app/signup-actions.ts`). Owner decision: cancels lock at the session's start time (migration `20261219050000_cancel_locks_at_start`, `SESSION_STARTED`). Tests: local suite updated, new hosted test `supabase/tests/remote/signup_test.sql` (30/30 on local Postgres). UI checked on an iPhone-sized screen against a fake API. Migration applied to dev 2026-12-19 (history row renamed from the MCP-assigned version to `20261219050000` to match the file); `signup_test.sql` then passed 30/30 on dev and rolled back; advisors unchanged. The owner checked signup, cancel and the return-to-session flow on the preview with a real login (2026-12-19) and accepted the milestone; layout is parked (see Parking lot). Follow-up in the same PR (owner feedback): a card's "Go to your profile" link carries `?campaign=<id>&from=<session id>`; the profile pre-picks that campaign and, after adding or reactivating a character, redirects back to that card (`/#s-<id>`, only that exact shape is accepted). A plain profile visit shows a "Sign up for a session" link after an add or reactivation.
+
 ## Next
 
-1. Phase 1 step 2, remaining items: signup and cancel, DM/admin pages. Then the recaps PR.
+1. Phase 1 step 2, remaining items: DM/admin pages. Then the recaps PR.
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
 
+- (2026-12-19, owner) Page layout and navigation. The board and profile pages show every piece of information and every action at once, with no clear choice between "back to the sessions" and "sign up". Work out the page structure first (for example a board to browse, a page per session with the signup on it, and a characters page), then restyle together with the visual design. The signup and cancel logic is not affected.
+
 - (2026-12-18, owner) Optional class, subclass and class level per character, with the character level calculated as the sum of class levels. The schema already supports this: the `character_classes` table (multiclass rows, total capped at 20) and `character_summary.total_level`. Only the profile page UI is missing.
 
 ## Decisions
+
+- 2026-12-19 (owner): player-facing message text stays in code, gathered in `src/lib/messages.ts` and keyed by the database's refusal codes (`SESSION_FULL`, `CHARACTER_BLOCKED`, ...). Changing wording = edit that file and redeploy. Move it to a `messages (code, text)` table only if admins need to edit text without a deploy.
 
 - 2026-12-17: Supabase advisor "security definer view" findings on `session_board`/`session_roster` accepted by the owner; move private columns to separate tables later only if needed.
 - 2026-12-17: Phase 1 schema reviewed as a draft through 4 revisions, then written as one migration. Notes, gaps and choices: `docs/schema-review-notes.md`. Local tests: `supabase/tests/local/run_tests.sh` (plain Postgres with an auth stub, not Supabase).

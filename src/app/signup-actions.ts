@@ -1,0 +1,68 @@
+"use server";
+
+// Sign up for a session and cancel a signup. Both go through the database
+// functions claim_seat() and cancel_signup(), which check every rule and take
+// or free the seat in one transaction. This code only checks the input shape
+// and turns the database's error codes into plain sentences (src/lib/messages.ts).
+import { refresh } from "next/cache";
+import { DB_CANCEL, DB_CLAIM, SIGNUP, dbMessage } from "@/lib/messages";
+import { createClient } from "@/lib/supabase/server";
+
+export type SignupState = { ok: boolean; message: string } | null;
+
+const NOTE_MAX = 1000; // matches the check on signups.note_to_dm
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function uuidField(value: FormDataEntryValue | null): string | null {
+  return typeof value === "string" && UUID.test(value) ? value : null;
+}
+
+async function signedInClient() {
+  const supabase = await createClient();
+  // getClaims() verifies the token. Never trust getSession() on the server.
+  const { data } = await supabase.auth.getClaims();
+  return { supabase, signedIn: typeof data?.claims?.sub === "string" };
+}
+
+export async function claimSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: DB_CLAIM.NOT_LOGGED_IN };
+
+  const sessionId = uuidField(formData.get("session_id"));
+  const characterId = uuidField(formData.get("character_id"));
+  if (!sessionId) return { ok: false, message: SIGNUP.missingSession };
+  if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
+  const noteRaw = formData.get("note_to_dm");
+  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  if (note.length > NOTE_MAX) {
+    return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
+  }
+
+  const { error } = await supabase.rpc("claim_seat", {
+    p_session_id: sessionId,
+    p_character_id: characterId,
+    p_note_to_dm: note || null,
+  });
+  if (error) {
+    return { ok: false, message: dbMessage(DB_CLAIM, error.message, SIGNUP.claimFailed) };
+  }
+
+  refresh();
+  return { ok: true, message: SIGNUP.claimed };
+}
+
+export async function cancelSignup(_prev: SignupState, formData: FormData): Promise<SignupState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: DB_CANCEL.NOT_LOGGED_IN };
+
+  const signupId = uuidField(formData.get("signup_id"));
+  if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
+
+  const { error } = await supabase.rpc("cancel_signup", { p_signup_id: signupId });
+  if (error) {
+    return { ok: false, message: dbMessage(DB_CANCEL, error.message, SIGNUP.cancelFailed) };
+  }
+
+  refresh();
+  return { ok: true, message: SIGNUP.cancelled };
+}

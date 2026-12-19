@@ -1,10 +1,14 @@
 // Public session board: upcoming sessions, seats left and rosters.
-// Readable without signing in. Signing up comes in a later step.
+// Readable without signing in; signed-in players can sign up and cancel here.
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { loadBoard, type BoardSession } from "@/lib/board/data";
+import { panelFor } from "@/lib/board/panel";
+import { loadViewer, type Viewer } from "@/lib/board/viewer";
+import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -38,10 +42,21 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
     );
   }
 
-  const { sessions, rosters } = await loadBoard(new Date());
+  const now = new Date();
+  const { sessions, rosters } = await loadBoard(now);
   if (sessions.length === 0) {
     return <p className="muted">No upcoming sessions yet. Check back soon.</p>;
   }
+
+  // Signed in: also load the player's characters and signups, to show a
+  // signup form or a cancel button on each card.
+  const supabase = await createClient();
+  // getClaims() verifies the token. Never trust getSession() on the server.
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = typeof auth?.claims?.sub === "string" ? auth.claims.sub : null;
+  const viewer: Viewer | null = userId
+    ? await loadViewer(supabase, userId, sessions.map((s) => s.id))
+    : null;
 
   const campaigns = uniqueCampaigns(sessions);
   const requested = typeof params.campaign === "string" ? params.campaign : undefined;
@@ -74,9 +89,15 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
         </p>
       ) : null}
 
+      <ScrollToCard />
       <div className="session-list">
         {shown.map((s) => (
-          <SessionCard key={s.id} session={s} roster={rosters.get(s.id) ?? []} />
+          <SessionCard
+            key={s.id}
+            session={s}
+            roster={rosters.get(s.id) ?? []}
+            panel={panelFor(s, sessions, viewer, now)}
+          />
         ))}
       </div>
     </>
