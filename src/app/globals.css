@@ -660,3 +660,35 @@ a {
 .site-nav-signin {
   margin-left: auto;
 }
+
+/* Visually hidden but read by screen readers (e.g. a label next to a select). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Campaign DM list: name on the left, Remove on the right. */
+.dm-list {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.dm-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.role-list .stack-form {
+  margin-top: 0.4rem;
+}

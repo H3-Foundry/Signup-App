@@ -33,9 +33,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-19: Site navigation (owner noticed there was none). A bar at the top of every page, sticky while scrolling: **Sessions** (board and campaign pages) · **Profile** · **Manage** (only for DMs and admins) · **Sign in** (only when signed out). The current section is underlined. It's plain on purpose, to be restyled with the page-layout work in the Parking lot. The board's own "Your profile" link was removed, since the bar has it. CSS: `overflow-x: clip` instead of `hidden` on `html, body` (hidden stops sticky from working) and `scroll-padding-top` so jumps to a session card aren't hidden under the bar. Page back links are unchanged. Checked against a fake API on an iPhone-sized screen as admin, player and signed out.
 
+- 2026-12-19: Admin roles page and co-DMs (owner decisions). Migration `20261219230000_roles_and_co_dms`: `set_role(profile, role)` (admins only, refuses to demote the last admin: `LAST_ADMIN`), `add_campaign_dm` / `remove_campaign_dm` (a campaign's own DMs and admins; only DM/admin-role people can be added, `DM_NOT_ELIGIBLE`; a DM can't remove the last DM, `LAST_DM`, an admin can). Direct inserts and deletes on `campaign_staff` stay admin-only; the functions lock the campaign row. `/manage/roles` (admins, linked from `/manage`) lists everyone who has signed in with a role picker. Each campaign's manage page has a "DMs" section (remove, add from DMs). Test `supabase/tests/remote/roles_test.sql`: 36/36 locally (31 fail without the migration). Checked against a fake API on an iPhone-sized screen; not yet on dev.
+
 ## Next
 
-1. Phase 1 step 2, last DM/admin piece: admin roles page (with adding co-DMs).
+1. Phase 1 wrap-up: owner checks the DM/admin pages on the preview against dev; then the prod Supabase project and production env vars (HANDOFF phase 1).
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
@@ -67,5 +69,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - Dev Supabase redirect allowlist: `https://signup-*-h3-foundry.vercel.app/**` and `http://localhost:3000/**`. Production will use exact URLs.
 
 ## Open questions
+
+- (2026-12-19, found) Every signed-in page logs `Next.js encountered the unstable value Date.now() while prerendering` in `next start`, from supabase-js's background initial-session event (`_emitInitialSession`). It's on `main` too, and the pages render correctly. Not yet investigated; check whether it also appears in Vercel logs.
 
 See `docs/HANDOFF.md` section 8. None resolved yet.

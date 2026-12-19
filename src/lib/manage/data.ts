@@ -176,15 +176,50 @@ export async function loadFormOptions(supabase: SupabaseClient): Promise<FormOpt
 // Names of a campaign's DMs, from list_dms() (DMs can't read other profiles).
 // A staff member whose role is no longer dm/admin isn't listed: they have no
 // powers over the campaign any more.
-export async function loadCampaignDms(supabase: SupabaseClient, campaignId: string) {
+export type CampaignDms = {
+  // The campaign's staff. name is null for someone who no longer has the DM
+  // role: their row gives no powers, but it's shown so it can be removed.
+  staff: { id: string; name: string | null }[];
+  // DMs and admins who could be added as co-DMs.
+  candidates: { id: string; display_name: string }[];
+};
+
+export async function loadCampaignDms(supabase: SupabaseClient, campaignId: string): Promise<CampaignDms> {
   const [staff, dms] = await Promise.all([
     supabase.from("campaign_staff").select("profile_id").eq("campaign_id", campaignId),
     supabase.rpc("list_dms"),
   ]);
   if (staff.error) throw new Error(`Couldn't load the campaign's DMs: ${staff.error.message}`);
   if (dms.error) throw new Error(`Couldn't load the DM list: ${dms.error.message}`);
-  const ids = new Set((staff.data ?? []).map((r) => r.profile_id as string));
-  return ((dms.data ?? []) as { id: string; display_name: string }[])
-    .filter((d) => ids.has(d.id))
-    .map((d) => d.display_name);
+  const all = (dms.data ?? []) as { id: string; display_name: string }[];
+  const names = new Map(all.map((d) => [d.id, d.display_name]));
+  const ids = (staff.data ?? []).map((r) => r.profile_id as string);
+  const staffIds = new Set(ids);
+  return {
+    staff: ids
+      .map((id) => ({ id, name: names.get(id) ?? null }))
+      .sort((a, b) => (a.name ?? "~").localeCompare(b.name ?? "~")),
+    candidates: all
+      .filter((d) => !staffIds.has(d.id))
+      .sort((a, b) => a.display_name.localeCompare(b.display_name)),
+  };
+}
+
+export type RoleRow = {
+  id: string;
+  display_name: string;
+  discord_username: string | null;
+  role: Role;
+};
+
+// Every profile, for the admin roles page. RLS lets only admins read others'
+// profiles, so for anyone else this returns just their own row.
+export async function loadRoleRows(supabase: SupabaseClient): Promise<RoleRow[]> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, display_name, discord_username, role")
+    .order("display_name", { ascending: true })
+    .overrideTypes<RoleRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load people: ${error.message}`);
+  return data ?? [];
 }
