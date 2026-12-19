@@ -22,6 +22,7 @@ export type ManagedSession = {
   status: SessionStatus;
   priority_open_at: string | null;
   general_open_at: string | null;
+  recap: string | null;
   venue_timezone: string;
   table_label: string;
   confirmed: number;
@@ -32,7 +33,7 @@ export type DmOption = { id: string; display_name: string };
 
 const SESSION_COLUMNS =
   "id, campaign_id, title, venue_id, table_id, dm_id, starts_at, ends_at, seat_cap, " +
-  "min_level, max_level, description, status, priority_open_at, general_open_at, " +
+  "min_level, max_level, description, status, priority_open_at, general_open_at, recap, " +
   "venues(timezone), game_tables(name, venues(name))";
 
 type SessionRow = Omit<ManagedSession, "venue_timezone" | "table_label" | "confirmed"> & {

@@ -126,6 +126,9 @@ perform pg_temp.t('F demoted: cannot see draft S1', '00000000-0000-4000-8000-000
 perform pg_temp.t('F demoted: cannot read S2 signups', '00000000-0000-4000-8000-0000000007a4', $$select count(*)::text from public.signups where session_id = '74000000-0000-4000-8000-000000000002'$$, '0');
 perform pg_temp.t('F demoted: cannot edit S2', '00000000-0000-4000-8000-0000000007a4', $$update public.sessions set recap = 'x' where id = '74000000-0000-4000-8000-000000000002' returning 1$$, '<null>');
 perform pg_temp.t('D1 still edits S2 while its DM is a player', '00000000-0000-4000-8000-0000000007a2', $$update public.sessions set description = 'ZZ desc' where id = '74000000-0000-4000-8000-000000000002' returning description$$, 'ZZ desc');
+perform pg_temp.t('D1 (campaign DM) writes S2 recap', '00000000-0000-4000-8000-0000000007a2', $$update public.sessions set recap = 'ZZ D1 recap' where id = '74000000-0000-4000-8000-000000000002' returning recap$$, 'ZZ D1 recap');
+perform pg_temp.t('D2 (not C1 staff) cannot write S2 recap', '00000000-0000-4000-8000-0000000007a3', $$update public.sessions set recap = 'x' where id = '74000000-0000-4000-8000-000000000002' returning 1$$, '<null>');
+perform pg_temp.t('D1 clears S2 recap', '00000000-0000-4000-8000-0000000007a2', $$update public.sessions set recap = null where id = '74000000-0000-4000-8000-000000000002' returning coalesce(recap, 'none')$$, 'none');
 perform pg_temp.t('admin cannot re-name the demoted F as DM', '00000000-0000-4000-8000-0000000007a1', $$update public.sessions set dm_id = '00000000-0000-4000-8000-0000000007a4' where id = '74000000-0000-4000-8000-000000000003' returning 1$$, 'ERR: DM_NOT_ELIGIBLE');
 perform pg_temp.t('admin can clear the DM', '00000000-0000-4000-8000-0000000007a1', $$update public.sessions set dm_id = null where id = '74000000-0000-4000-8000-000000000002' returning coalesce(dm_id::text, 'none')$$, 'none');
 

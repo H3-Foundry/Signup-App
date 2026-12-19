@@ -168,3 +168,14 @@ export const SESSION_FORM = {
   saveFailed: "Couldn't save the session",
   saved: "Saved.",
 };
+
+// ---- DM/admin pages: recaps ------------------------------------------------------
+
+export const RECAP = {
+  tooLong: (max: number) => `The recap can be at most ${max} characters.`,
+  notStarted: "You can write the recap once the session has started.",
+  cancelled: "This session was cancelled, so it has no recap.",
+  saveFailed: "Couldn't save the recap",
+  saved: "Recap saved.",
+  cleared: "Recap removed.",
+};
