@@ -106,3 +106,24 @@ export const PROFILE = {
     "Contact the DM, or create a new character for another campaign. If you're reusing " +
     "this character in another campaign, create it there with the same name.",
 };
+
+// ---- DM/admin pages: campaigns -------------------------------------------------
+
+export const MANAGE = {
+  signedOut: "You're signed out. Sign in again.",
+  notDm: "Only DMs and admins can manage campaigns.",
+  notYours: "You don't manage this campaign, so you can't change it.",
+  nameLength: (max: number) => `Enter a campaign name of 1 to ${max} characters.`,
+  duplicateName: (name: string) => `There's already a campaign named "${name}".`,
+  pickType: "Pick a campaign type.",
+  pickStatus: "Pick a status.",
+  badOption: "One of the choices (type, status or table) no longer exists. Reload the page and pick again.",
+  openPair: (which: string) =>
+    `For ${which} signups, fill in both the number of days and the time, or leave both empty.`,
+  openDays: (max: number) => `Days before must be a whole number from 0 to ${max}.`,
+  badTime: "Enter the time as hours and minutes, for example 10:01.",
+  priorityAfterGeneral: "Priority signups must open before (or when) general signups open.",
+  createFailed: "Couldn't create the campaign",
+  saveFailed: "Couldn't save the campaign",
+  saved: "Saved.",
+};

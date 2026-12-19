@@ -21,9 +21,13 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-19: Session recaps (owner's design, 2026-12-18). The board ends with "Recent sessions": the 3 most recent sessions that have ended (newest first, following the campaign filter), each with a folded "Recap" and a link to its campaign page. `/campaigns/[id]` lists every past session of that campaign, newest first, newest recap open. Cancelled sessions are left out (nothing to recap); "No recap yet." when `recap` is empty. Reads `session_board.recap` and `campaigns` (both already public), so no migration. A malformed or unknown campaign id shows the 404 page (HTTP status is 200 because the page streams; fine for now). Checked on an iPhone-sized screen against a fake API, then by the owner on the preview against dev (2026-12-19) with three `[TEST] Past:` sessions (one with a recap, one without, one cancelled): all behaved as expected. Remove them with `delete from public.sessions where title like '[TEST] Past:%';`. DMs can't write recaps in the app yet: that comes with the DM pages.
 
+- 2026-12-19: DM/admin guards in the database (PR #14, migration `20261219180000_dm_admin_guards`, applied to dev 2026-12-19 with the owner's OK; history row renamed to match the file). Campaign staff and a session's own DM keep manager rights only while their role is `dm` or `admin`; `sessions.dm_id` must name a DM or admin (`DM_NOT_ELIGIBLE`, checked only when set or changed); campaign staff update only the columns the app edits; `public.list_dms()` lists DM names for the fill-in picker (players get none). Test `supabase/tests/remote/dm_admin_test.sql`: 49/49 on local Postgres and on dev (18 fail without the migration). Owner decisions: any DM may create their own campaigns without admin approval; admins get a small roles page (planned PR). The owner's dev profile is now `admin`.
+
+- 2026-12-19: Campaigns page for DMs and admins (`/manage`). Lists the campaigns the user runs (admins: all), "New campaign" form, and an edit page per campaign (name, type, status, usual table, default signup-open and priority-open times as "N days before at HH:MM"). Creator becomes the campaign's DM (database trigger). Players see "this page is for DMs and admins"; the database refuses their changes anyway. The profile page links to it for DMs and admins. The form keeps what was typed after a validation error. Checked on an iPhone-sized screen against a fake API as DM, admin, player and signed out; not yet on dev.
+
 ## Next
 
-1. Phase 1 step 2, remaining item: DM/admin pages (create/edit campaigns and sessions, seat cap, write recaps).
+1. Phase 1 step 2, remaining DM/admin pieces: create/edit sessions (seat cap, times, venue/table, fill-in DM, publish/cancel), recap editor, admin roles page.
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
