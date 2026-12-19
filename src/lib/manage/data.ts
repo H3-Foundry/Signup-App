@@ -1,6 +1,7 @@
 // Reads for the DM/admin pages. Every query runs as the signed-in user, so
 // row-level security decides what they can see and change; the role checks
 // here only decide what to show. The database refuses anything else.
+import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Role = "player" | "dm" | "admin";
@@ -10,6 +11,7 @@ export type Manager = {
   role: Role;
   // Campaigns this user is staff of (DM or co-DM).
   staffOf: Set<string>;
+  timeFormat: TimeFormat;
 };
 
 export type Option = { id: string; label: string };
@@ -45,9 +47,10 @@ export type FormOptions = {
 
 // The signed-in user's role and the campaigns they're staff of.
 export async function loadManager(supabase: SupabaseClient, userId: string): Promise<Manager> {
-  const [profile, staff] = await Promise.all([
+  const [profile, staff, timeFormat] = await Promise.all([
     supabase.from("profiles").select("role").eq("id", userId).maybeSingle<{ role: Role }>(),
     supabase.from("campaign_staff").select("campaign_id").eq("profile_id", userId),
+    loadTimeFormat(supabase, userId),
   ]);
   if (profile.error) throw new Error(`Couldn't load your profile: ${profile.error.message}`);
   if (staff.error) throw new Error(`Couldn't load your campaigns: ${staff.error.message}`);
@@ -55,6 +58,7 @@ export async function loadManager(supabase: SupabaseClient, userId: string): Pro
     userId,
     role: profile.data?.role ?? "player",
     staffOf: new Set((staff.data ?? []).map((r) => r.campaign_id as string)),
+    timeFormat,
   };
 }
 

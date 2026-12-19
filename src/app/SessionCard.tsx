@@ -3,15 +3,18 @@
 import type { BoardSession, RosterEntry } from "@/lib/board/data";
 import { formatLevels, formatSessionTime, isoStart, seatsLabel } from "@/lib/board/format";
 import { SignupPanel, type PanelMode } from "./SignupPanel";
+import type { TimeFormat } from "@/lib/time/format-pref";
 
 export function SessionCard({
   session: s,
   roster,
   panel,
+  timeFormat,
 }: {
   session: BoardSession;
   roster: RosterEntry[];
   panel: PanelMode | null;
+  timeFormat: TimeFormat;
 }) {
   const cancelled = s.status === "cancelled";
   const full = s.seats_left <= 0;
@@ -29,7 +32,7 @@ export function SessionCard({
 
       <p className="session-when">
         <time dateTime={isoStart(s.starts_at)}>
-          {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone)}
+          {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone, timeFormat)}
         </time>
       </p>
 

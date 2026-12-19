@@ -11,7 +11,8 @@ import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
 import { loadCampaignOptions, loadCharacters, loadProfile } from "@/lib/profile/data";
 import { signOut } from "./actions";
-import { AddCharacterForm, CharacterItem, DisplayNameForm } from "./ProfileForms";
+import { loadTimeFormat } from "@/lib/time/format-pref";
+import { AddCharacterForm, CharacterItem, DisplayNameForm, TimeFormatForm } from "./ProfileForms";
 
 export const metadata: Metadata = { title: "Your profile · D&D Session Signup" };
 
@@ -52,10 +53,11 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const [profile, characters, campaigns] = await Promise.all([
+  const [profile, characters, campaigns, timeFormat] = await Promise.all([
     loadProfile(supabase, userId),
     loadCharacters(supabase, userId),
     loadCampaignOptions(supabase),
+    loadTimeFormat(supabase, userId),
   ]);
 
   if (!profile) {
@@ -79,6 +81,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
       )}
       <section className="profile-section">
         <DisplayNameForm current={profile.display_name} />
+        <TimeFormatForm current={timeFormat} />
         <p className="muted">
           Discord: {profile.discord_username ?? "(unknown)"}
           {profile.role !== "player" && <> · Role: {profile.role}</>}

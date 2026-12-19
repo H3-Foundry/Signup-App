@@ -6,6 +6,7 @@ import type { BoardSession } from "./data";
 import { BOARD_NOTICE } from "@/lib/messages";
 import { formatOpenTime } from "./format";
 import type { Viewer } from "./viewer";
+import { DEFAULT_TIME_FORMAT, type TimeFormat } from "@/lib/time/format-pref";
 
 function overlaps(a: BoardSession, b: BoardSession): boolean {
   // Same '[)' ranges as the database: ending at 21:00 doesn't clash with 21:00.
@@ -17,6 +18,7 @@ export function panelFor(
   all: BoardSession[],
   viewer: Viewer | null,
   now: Date,
+  tf: TimeFormat = DEFAULT_TIME_FORMAT,
 ): PanelMode | null {
   if (s.status === "cancelled") return null;
   const started = now.getTime() >= Date.parse(s.starts_at);
@@ -41,7 +43,7 @@ export function panelFor(
   if (s.general_open_at && now.getTime() < Date.parse(s.general_open_at)) {
     return {
       kind: "notice",
-      text: BOARD_NOTICE.opensAt(formatOpenTime(s.general_open_at, s.venue_timezone)),
+      text: BOARD_NOTICE.opensAt(formatOpenTime(s.general_open_at, s.venue_timezone, tf)),
     };
   }
   if (s.seats_left <= 0) return { kind: "notice", text: BOARD_NOTICE.full };

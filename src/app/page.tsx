@@ -10,6 +10,7 @@ import { loadViewer, type Viewer } from "@/lib/board/viewer";
 import { loadPastSessions, type PastSession } from "@/lib/recaps/data";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 import { PastSessionCard } from "./PastSessionCard";
 import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
@@ -69,9 +70,10 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
   const shown = selected ? sessions.filter((s) => s.campaign_id === selected.id) : sessions;
 
   // The recent list follows the campaign filter, like the upcoming list.
-  const [viewer, recent]: [Viewer | null, PastSession[]] = await Promise.all([
+  const [viewer, recent, timeFormat]: [Viewer | null, PastSession[], TimeFormat] = await Promise.all([
     userId ? loadViewer(supabase, userId, sessions.map((s) => s.id)) : null,
     loadPastSessions(now, { campaignId: selected?.id, limit: RECENT_COUNT }),
+    loadTimeFormat(supabase, userId),
   ]);
 
   return (
@@ -107,7 +109,8 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
             key={s.id}
             session={s}
             roster={rosters.get(s.id) ?? []}
-            panel={panelFor(s, sessions, viewer, now)}
+            panel={panelFor(s, sessions, viewer, now, timeFormat)}
+            timeFormat={timeFormat}
           />
         ))}
       </div>

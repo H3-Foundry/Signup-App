@@ -80,7 +80,7 @@ async function EditCampaignContent({ params, searchParams }: Props) {
             New session
           </Link>
         </p>
-        <SessionList sessions={sessions} now={new Date()} />
+        <SessionList sessions={sessions} now={new Date()} timeFormat={gate.manager.timeFormat} />
       </section>
       <section className="profile-section">
         <h2>Campaign settings</h2>

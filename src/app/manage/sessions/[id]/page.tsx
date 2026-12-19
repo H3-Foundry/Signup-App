@@ -94,6 +94,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
         tables={tables}
         dms={dms}
         canChangeDm={runsCampaign}
+        timeFormat={manager.timeFormat}
         values={{
           title: session.title,
           date: start.date,
