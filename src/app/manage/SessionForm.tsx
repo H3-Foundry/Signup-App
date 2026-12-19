@@ -1,0 +1,276 @@
+"use client";
+
+// One form for creating and editing a session. Dates and times are the
+// venue's local wall-clock time; the action converts them. The database
+// decides who may save what.
+import { startTransition, useActionState } from "react";
+import { createSession, updateSession, type FormState } from "./session-actions";
+import type { DmOption, TableOption } from "@/lib/manage/sessions";
+
+export type SessionFormValues = {
+  title: string;
+  date: string; // "2026-12-20"
+  start_time: string; // "17:00"
+  end_time: string;
+  table_id: string;
+  seat_cap: number | null;
+  min_level: number | null;
+  max_level: number | null;
+  description: string;
+  dm_id: string;
+  status: "draft" | "published" | "cancelled";
+  general_open_at: string; // "2026-12-20T10:01" or ""
+  priority_open_at: string;
+};
+
+function Result({ state }: { state: FormState }) {
+  if (!state) return null;
+  return (
+    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
+      {state.message}
+    </p>
+  );
+}
+
+// Quarter-hour times, "00:00" to "23:45". A dropdown rather than
+// <input type="time" step>, because phone pickers ignore the step.
+const QUARTERS: string[] = Array.from({ length: 96 }, (_, i) => {
+  const h = String(Math.floor(i / 4)).padStart(2, "0");
+  const m = String((i % 4) * 15).padStart(2, "0");
+  return `${h}:${m}`;
+});
+
+// "17:30" -> "5:30 PM". (A 24-hour option comes with the time-format setting.)
+function label12(t: string): string {
+  const [h, m] = t.split(":").map(Number);
+  const suffix = h < 12 ? "AM" : "PM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
+function TimeSelect({ name, value }: { name: string; value: string }) {
+  // Keep an existing off-quarter time (set before this rule) selectable, so
+  // opening the form doesn't silently change it.
+  const options = value && !QUARTERS.includes(value) ? [...QUARTERS, value].sort() : QUARTERS;
+  return (
+    <select id={name} name={name} required defaultValue={value} aria-describedby="time_hint">
+      <option value="" disabled>
+        Pick a time
+      </option>
+      {options.map((t) => (
+        <option key={t} value={t}>
+          {label12(t)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function LevelInput({ name, label, value }: { name: string; label: string; value: number | null }) {
+  return (
+    <>
+      <label htmlFor={name}>{label}</label>
+      <input
+        id={name}
+        name={name}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={20}
+        step={1}
+        defaultValue={value ?? ""}
+        aria-describedby="level_hint"
+      />
+    </>
+  );
+}
+
+export function SessionForm({
+  values,
+  tables,
+  dms,
+  campaignName,
+  campaignId = null,
+  sessionId = null,
+  canChangeDm = true,
+  openDefaultHint = null,
+}: {
+  values: SessionFormValues;
+  tables: TableOption[];
+  dms: DmOption[];
+  campaignName: string;
+  // Exactly one of these: campaignId to create, sessionId to edit.
+  campaignId?: string | null;
+  sessionId?: string | null;
+  // A fill-in DM can edit the session but not hand it to someone else.
+  canChangeDm?: boolean;
+  // Create only: what the campaign default will fill in when left empty.
+  openDefaultHint?: string | null;
+}) {
+  const [state, action, pending] = useActionState(sessionId ? updateSession : createSession, null);
+  const currentDm = dms.find((d) => d.id === values.dm_id);
+
+  return (
+    // onSubmit runs the action itself so React doesn't reset the form after
+    // each submit: on an error the DM keeps what they typed.
+    <form
+      action={action}
+      className="stack-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+    >
+      {campaignId && <input type="hidden" name="campaign_id" value={campaignId} />}
+      {sessionId && (
+        <>
+          <input type="hidden" name="session_id" value={sessionId} />
+          <input type="hidden" name="orig_start_time" value={values.start_time} />
+          <input type="hidden" name="orig_end_time" value={values.end_time} />
+        </>
+      )}
+
+      <label htmlFor="title">Title (optional)</label>
+      <p className="muted hint" id="title_hint">
+        Leave empty to use the campaign name, &quot;{campaignName}&quot;.
+      </p>
+      <input
+        id="title"
+        name="title"
+        maxLength={120}
+        autoComplete="off"
+        defaultValue={values.title}
+        aria-describedby="title_hint"
+      />
+
+      <label htmlFor="table_id">Table</label>
+      <select id="table_id" name="table_id" required defaultValue={values.table_id}>
+        <option value="" disabled>
+          Pick a table
+        </option>
+        {tables.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.label}
+          </option>
+        ))}
+      </select>
+
+      <label htmlFor="date">Date</label>
+      <input id="date" name="date" type="date" required defaultValue={values.date} />
+      <p className="muted hint" id="time_hint">
+        Times are the venue&apos;s local time. An end time earlier
+        than the start means the session ends after midnight.
+      </p>
+      <div className="inline-field">
+        <div className="field">
+          <label htmlFor="start_time">Starts</label>
+          <TimeSelect name="start_time" value={values.start_time} />
+        </div>
+        <div className="field">
+          <label htmlFor="end_time">Ends</label>
+          <TimeSelect name="end_time" value={values.end_time} />
+        </div>
+      </div>
+
+      <label htmlFor="seat_cap">Seat cap</label>
+      <input
+        id="seat_cap"
+        name="seat_cap"
+        type="number"
+        inputMode="numeric"
+        required
+        min={1}
+        max={50}
+        step={1}
+        defaultValue={values.seat_cap ?? ""}
+      />
+
+      <fieldset className="open-default">
+        <legend>Character level (optional)</legend>
+        <p className="muted hint" id="level_hint">
+          Shown to players; not checked at signup.
+          {!sessionId && " Filled in from this campaign's previous session (or its starting level)."}
+        </p>
+        <div className="inline-field">
+          <LevelInput name="min_level" label="From" value={values.min_level} />
+          <LevelInput name="max_level" label="to" value={values.max_level} />
+        </div>
+      </fieldset>
+
+      <label htmlFor="description">Description (optional)</label>
+      <textarea
+        id="description"
+        name="description"
+        rows={4}
+        maxLength={4000}
+        defaultValue={values.description}
+      />
+
+      <label htmlFor="dm_id">DM for this session</label>
+      {canChangeDm ? (
+        <>
+          <p className="muted hint" id="dm_hint">
+            For a fill-in. Only people with the DM role are listed. The DM named here can
+            edit this session and read its signups.
+          </p>
+          <select id="dm_id" name="dm_id" defaultValue={values.dm_id} aria-describedby="dm_hint">
+            <option value="">No one named</option>
+            {dms.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.display_name}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <>
+          <input type="hidden" name="dm_id" value={values.dm_id} />
+          <p className="muted">
+            {currentDm?.display_name ?? "You"} (only the campaign&apos;s DMs can change this)
+          </p>
+        </>
+      )}
+
+      <label htmlFor="status">Status</label>
+      <p className="muted hint" id="status_hint">
+        Draft: only DMs see it. Published: on the board. Cancelled: stays on the board,
+        struck through, with no signups.
+      </p>
+      <select id="status" name="status" defaultValue={values.status} aria-describedby="status_hint">
+        <option value="draft">Draft</option>
+        <option value="published">Published</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+
+      <fieldset className="open-default">
+        <legend>Signups open (optional)</legend>
+        <p className="muted hint" id="open_hint">
+          {openDefaultHint ??
+            "Empty means players can sign up as soon as the session is published."}
+        </p>
+        <label htmlFor="general_open_at">Everyone</label>
+        <input
+          id="general_open_at"
+          name="general_open_at"
+          type="datetime-local"
+          defaultValue={values.general_open_at}
+          aria-describedby="open_hint"
+        />
+        <label htmlFor="priority_open_at">Regulars (phase 2)</label>
+        <input
+          id="priority_open_at"
+          name="priority_open_at"
+          type="datetime-local"
+          defaultValue={values.priority_open_at}
+          aria-describedby="open_hint"
+        />
+      </fieldset>
+
+      <button type="submit" className="btn" disabled={pending}>
+        {pending ? "Saving…" : sessionId ? "Save changes" : "Create session"}
+      </button>
+      <Result state={state} />
+    </form>
+  );
+}

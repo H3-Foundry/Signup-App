@@ -18,6 +18,9 @@ export default function NewCampaignPage() {
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <NewCampaignContent />
       </Suspense>
+      <p className="bottom-nav">
+        <Link href="/manage">← Manage campaigns</Link>
+      </p>
     </main>
   );
 }

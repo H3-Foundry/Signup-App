@@ -1,0 +1,252 @@
+"use server";
+
+// Session create and edit for DMs and admins. The checks here give clear
+// messages; the database is the real guard: row-level security only lets a
+// campaign's DMs (or an admin) create its sessions, and only its DMs, the
+// session's own DM or an admin edit one. Triggers refuse a seat cap below the
+// confirmed count (CAP_BELOW_CONFIRMED) and a non-DM as the session's DM
+// (DM_NOT_ELIGIBLE); a constraint refuses two sessions on one table at once.
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { DB_SESSION, SESSION_FORM, dbMessage } from "@/lib/messages";
+import { createClient } from "@/lib/supabase/server";
+
+export type FormState = { ok: boolean; message: string } | null;
+
+const TITLE_MAX = 120;
+const DESCRIPTION_MAX = 4000;
+const STATUSES = ["draft", "published", "cancelled"] as const;
+
+async function signedInClient() {
+  const supabase = await createClient();
+  // getClaims() verifies the token. Never trust getSession() on the server.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  return { supabase, userId: typeof userId === "string" ? userId : null };
+}
+
+function text(formData: FormData, key: string): string {
+  const v = formData.get(key);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function parseLevel(raw: string): number | null | undefined {
+  if (raw === "") return null;
+  if (!/^\d{1,2}$/.test(raw)) return undefined;
+  const n = Number(raw);
+  return n >= 1 && n <= 20 ? n : undefined;
+}
+
+// "2026-12-20" + 1 day, with no time zone involved.
+function nextDay(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+type Parsed = {
+  fields: {
+    title: string | null;
+    table_id: string;
+    dm_id: string | null;
+    seat_cap: number;
+    min_level: number | null;
+    max_level: number | null;
+    description: string | null;
+    status: (typeof STATUSES)[number];
+  };
+  // Local wall-clock values at the venue, "YYYY-MM-DD HH:MM".
+  start: string;
+  end: string;
+  generalOpen: string | null;
+  priorityOpen: string | null;
+};
+
+function parseSession(formData: FormData): Parsed | string {
+  const title = text(formData, "title");
+  if (title.length > TITLE_MAX) return SESSION_FORM.titleLength(TITLE_MAX);
+
+  const date = text(formData, "date");
+  if (!DATE_RE.test(date)) return SESSION_FORM.pickDate;
+  const startTime = text(formData, "start_time");
+  const endTime = text(formData, "end_time");
+  if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime)) return SESSION_FORM.pickTimes;
+  // Quarter hours only (owner decision), unless the session already had that
+  // exact time from before the rule.
+  const quarter = (t: string) => ["00", "15", "30", "45"].includes(t.slice(3));
+  const keep = (key: string, t: string) => text(formData, key) === t;
+  if (
+    (!quarter(startTime) && !keep("orig_start_time", startTime)) ||
+    (!quarter(endTime) && !keep("orig_end_time", endTime))
+  ) {
+    return SESSION_FORM.quarterHours;
+  }
+  // An end time at or before the start means the session runs past midnight.
+  const endDate = endTime <= startTime ? nextDay(date) : date;
+
+  const tableId = text(formData, "table_id");
+  if (!tableId) return SESSION_FORM.pickTable;
+
+  const capRaw = text(formData, "seat_cap");
+  if (!/^\d{1,2}$/.test(capRaw) || Number(capRaw) < 1 || Number(capRaw) > 50) {
+    return SESSION_FORM.badCap;
+  }
+
+  const minLevel = parseLevel(text(formData, "min_level"));
+  const maxLevel = parseLevel(text(formData, "max_level"));
+  if (minLevel === undefined || maxLevel === undefined) return SESSION_FORM.levelRange;
+  if (minLevel !== null && maxLevel !== null && minLevel > maxLevel) return SESSION_FORM.levelOrder;
+
+  const rawDescription = formData.get("description");
+  const description =
+    typeof rawDescription === "string" ? rawDescription.replace(/\r\n/g, "\n").trim() : "";
+  if (description.length > DESCRIPTION_MAX) return SESSION_FORM.descriptionTooLong(DESCRIPTION_MAX);
+
+  const status = text(formData, "status");
+  if (!(STATUSES as readonly string[]).includes(status)) return SESSION_FORM.badStatus;
+
+  const start = `${date} ${startTime}`;
+  // datetime-local gives "2026-12-20T10:01".
+  const open = (key: string): string | null | undefined => {
+    const raw = text(formData, key);
+    if (raw === "") return null;
+    const m = /^(\d{4}-\d{2}-\d{2})T(([01]\d|2[0-3]):[0-5]\d)(:\d{2})?$/.exec(raw);
+    return m ? `${m[1]} ${m[2]}` : undefined;
+  };
+  const generalOpen = open("general_open_at");
+  const priorityOpen = open("priority_open_at");
+  if (generalOpen === undefined || priorityOpen === undefined) return SESSION_FORM.badOpenTime;
+  // Same zone and format on both sides, so plain string order is time order.
+  if ((generalOpen && generalOpen >= start) || (priorityOpen && priorityOpen >= start)) {
+    return SESSION_FORM.openAfterStart;
+  }
+  if (generalOpen && priorityOpen && priorityOpen > generalOpen) {
+    return SESSION_FORM.priorityAfterGeneral;
+  }
+
+  return {
+    fields: {
+      title: title || null,
+      table_id: tableId,
+      dm_id: text(formData, "dm_id") || null,
+      seat_cap: Number(capRaw),
+      min_level: minLevel,
+      max_level: maxLevel,
+      description: description || null,
+      status: status as Parsed["fields"]["status"],
+    },
+    start,
+    end: `${endDate} ${endTime}`,
+    generalOpen,
+    priorityOpen,
+  };
+}
+
+function dbError(error: { code?: string; message: string }, fallback: string): string {
+  switch (error.code) {
+    case "23P01": // sessions_no_table_overlap
+      return SESSION_FORM.tableBooked;
+    case "23503":
+    case "22P02":
+      return SESSION_FORM.badOption;
+    case "42501": // RLS: e.g. a fill-in DM naming someone else as the session's DM
+      return SESSION_FORM.notYours;
+    default:
+      return dbMessage(DB_SESSION, error.message, fallback);
+  }
+}
+
+// The table decides the venue, and the venue's time zone turns the local
+// times into real timestamps (Postgres does the conversion).
+async function tableVenue(supabase: Awaited<ReturnType<typeof createClient>>, tableId: string) {
+  const { data } = await supabase
+    .from("game_tables")
+    .select("venue_id, venues(timezone)")
+    .eq("id", tableId)
+    .maybeSingle<{ venue_id: string; venues: { timezone: string } | null }>();
+  if (!data?.venues) return null;
+  return { venueId: data.venue_id, tz: data.venues.timezone };
+}
+
+export async function createSession(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
+
+  const campaignId = text(formData, "campaign_id");
+  const parsed = parseSession(formData);
+  if (typeof parsed === "string") return { ok: false, message: parsed };
+  const venue = await tableVenue(supabase, parsed.fields.table_id);
+  if (!venue) return { ok: false, message: SESSION_FORM.badOption };
+
+  const row: Record<string, unknown> = {
+    ...parsed.fields,
+    campaign_id: campaignId,
+    venue_id: venue.venueId,
+    starts_at: `${parsed.start} ${venue.tz}`,
+    ends_at: `${parsed.end} ${venue.tz}`,
+  };
+  // Left out when empty, so the database fills them from the campaign's
+  // defaults (and the title from the campaign name).
+  if (row.title === null) delete row.title;
+  if (parsed.generalOpen) row.general_open_at = `${parsed.generalOpen} ${venue.tz}`;
+  if (parsed.priorityOpen) row.priority_open_at = `${parsed.priorityOpen} ${venue.tz}`;
+
+  const { data, error } = await supabase
+    .from("sessions")
+    .insert(row)
+    .select("id")
+    .single<{ id: string }>();
+  if (error) {
+    const message =
+      error.code === "42501" ? SESSION_FORM.notYourCampaign : dbError(error, SESSION_FORM.createFailed);
+    return { ok: false, message };
+  }
+
+  redirect(`/manage/sessions/${data.id}?created=1`);
+}
+
+export async function updateSession(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
+
+  const sessionId = text(formData, "session_id");
+  if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
+  const parsed = parseSession(formData);
+  if (typeof parsed === "string") return { ok: false, message: parsed };
+  const venue = await tableVenue(supabase, parsed.fields.table_id);
+  if (!venue) return { ok: false, message: SESSION_FORM.badOption };
+
+  const fields: Record<string, unknown> = { ...parsed.fields };
+  if (fields.title === null) {
+    // The title can't be empty: fall back to the campaign name, as on create.
+    const { data } = await supabase
+      .from("sessions")
+      .select("campaigns(name)")
+      .eq("id", sessionId)
+      .maybeSingle<{ campaigns: { name: string } | null }>();
+    fields.title = data?.campaigns?.name ?? "Session";
+  }
+
+  // RLS: zero rows updated means this user doesn't manage the session.
+  // Empty open times mean "no restriction" here: the campaign defaults are
+  // only applied when a session is created.
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({
+      ...fields,
+      venue_id: venue.venueId,
+      starts_at: `${parsed.start} ${venue.tz}`,
+      ends_at: `${parsed.end} ${venue.tz}`,
+      general_open_at: parsed.generalOpen ? `${parsed.generalOpen} ${venue.tz}` : null,
+      priority_open_at: parsed.priorityOpen ? `${parsed.priorityOpen} ${venue.tz}` : null,
+    })
+    .eq("id", sessionId)
+    .select("id");
+  if (error) return { ok: false, message: dbError(error, SESSION_FORM.saveFailed) };
+  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+
+  refresh();
+  return { ok: true, message: SESSION_FORM.saved };
+}
