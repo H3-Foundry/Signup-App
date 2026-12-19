@@ -13,6 +13,7 @@ import {
   toLocalParts,
 } from "@/lib/manage/sessions";
 import { SESSION_FORM } from "@/lib/messages";
+import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
 
@@ -69,7 +70,9 @@ async function EditSessionContent({ params, searchParams }: Props) {
   const tz = session.venue_timezone;
   const start = toLocalParts(session.starts_at, tz);
   const end = toLocalParts(session.ends_at, tz);
-  const ended = new Date(session.ends_at) <= new Date();
+  const now = new Date();
+  const ended = new Date(session.ends_at) <= now;
+  const started = new Date(session.starts_at) <= now;
 
   return (
     <>
@@ -88,29 +91,40 @@ async function EditSessionContent({ params, searchParams }: Props) {
         </p>
       )}
       {ended && <p className="muted">This session has ended.</p>}
-      <SessionForm
-        sessionId={session.id}
-        campaignName={campaign.name}
-        tables={tables}
-        dms={dms}
-        canChangeDm={runsCampaign}
-        timeFormat={manager.timeFormat}
-        values={{
-          title: session.title,
-          date: start.date,
-          start_time: start.time,
-          end_time: end.time,
-          table_id: session.table_id,
-          seat_cap: session.seat_cap,
-          min_level: session.min_level,
-          max_level: session.max_level,
-          description: session.description ?? "",
-          dm_id: session.dm_id ?? "",
-          status: session.status,
-          general_open_at: toLocalInput(session.general_open_at, tz),
-          priority_open_at: toLocalInput(session.priority_open_at, tz),
-        }}
-      />
+      {/* Recap first once the session has started: that's what the DM comes
+          back for. Cancelled sessions have no recap (the public pages skip them). */}
+      {started && session.status !== "cancelled" && (
+        <section className="profile-section" aria-labelledby="recap-heading">
+          <h2 id="recap-heading">Recap</h2>
+          <RecapForm sessionId={session.id} campaignId={campaign.id} current={session.recap ?? ""} />
+        </section>
+      )}
+      <section className="profile-section" aria-labelledby="details-heading">
+        <h2 id="details-heading">Session details</h2>
+        <SessionForm
+          sessionId={session.id}
+          campaignName={campaign.name}
+          tables={tables}
+          dms={dms}
+          canChangeDm={runsCampaign}
+          timeFormat={manager.timeFormat}
+          values={{
+            title: session.title,
+            date: start.date,
+            start_time: start.time,
+            end_time: end.time,
+            table_id: session.table_id,
+            seat_cap: session.seat_cap,
+            min_level: session.min_level,
+            max_level: session.max_level,
+            description: session.description ?? "",
+            dm_id: session.dm_id ?? "",
+            status: session.status,
+            general_open_at: toLocalInput(session.general_open_at, tz),
+            priority_open_at: toLocalInput(session.priority_open_at, tz),
+          }}
+        />
+      </section>
       <div className="bottom-nav">{back}</div>
     </>
   );

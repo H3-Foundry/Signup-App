@@ -8,7 +8,8 @@
 // (DM_NOT_ELIGIBLE); a constraint refuses two sessions on one table at once.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { DB_SESSION, SESSION_FORM, dbMessage } from "@/lib/messages";
+import { DB_SESSION, RECAP, SESSION_FORM, dbMessage } from "@/lib/messages";
+import { RECAP_MAX } from "@/lib/manage/recap";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -249,4 +250,41 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
 
   refresh();
   return { ok: true, message: SESSION_FORM.saved };
+}
+
+// Write, change or clear (empty) a session's recap. Same managers as the
+// session itself (RLS). Only for sessions that have started and weren't
+// cancelled: the public pages only show recaps of past, not-cancelled sessions.
+export async function updateRecap(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
+
+  const sessionId = text(formData, "session_id");
+  if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
+  // Keep the DM's line breaks; only trim the ends.
+  const raw = formData.get("recap");
+  const recap = typeof raw === "string" ? raw.trim() : "";
+  if (recap.length > RECAP_MAX) return { ok: false, message: RECAP.tooLong(RECAP_MAX) };
+
+  const { data: current, error: readError } = await supabase
+    .from("sessions")
+    .select("starts_at, status")
+    .eq("id", sessionId)
+    .maybeSingle<{ starts_at: string; status: string }>();
+  if (readError) return { ok: false, message: `${RECAP.saveFailed}: ${readError.message}` };
+  if (!current) return { ok: false, message: SESSION_FORM.notYours };
+  if (current.status === "cancelled") return { ok: false, message: RECAP.cancelled };
+  if (new Date(current.starts_at) > new Date()) return { ok: false, message: RECAP.notStarted };
+
+  // RLS: zero rows updated means this user doesn't manage the session.
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ recap: recap === "" ? null : recap })
+    .eq("id", sessionId)
+    .select("id");
+  if (error) return { ok: false, message: `${RECAP.saveFailed}: ${error.message}` };
+  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+
+  refresh();
+  return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved };
 }

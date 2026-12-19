@@ -27,7 +27,9 @@ export function SessionList({
             <span className="muted hint">
               {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone, timeFormat)} ·{" "}
               {STATUS_LABEL[s.status]}
-              {past && " · Ended"} · {s.confirmed}/{s.seat_cap} seats
+              {past && " · Ended"}
+              {past && s.status !== "cancelled" && (s.recap?.trim() ? " · Recap written" : " · No recap yet")}{" "}
+              · {s.confirmed}/{s.seat_cap} seats
             </span>
           </li>
         );
