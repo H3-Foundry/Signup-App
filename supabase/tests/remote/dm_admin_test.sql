@@ -4,7 +4,8 @@
 -- block rolls back. Nothing is left behind.
 -- The "error" you get back starts with TEST_RESULTS and holds a JSON array:
 -- every entry should have "ok": true.
--- Needs migration 20261219180000_dm_admin_guards.
+-- Needs migrations 20261219180000_dm_admin_guards and
+-- 20261219200000_campaign_levels_description.
 --
 -- Cast (ids end in ...7aN):
 --   A  admin                      D1 dm, staff of campaign C1
@@ -84,6 +85,14 @@ perform pg_temp.t('D1 cannot add staff', '00000000-0000-4000-8000-0000000007a2',
 perform pg_temp.t('admin edits C1 (not staff)', '00000000-0000-4000-8000-0000000007a1', $$update public.campaigns set status_id = (select id from public.campaign_statuses where key = 'active') where id = '72000000-0000-4000-8000-000000000001' returning (select key from public.campaign_statuses s where s.id = status_id)$$, 'active');
 perform pg_temp.t('D2 creates a campaign and becomes its staff', '00000000-0000-4000-8000-0000000007a3', $$insert into public.campaigns(id, name, type_id) select '72000000-0000-4000-8000-000000000002', 'ZZ DM Campaign C2', id from public.campaign_types where key = 'one_shot' returning 1::text$$, '1');
 perform pg_temp.t('D2 is staff of C2', '00000000-0000-4000-8000-0000000007a3', $$select count(*)::text from public.campaign_staff where campaign_id = '72000000-0000-4000-8000-000000000002' and profile_id = auth.uid()$$, '1');
+
+-- ---- starting level and description (migration 20261219200000) -------------------
+perform pg_temp.t('D1 sets starting levels and description', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set start_min_level = 3, start_max_level = 5, description = E'No gunpowder.\nAL rules apply.' where id = '72000000-0000-4000-8000-000000000001' returning start_min_level || '-' || start_max_level || ' ' || length(description)$$, '3-5 29');
+perform pg_temp.t('starting levels out of order refused', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set start_min_level = 6 where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: %campaigns_start_level_order%');
+perform pg_temp.t('starting level above 20 refused', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set start_max_level = 21 where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: %check constraint%');
+perform pg_temp.t('description over 4000 characters refused', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set description = repeat('x', 4001) where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: %check constraint%');
+perform pg_temp.t('P cannot edit the description', '00000000-0000-4000-8000-0000000007a6', $$update public.campaigns set description = 'x' where id = '72000000-0000-4000-8000-000000000001' returning 1$$, '<null>');
+perform pg_temp.t('anon reads the description', 'anon', $$select description from public.campaigns where id = '72000000-0000-4000-8000-000000000001'$$, E'No gunpowder.\nAL rules apply.');
 
 -- ---- demoted DM (X): staff row kept, powers gone -----------------------------------
 perform pg_temp.t('X cannot see draft S1', '00000000-0000-4000-8000-0000000007a5', $$select count(*)::text from public.sessions where id = '74000000-0000-4000-8000-000000000001'$$, '0');

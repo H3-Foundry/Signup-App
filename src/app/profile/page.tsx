@@ -83,6 +83,11 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
           Discord: {profile.discord_username ?? "(unknown)"}
           {profile.role !== "player" && <> · Role: {profile.role}</>}
         </p>
+        {profile.role !== "player" && (
+          <p>
+            <Link href="/manage">Manage campaigns</Link>
+          </p>
+        )}
       </section>
 
       <section className="profile-section">
