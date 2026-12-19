@@ -1,0 +1,28 @@
+// A list of sessions on the DM/admin pages: when, title, status, seats.
+import Link from "next/link";
+import { formatSessionTime } from "@/lib/board/format";
+import type { ManagedSession } from "@/lib/manage/sessions";
+
+const STATUS_LABEL = { draft: "Draft", published: "Published", cancelled: "Cancelled" } as const;
+
+export function SessionList({ sessions, now }: { sessions: ManagedSession[]; now: Date }) {
+  if (sessions.length === 0) return <p className="muted">No sessions yet.</p>;
+  return (
+    <ul className="manage-list">
+      {sessions.map((s) => {
+        const past = new Date(s.ends_at) <= now;
+        return (
+          <li key={s.id} className={s.status === "cancelled" ? "muted" : undefined}>
+            <Link href={`/manage/sessions/${s.id}`}>{s.title}</Link>
+            <br />
+            <span className="muted hint">
+              {formatSessionTime(s.starts_at, s.ends_at, s.venue_timezone)} ·{" "}
+              {STATUS_LABEL[s.status]}
+              {past && " · Ended"} · {s.confirmed}/{s.seat_cap} seats
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

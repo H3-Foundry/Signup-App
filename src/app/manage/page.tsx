@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { loadManagedCampaigns } from "@/lib/manage/data";
+import { loadDmSessions } from "@/lib/manage/sessions";
+import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
 
 export const metadata: Metadata = { title: "Manage campaigns · D&D Session Signup" };
@@ -27,7 +29,16 @@ async function ManageContent() {
   if (!gate.ok) return gate.node;
   const { supabase, manager } = gate;
 
-  const campaigns = await loadManagedCampaigns(supabase, manager);
+  const now = new Date();
+  const [campaigns, dmSessions] = await Promise.all([
+    loadManagedCampaigns(supabase, manager),
+    loadDmSessions(supabase, manager.userId, now),
+  ]);
+  // Upcoming sessions where they're the named DM in someone else's campaign
+  // (their own campaigns' sessions are on each campaign's page).
+  const fillIns = dmSessions.filter(
+    (s) => manager.role !== "admin" && !manager.staffOf.has(s.campaign_id),
+  );
 
   return (
     <>
@@ -57,6 +68,12 @@ async function ManageContent() {
             </li>
           ))}
         </ul>
+      )}
+      {fillIns.length > 0 && (
+        <section className="profile-section">
+          <h2>Sessions you&apos;re filling in for</h2>
+          <SessionList sessions={fillIns} now={now} />
+        </section>
       )}
     </>
   );

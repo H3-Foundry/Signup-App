@@ -1,4 +1,5 @@
-// Edit one campaign. Its DMs and admins see the form; other DMs see why not.
+// One campaign: its sessions (with "New session") and its settings form.
+// Its DMs and admins see both; other DMs see why not.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,8 +10,10 @@ import {
   loadCampaignDms,
   loadFormOptions,
 } from "@/lib/manage/data";
+import { loadCampaignSessions } from "@/lib/manage/sessions";
 import { MANAGE } from "@/lib/messages";
 import { CampaignForm } from "../../CampaignForm";
+import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
 
 export const metadata: Metadata = { title: "Edit campaign · D&D Session Signup" };
@@ -49,9 +52,10 @@ async function EditCampaignContent({ params, searchParams }: Props) {
     );
   }
 
-  const [options, dms] = await Promise.all([
+  const [options, dms, sessions] = await Promise.all([
     loadFormOptions(supabase),
     loadCampaignDms(supabase, campaign.id),
+    loadCampaignSessions(supabase, campaign.id),
   ]);
 
   return (
@@ -66,7 +70,19 @@ async function EditCampaignContent({ params, searchParams }: Props) {
         DM{dms.length === 1 ? "" : "s"}: {dms.length ? dms.join(", ") : "none"} ·{" "}
         <Link href={`/campaigns/${campaign.id}`}>Public page</Link>
       </p>
-      <CampaignForm options={options} campaign={campaign} />
+      <section className="profile-section">
+        <h2>Sessions</h2>
+        <p>
+          <Link href={`/manage/campaigns/${campaign.id}/sessions/new`} className="btn">
+            New session
+          </Link>
+        </p>
+        <SessionList sessions={sessions} now={new Date()} />
+      </section>
+      <section className="profile-section">
+        <h2>Campaign settings</h2>
+        <CampaignForm options={options} campaign={campaign} />
+      </section>
     </>
   );
 }

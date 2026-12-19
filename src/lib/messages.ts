@@ -130,3 +130,39 @@ export const MANAGE = {
   saveFailed: "Couldn't save the campaign",
   saved: "Saved.",
 };
+
+// ---- DM/admin pages: sessions --------------------------------------------------
+
+// Codes the database raises when a session is saved.
+export const DB_SESSION: Record<string, string> = {
+  CAP_BELOW_CONFIRMED:
+    "More players are already confirmed than that seat cap allows. Raise the cap, or ask " +
+    "players to cancel first.",
+  DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
+  OPEN_TIME_AFTER_START:
+    "The campaign's default signup time falls after this session starts. Set the signup " +
+    "open time for this session yourself.",
+};
+
+export const SESSION_FORM = {
+  signedOut: "You're signed out. Sign in again.",
+  notYours: "You don't manage this session, so you can't change it.",
+  notYourCampaign: "You can only add sessions to campaigns you run.",
+  titleLength: (max: number) => `The title can be at most ${max} characters.`,
+  pickDate: "Pick the session's date.",
+  pickTimes: "Enter a start and an end time.",
+  pickTable: "Pick a table.",
+  badCap: "The seat cap must be a whole number from 1 to 50.",
+  levelRange: "Levels must be whole numbers from 1 to 20, or left empty.",
+  levelOrder: "The lowest level can't be above the highest.",
+  descriptionTooLong: (max: number) => `The description can be at most ${max} characters.`,
+  badStatus: "Pick a status.",
+  badOpenTime: "Enter the signup open time as a date and time, or leave it empty.",
+  openAfterStart: "Signups must open before the session starts.",
+  priorityAfterGeneral: "Priority signups must open before (or when) general signups open.",
+  tableBooked: "That table already has another session at an overlapping time.",
+  badOption: "One of the choices (table or DM) no longer exists. Reload the page and pick again.",
+  createFailed: "Couldn't create the session",
+  saveFailed: "Couldn't save the session",
+  saved: "Saved.",
+};

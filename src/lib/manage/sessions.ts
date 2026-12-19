@@ -1,0 +1,213 @@
+// Reads for the session pages of the DM/admin area. Every query runs as the
+// signed-in user, so row-level security decides which sessions (drafts
+// included) and signups they can see: admins see all, campaign DMs their
+// campaigns', a fill-in DM the sessions they're named on.
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type SessionStatus = "draft" | "published" | "cancelled";
+
+export type ManagedSession = {
+  id: string;
+  campaign_id: string;
+  title: string;
+  venue_id: string;
+  table_id: string;
+  dm_id: string | null;
+  starts_at: string;
+  ends_at: string;
+  seat_cap: number;
+  min_level: number | null;
+  max_level: number | null;
+  description: string | null;
+  status: SessionStatus;
+  priority_open_at: string | null;
+  general_open_at: string | null;
+  venue_timezone: string;
+  table_label: string;
+  confirmed: number;
+};
+
+export type TableOption = { id: string; venue_id: string; label: string; timezone: string };
+export type DmOption = { id: string; display_name: string };
+
+const SESSION_COLUMNS =
+  "id, campaign_id, title, venue_id, table_id, dm_id, starts_at, ends_at, seat_cap, " +
+  "min_level, max_level, description, status, priority_open_at, general_open_at, " +
+  "venues(timezone), game_tables(name, venues(name))";
+
+type SessionRow = Omit<ManagedSession, "venue_timezone" | "table_label" | "confirmed"> & {
+  venues: { timezone: string } | null;
+  game_tables: { name: string; venues: { name: string } | null } | null;
+};
+
+function toManaged(r: SessionRow, confirmed: Map<string, number>): ManagedSession {
+  const { venues, game_tables, ...rest } = r;
+  return {
+    ...rest,
+    venue_timezone: venues?.timezone ?? "America/Chicago",
+    table_label: `${game_tables?.venues?.name ?? "?"} · ${game_tables?.name ?? "?"}`,
+    confirmed: confirmed.get(r.id) ?? 0,
+  };
+}
+
+// Confirmed seat counts, read from signups (managers can read their sessions').
+async function confirmedCounts(supabase: SupabaseClient, ids: string[]) {
+  const counts = new Map<string, number>();
+  if (ids.length === 0) return counts;
+  const { data, error } = await supabase
+    .from("signups")
+    .select("session_id")
+    .in("session_id", ids)
+    .eq("status", "confirmed");
+  if (error) throw new Error(`Couldn't load signups: ${error.message}`);
+  for (const row of data ?? []) {
+    const id = row.session_id as string;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// Every session of one campaign, newest first.
+export async function loadCampaignSessions(supabase: SupabaseClient, campaignId: string) {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(SESSION_COLUMNS)
+    .eq("campaign_id", campaignId)
+    .order("starts_at", { ascending: false })
+    .overrideTypes<SessionRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load sessions: ${error.message}`);
+  const rows = data ?? [];
+  const counts = await confirmedCounts(supabase, rows.map((r) => r.id));
+  return rows.map((r) => toManaged(r, counts));
+}
+
+// Sessions where this user is the named (fill-in) DM, upcoming first.
+export async function loadDmSessions(supabase: SupabaseClient, userId: string, now: Date) {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(SESSION_COLUMNS)
+    .eq("dm_id", userId)
+    .gt("ends_at", now.toISOString())
+    .order("starts_at", { ascending: true })
+    .overrideTypes<SessionRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load your sessions: ${error.message}`);
+  const rows = data ?? [];
+  const counts = await confirmedCounts(supabase, rows.map((r) => r.id));
+  return rows.map((r) => toManaged(r, counts));
+}
+
+export async function loadSession(supabase: SupabaseClient, id: string) {
+  const { data, error } = await supabase
+    .from("sessions")
+    .select(SESSION_COLUMNS)
+    .eq("id", id)
+    .maybeSingle<SessionRow>();
+  if (error) {
+    if (error.code === "22P02") return null; // malformed id
+    throw new Error(`Couldn't load the session: ${error.message}`);
+  }
+  if (!data) return null;
+  const counts = await confirmedCounts(supabase, [data.id]);
+  return toManaged(data, counts);
+}
+
+type TableRow = {
+  id: string;
+  name: string;
+  venue_id: string;
+  sort_order: number;
+  venues: { name: string; timezone: string } | null;
+};
+
+export async function loadTableOptions(supabase: SupabaseClient): Promise<TableOption[]> {
+  const { data, error } = await supabase
+    .from("game_tables")
+    .select("id, name, venue_id, sort_order, venues(name, timezone)")
+    .overrideTypes<TableRow[], { merge: false }>();
+  if (error) throw new Error(`Couldn't load tables: ${error.message}`);
+  return (data ?? [])
+    .map((t) => ({
+      id: t.id,
+      venue_id: t.venue_id,
+      label: `${t.venues?.name ?? "?"} · ${t.name}`,
+      timezone: t.venues?.timezone ?? "America/Chicago",
+      venue: t.venues?.name ?? "",
+      sort: t.sort_order,
+    }))
+    .sort((a, b) => a.venue.localeCompare(b.venue) || a.sort - b.sort || a.label.localeCompare(b.label))
+    .map(({ id, venue_id, label, timezone }) => ({ id, venue_id, label, timezone }));
+}
+
+export async function loadDmOptions(supabase: SupabaseClient): Promise<DmOption[]> {
+  const { data, error } = await supabase.rpc("list_dms");
+  if (error) throw new Error(`Couldn't load the DM list: ${error.message}`);
+  return (data ?? []) as DmOption[];
+}
+
+// ---- times -----------------------------------------------------------------
+// The form works in the venue's local date and time. Converting to UTC is left
+// to Postgres: the action sends "2026-12-20 17:00 America/Chicago", which
+// timestamptz parses with the right offset for that date (CST or CDT).
+
+// UTC timestamp -> { date: "2026-12-20", time: "17:00" } at the venue.
+export function toLocalParts(iso: string, timeZone: string): { date: string; time: string } {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return { date: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
+}
+
+// For <input type="datetime-local">: "2026-12-20T10:01", or "" for none.
+export function toLocalInput(iso: string | null, timeZone: string): string {
+  if (!iso) return "";
+  const { date, time } = toLocalParts(iso, timeZone);
+  return `${date}T${time}`;
+}
+
+// What a new session starts with: copied from the campaign's latest
+// non-cancelled session (owner decision: levels carry over), else from the
+// campaign's own defaults.
+export type SessionDefaults = {
+  table_id: string;
+  seat_cap: number | null;
+  min_level: number | null;
+  max_level: number | null;
+  start_time: string;
+  end_time: string;
+  dm_id: string | null;
+};
+
+export function newSessionDefaults(
+  sessions: ManagedSession[], // newest first
+  campaign: { usual_table_id: string | null; start_min_level: number | null; start_max_level: number | null },
+  userId: string,
+): SessionDefaults {
+  const prev = sessions.find((s) => s.status !== "cancelled");
+  if (prev) {
+    return {
+      table_id: prev.table_id,
+      seat_cap: prev.seat_cap,
+      min_level: prev.min_level,
+      max_level: prev.max_level,
+      start_time: toLocalParts(prev.starts_at, prev.venue_timezone).time,
+      end_time: toLocalParts(prev.ends_at, prev.venue_timezone).time,
+      dm_id: prev.dm_id,
+    };
+  }
+  return {
+    table_id: campaign.usual_table_id ?? "",
+    seat_cap: null,
+    min_level: campaign.start_min_level,
+    max_level: campaign.start_max_level,
+    start_time: "",
+    end_time: "",
+    dm_id: userId,
+  };
+}
