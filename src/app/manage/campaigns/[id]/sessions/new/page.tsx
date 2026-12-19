@@ -66,7 +66,8 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
     loadTableOptions(supabase),
     loadDmOptions(supabase),
   ]);
-  const d = newSessionDefaults(sessions, campaign, manager.userId);
+  const now = new Date();
+  const d = newSessionDefaults(sessions, campaign, manager.userId, now);
   // Don't pre-pick someone who is no longer a DM: the database would refuse.
   const dmId = d.dm_id && dms.some((x) => x.id === d.dm_id) ? d.dm_id : "";
 
@@ -80,9 +81,9 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
       {back}
       <h1>New session</h1>
       <p className="muted hint">
-        {sessions.some((s) => s.status !== "cancelled")
-          ? "Table, times, seat cap, levels and DM are copied from this campaign's previous session. Pick the date."
-          : "This campaign has no sessions yet, so only its usual table and starting level are filled in."}
+        {sessions.some((s) => s.status !== "cancelled" && new Date(s.starts_at) <= now)
+          ? "Table, times, seat cap, levels and DM are copied from this campaign's last session that took place. Pick the date."
+          : "No session of this campaign has taken place yet, so only its usual table and starting level are filled in."}
       </p>
       <SessionForm
         campaignId={campaign.id}

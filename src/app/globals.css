@@ -612,3 +612,9 @@ a {
   height: 1.25rem;
   margin: 0;
 }
+
+/* Running character count under a limited textarea. */
+.char-count {
+  text-align: right;
+  margin-top: -0.25rem;
+}

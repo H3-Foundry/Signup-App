@@ -3,6 +3,7 @@
 // One form for creating and editing a session. Dates and times are the
 // venue's local wall-clock time; the action converts them. The database
 // decides who may save what.
+import { LimitedTextarea } from "./LimitedTextarea";
 import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import { startTransition, useActionState } from "react";
 import { createSession, updateSession, type FormState } from "./session-actions";
@@ -186,7 +187,7 @@ export function SessionForm({
         <legend>Character level (optional)</legend>
         <p className="muted hint" id="level_hint">
           Shown to players; not checked at signup.
-          {!sessionId && " Filled in from this campaign's previous session (or its starting level)."}
+          {!sessionId && " Filled in from this campaign's last session that took place (or its starting level)."}
         </p>
         <div className="inline-field">
           <LevelInput name="min_level" label="From" value={values.min_level} />
@@ -195,13 +196,7 @@ export function SessionForm({
       </fieldset>
 
       <label htmlFor="description">Description (optional)</label>
-      <textarea
-        id="description"
-        name="description"
-        rows={4}
-        maxLength={4000}
-        defaultValue={values.description}
-      />
+      <LimitedTextarea id="description" max={4000} rows={4} defaultValue={values.description} />
 
       <label htmlFor="dm_id">DM for this session</label>
       {canChangeDm ? (

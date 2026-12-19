@@ -3,6 +3,7 @@
 // One form for creating and editing a campaign. A client component only so it
 // can show the action's result and a pending state; the work happens in
 // ./actions.ts and the database decides who may do it.
+import { LimitedTextarea } from "./LimitedTextarea";
 import { startTransition, useActionState } from "react";
 import { createCampaign, updateCampaign, type FormState } from "./actions";
 import type { CampaignDetail, FormOptions } from "@/lib/manage/data";
@@ -187,17 +188,12 @@ export function CampaignForm({
       </fieldset>
 
       <label htmlFor="description">Description (optional)</label>
-      <p className="muted hint" id="description_hint">
-        Public, on the campaign page. For example: house rules, banned classes or weapons,
-        Adventurers League rules. Up to 4000 characters; line breaks are kept.
-      </p>
-      <textarea
+      <LimitedTextarea
         id="description"
-        name="description"
+        max={4000}
         rows={6}
-        maxLength={4000}
         defaultValue={campaign?.description ?? ""}
-        aria-describedby="description_hint"
+        hint="Public, on the campaign page. For example: house rules, banned classes or weapons, Adventurers League rules. Line breaks are kept."
       />
 
       <OpenDefault
