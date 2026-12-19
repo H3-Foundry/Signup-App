@@ -26,6 +26,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Parking lot
 
+- (2026-12-19, owner) Page layout and navigation. The board and profile pages show every piece of information and every action at once, with no clear choice between "back to the sessions" and "sign up". Work out the page structure first (for example a board to browse, a page per session with the signup on it, and a characters page), then restyle together with the visual design. The signup and cancel logic is not affected.
+
 - (2026-12-18, owner) Optional class, subclass and class level per character, with the character level calculated as the sum of class levels. The schema already supports this: the `character_classes` table (multiclass rows, total capped at 20) and `character_summary.total_level`. Only the profile page UI is missing.
 
 ## Decisions
