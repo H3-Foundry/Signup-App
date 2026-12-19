@@ -14,7 +14,7 @@ import { cancelSignup, claimSeat, type SignupState } from "./signup-actions";
 
 export type PanelMode =
   | { kind: "signed-out" }
-  | { kind: "notice"; text: string; profileLink?: boolean }
+  | { kind: "notice"; text: string; profileHref?: string }
   | { kind: "form"; characters: { id: string; name: string }[] }
   | { kind: "signed-up"; signupId: string; characterName: string; canCancel: boolean };
 
@@ -49,10 +49,10 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
       {mode.kind === "notice" && (
         <p className="muted">
           {mode.text}
-          {mode.profileLink && (
+          {mode.profileHref && (
             <>
               {" "}
-              <Link href="/profile">
+              <Link href={mode.profileHref}>
                 Go to your profile
               </Link>
             </>

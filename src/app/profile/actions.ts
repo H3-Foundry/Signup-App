@@ -6,6 +6,7 @@
 // the player's own profile and characters whatever this code does.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { boardReturnPath } from "@/lib/board/return-to";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -85,6 +86,10 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
     return { ok: false, message: `Couldn't add the character: ${error.message}` };
   }
 
+  // Came here from a session card: go straight back to it, ready to sign up.
+  const back = boardReturnPath(formData.get("return_to"));
+  if (back) redirect(back);
+
   refresh();
   return { ok: true, message: `Added ${name}.` };
 }
@@ -142,6 +147,11 @@ export async function setCharacterActive(_prev: FormState, formData: FormData): 
       return { ok: false, message: "Couldn't change it: character not found." };
     }
     return { ok: false, message: `Couldn't change it: ${error.message}` };
+  }
+
+  if (active === "true") {
+    const back = boardReturnPath(formData.get("return_to"));
+    if (back) redirect(back);
   }
 
   refresh();

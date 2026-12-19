@@ -67,7 +67,9 @@ export function panelFor(
     return {
       kind: "notice",
       text: `You need an active character in ${s.campaign_name} to sign up.`,
-      profileLink: true,
+      // The profile page pre-picks this campaign and, after an add or a
+      // reactivation, sends the player straight back to this card.
+      profileHref: `/profile?campaign=${s.campaign_id}&from=${s.id}`,
     };
   }
   return { kind: "form", characters: usable.map((c) => ({ id: c.id, name: c.name })) };

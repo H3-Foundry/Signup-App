@@ -8,13 +8,22 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
 import { loadCampaignOptions, loadCharacters, loadProfile } from "@/lib/profile/data";
 import { signOut } from "./actions";
 import { AddCharacterForm, CharacterItem, DisplayNameForm } from "./ProfileForms";
 
 export const metadata: Metadata = { title: "Your profile · D&D Session Signup" };
 
-async function ProfileContent() {
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+// ?campaign=<id>&from=<session id> comes from a session card's "Go to your
+// profile" link: pre-pick that campaign and return to the card afterwards.
+async function ProfileContent({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const returnTo = isSessionId(params.from) ? sessionCardPath(params.from) : null;
+  const defaultCampaignId = typeof params.campaign === "string" ? params.campaign : "";
+
   // Always render per request. Without this, a build with no Supabase env vars
   // would prerender the "not connected" notice as a static page.
   await connection();
@@ -61,6 +70,13 @@ async function ProfileContent() {
 
   return (
     <>
+      {returnTo && (
+        <p role="status" className="return-note">
+          Add or reactivate a character for that campaign, and you&apos;ll go straight back
+          to the session to sign up. <a href="#add-character">Add a character</a> ·{" "}
+          <Link href={returnTo}>Back to the session</Link>
+        </p>
+      )}
       <section className="profile-section">
         <DisplayNameForm current={profile.display_name} />
         <p className="muted">
@@ -80,6 +96,7 @@ async function ProfileContent() {
                 key={c.id}
                 character={c}
                 campaign={c.campaign_id ? (campaignsById.get(c.campaign_id) ?? null) : null}
+                returnTo={returnTo}
               />
             ))}
           </ul>
@@ -91,8 +108,12 @@ async function ProfileContent() {
       </section>
 
       <section className="profile-section">
-        <h2>Add a character</h2>
-        <AddCharacterForm campaigns={campaigns} />
+        <h2 id="add-character">Add a character</h2>
+        <AddCharacterForm
+          campaigns={campaigns}
+          defaultCampaignId={defaultCampaignId}
+          returnTo={returnTo}
+        />
       </section>
 
       <form action={signOut}>
@@ -102,7 +123,7 @@ async function ProfileContent() {
   );
 }
 
-export default function ProfilePage() {
+export default function ProfilePage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="page">
       <p>
@@ -110,7 +131,7 @@ export default function ProfilePage() {
       </p>
       <h1>Your profile</h1>
       <Suspense fallback={<p className="muted">Loading your profile…</p>}>
-        <ProfileContent />
+        <ProfileContent searchParams={searchParams} />
       </Suspense>
     </main>
   );

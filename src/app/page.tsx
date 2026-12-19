@@ -8,6 +8,7 @@ import { panelFor } from "@/lib/board/panel";
 import { loadViewer, type Viewer } from "@/lib/board/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -88,6 +89,7 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
         </p>
       ) : null}
 
+      <ScrollToCard />
       <div className="session-list">
         {shown.map((s) => (
           <SessionCard

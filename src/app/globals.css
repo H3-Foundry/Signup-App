@@ -167,6 +167,8 @@ a {
 .session-card h2 {
   font-size: 1.25rem;
   line-height: 1.3;
+  /* Room for the campaign tags above when scrolled to via /#s-<id>. */
+  scroll-margin-top: 4rem;
 }
 
 .session-card.is-cancelled h2,
@@ -457,4 +459,10 @@ a {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+.return-note {
+  padding: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
 }
