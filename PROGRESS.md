@@ -48,7 +48,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - (2026-12-18, owner) Optional class, subclass and class level per character, with the character level calculated as the sum of class levels. The schema already supports this: the `character_classes` table (multiclass rows, total capped at 20) and `character_summary.total_level`. Only the profile page UI is missing.
 
-- (2026-12-20, owner) Polish phase: recaps open with a parchment-scroll "unroll" animation instead of a plain fold. No running cost (CSS only); the art (parchment texture, rod) is the main work, and the owner plans to generate it with an AI image model. Plan, technical notes and art caveats: `docs/HANDOFF.md` section 7, "Planned: scroll-unroll animation for recaps". Not built; do after the page layout and visual design.
+- (2026-12-20, owner) Polish phase: an opened recap is shown on an unfurled parchment scroll (static look) instead of a plain fold. Stretch goal: animate it unrolling. No running cost (CSS only); the art (parchment texture, rod) is the main work, and the owner plans to generate it with an AI image model. Plan, technical notes and art caveats: `docs/HANDOFF.md` section 7, "Planned: recaps shown on an unfurled scroll". Not built; do after the page layout and visual design.
 
 ## Decisions
 
