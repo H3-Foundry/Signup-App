@@ -718,8 +718,34 @@ a {
   margin-top: 1rem;
 }
 
-.admin-links {
+/* Manage area tabs (admins): Campaigns · Venues · Roles. */
+.manage-tabs-nav {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.manage-tabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.manage-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.manage-tabs a[aria-current="page"] {
+  border-bottom-color: currentColor;
 }
