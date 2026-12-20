@@ -1,0 +1,190 @@
+"use server";
+
+// Admin-only changes to venues and their tables. The database enforces who
+// may write (RLS: admins only); these actions check the input and turn
+// database errors into sentences.
+import { refresh } from "next/cache";
+import { VENUES } from "@/lib/messages";
+import {
+  TABLE_NAME_MAX,
+  VENUE_ADDRESS_MAX,
+  VENUE_NAME_MAX,
+  VENUE_TIMEZONES,
+} from "@/lib/manage/venues";
+import { createClient } from "@/lib/supabase/server";
+
+export type FormState = { ok: boolean; message: string } | null;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function field(formData: FormData, key: string): string {
+  const v = formData.get(key);
+  return typeof v === "string" ? v.trim() : "";
+}
+
+async function signedInClient() {
+  const supabase = await createClient();
+  // getClaims() verifies the token. Never trust getSession() on the server.
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  return { supabase, signedIn: typeof userId === "string" };
+}
+
+// Postgres error codes: 23505 unique violation, 23503 foreign key violation.
+function dbError(
+  error: { code?: string; message: string },
+  taken: string,
+  inUse: string,
+  fallback: string,
+): string {
+  if (error.code === "23505") return taken;
+  if (error.code === "23503") return inUse;
+  if (error.code === "42501") return VENUES.notAdmin;
+  return `${fallback}: ${error.message}`;
+}
+
+function checkName(name: string, max: number): string | null {
+  if (!name) return VENUES.nameRequired;
+  if (name.length > max) return VENUES.nameTooLong(max);
+  return null;
+}
+
+function isKnownTimezone(tz: string): boolean {
+  if (VENUE_TIMEZONES.some((z) => z.value === tz)) return true;
+  // A zone saved earlier outside the list is accepted if it's a real zone.
+  try {
+    return Intl.supportedValuesOf("timeZone").includes(tz);
+  } catch {
+    return false;
+  }
+}
+
+function parseSort(raw: string): number | null {
+  if (raw === "") return 0;
+  if (!/^\d{1,3}$/.test(raw)) return null;
+  return Number(raw);
+}
+
+export async function saveVenue(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+
+  const id = field(formData, "venue_id");
+  const name = field(formData, "name");
+  const address = field(formData, "address");
+  const timezone = field(formData, "timezone");
+  if (id && !UUID_RE.test(id)) return { ok: false, message: VENUES.missingVenue };
+  const nameErr = checkName(name, VENUE_NAME_MAX);
+  if (nameErr) return { ok: false, message: nameErr };
+  if (address.length > VENUE_ADDRESS_MAX) {
+    return { ok: false, message: VENUES.addressTooLong(VENUE_ADDRESS_MAX) };
+  }
+  if (!isKnownTimezone(timezone)) return { ok: false, message: VENUES.pickTimezone };
+
+  const row = { name, address: address || null, timezone };
+
+  if (!id) {
+    const { error } = await supabase.from("venues").insert(row);
+    if (error) {
+      return { ok: false, message: dbError(error, VENUES.venueNameTaken, VENUES.saveFailed, VENUES.saveFailed) };
+    }
+    refresh();
+    return { ok: true, message: VENUES.venueAdded };
+  }
+
+  // Changing the time zone would shift the local times of existing sessions,
+  // so it's refused once the venue has any.
+  const { data: current, error: curErr } = await supabase
+    .from("venues")
+    .select("timezone")
+    .eq("id", id)
+    .maybeSingle<{ timezone: string }>();
+  if (curErr) return { ok: false, message: `${VENUES.saveFailed}: ${curErr.message}` };
+  if (!current) return { ok: false, message: VENUES.missingVenue };
+  if (current.timezone !== timezone) {
+    const { count, error: cErr } = await supabase
+      .from("sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("venue_id", id);
+    if (cErr) return { ok: false, message: `${VENUES.saveFailed}: ${cErr.message}` };
+    if ((count ?? 0) > 0) return { ok: false, message: VENUES.timezoneLocked };
+  }
+
+  // RLS hides a refused update as "0 rows", so ask for the row back.
+  const { data, error } = await supabase.from("venues").update(row).eq("id", id).select("id");
+  if (error) {
+    return { ok: false, message: dbError(error, VENUES.venueNameTaken, VENUES.saveFailed, VENUES.saveFailed) };
+  }
+  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  refresh();
+  return { ok: true, message: VENUES.saved };
+}
+
+export async function deleteVenue(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+  const id = field(formData, "venue_id");
+  if (!UUID_RE.test(id)) return { ok: false, message: VENUES.missingVenue };
+
+  const { data, error } = await supabase.from("venues").delete().eq("id", id).select("id");
+  if (error) {
+    return { ok: false, message: dbError(error, VENUES.venueNameTaken, VENUES.venueInUse, VENUES.deleteFailed) };
+  }
+  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  refresh();
+  return { ok: true, message: VENUES.deleted };
+}
+
+export async function saveTable(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+
+  const id = field(formData, "table_id");
+  const venueId = field(formData, "venue_id");
+  const name = field(formData, "name");
+  const sort = parseSort(field(formData, "sort_order"));
+  if (id && !UUID_RE.test(id)) return { ok: false, message: VENUES.missingTable };
+  if (!id && !UUID_RE.test(venueId)) return { ok: false, message: VENUES.missingVenue };
+  const nameErr = checkName(name, TABLE_NAME_MAX);
+  if (nameErr) return { ok: false, message: nameErr };
+  if (sort === null) return { ok: false, message: VENUES.sortOrder };
+
+  if (!id) {
+    const { error } = await supabase
+      .from("game_tables")
+      .insert({ venue_id: venueId, name, sort_order: sort });
+    if (error) {
+      return { ok: false, message: dbError(error, VENUES.tableNameTaken, VENUES.missingVenue, VENUES.saveFailed) };
+    }
+    refresh();
+    return { ok: true, message: VENUES.tableAdded };
+  }
+
+  // A table never moves to another venue (sessions point at the pair).
+  const { data, error } = await supabase
+    .from("game_tables")
+    .update({ name, sort_order: sort })
+    .eq("id", id)
+    .select("id");
+  if (error) {
+    return { ok: false, message: dbError(error, VENUES.tableNameTaken, VENUES.saveFailed, VENUES.saveFailed) };
+  }
+  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  refresh();
+  return { ok: true, message: VENUES.saved };
+}
+
+export async function deleteTable(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+  const id = field(formData, "table_id");
+  if (!UUID_RE.test(id)) return { ok: false, message: VENUES.missingTable };
+
+  const { data, error } = await supabase.from("game_tables").delete().eq("id", id).select("id");
+  if (error) {
+    return { ok: false, message: dbError(error, VENUES.tableNameTaken, VENUES.tableInUse, VENUES.deleteFailed) };
+  }
+  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  refresh();
+  return { ok: true, message: VENUES.deleted };
+}

@@ -692,3 +692,28 @@ a {
 .role-list .stack-form {
   margin-top: 0.4rem;
 }
+
+/* Venues page: table name and order side by side, order kept narrow. */
+.table-fields {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.table-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.table-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.table-sort {
+  width: 5.5rem;
+}
+
+.venue-card h3 {
+  margin-top: 1rem;
+}

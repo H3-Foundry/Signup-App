@@ -53,6 +53,8 @@ async function ManageContent() {
       {manager.role === "admin" && (
         <p className="muted hint">
           You&apos;re an admin, so every campaign is listed. <Link href="/manage/roles">Change roles</Link>
+          {" · "}
+          <Link href="/manage/venues">Venues and tables</Link>
         </p>
       )}
       {campaigns.length === 0 ? (
