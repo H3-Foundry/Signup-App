@@ -193,6 +193,34 @@ Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or 
 7. Should the DM/admin pages (still to build) get the same filter for a campaign's characters?
 8. Labels: are "Deactivated" and "Archived" clear enough to players, or would "Not playing now" and "Retired" read better?
 
+### Planned: scroll-unroll animation for recaps (polish phase)
+
+Added 2026-12-20 at the owner's request. **Planned for the polish phase, when the visual style is settled. Not scheduled; no code or assets exist for it.** Build it after the page layout and visual design work in PROGRESS.md's parking lot, because the scroll's look has to match that style.
+
+**What:** when a player opens a recap (the "Recap" fold on the board's "Recent sessions" and on campaign pages, today a plain `<details>` in `src/app/PastSessionCard.tsx`), the recap appears as a parchment scroll unrolling downward: the parchment grows from the top while a rod (the rolled-up end) slides down with its bottom edge. Closing rolls it back up.
+
+**Cost:** no hosting, service or running cost. It is CSS in the browser, with no new library or service. The only extra download is the art, which should stay small (target: under about 200 KB for all scroll images together, as WebP).
+
+**Effort:** low to moderate. A basic working version is a few hours of code. Most of the effort is tuning the timing and the art so it looks right.
+
+**How to build it (check current browser support when building; these notes are from 2026-12):**
+- Keep the fold accessible: it must still open and close with a keyboard and a screen reader, and the recap text must stay real text (not part of an image), so it stays readable, selectable and searchable.
+- Animate only cheap properties (`transform`, `clip-path`, `opacity`, or `grid-template-rows` from `0fr` to `1fr`) so it runs smoothly on phones. Don't animate `height` with JavaScript measuring.
+- Newer CSS (`::details-content`, `interpolate-size`) can animate a native `<details>` directly. Browser support for these was uneven when this was written; verify on Safari for iPhone before relying on them, or use a small client component with a button and `aria-expanded` instead of `<details>`.
+- Respect the phone's "reduce motion" setting (`prefers-reduced-motion`): show the recap at once, no unroll.
+- Long recaps (up to 10,000 characters) would make a very tall scroll. Either the scroll unrolls to a fixed maximum height and the text scrolls inside it, or it unrolls to a short height with a "read the full recap" control. Decide with the owner when building; the fixed height with inner scrolling is simpler. Inner scrolling on a phone can trap the page scroll, so test it on a real phone.
+- Keep the unroll short (roughly 0.4 to 0.8 seconds) so it never feels like waiting.
+
+**Art (owner plans to generate it with an AI image model such as Google's Nano Banana / Gemini image models):**
+- Needed pieces: (1) a parchment texture that tiles seamlessly top-to-bottom, so a scroll of any length can use it without stretching; (2) the rod or rolled edge with its end caps, as a separate image laid over the bottom edge; optionally (3) a top edge or header piece. Pieces 2 and 3 need a transparent background.
+- Google's image-generation docs (checked 2026-12-20) don't list transparent-background output, and users on Google's developer forum report that it doesn't produce real transparent PNGs. Plan on generating the rod on a plain solid background and removing the background afterwards (any background-removal tool), then checking the edges.
+- Seamless tiling usually needs a fix-up: generate the texture, then check the join by stacking two copies, and patch the seam if it shows.
+- Every Gemini-generated image carries an invisible SynthID watermark and Content Credentials metadata; the visible watermark in the Gemini app can be turned off in its settings (in most countries). None of this affects using the image on the site. Re-saving as WebP may strip the metadata; that's fine.
+- Before shipping, check the image model's current terms of use for using its output on a website. As far as this note's author knows, purely AI-generated images generally can't be copyrighted in the US, so others could reuse them; that's a low concern for decorative art, but it is not legal advice.
+- A pure-CSS fallback (gradients for parchment and rod) is possible and costs nothing, but looks plainer. It's a reasonable first version while the art is being made.
+
+**Done when:** opening a recap on an iPhone-sized screen shows a smooth unroll with no stutter, closing rolls it up, reduce-motion shows it instantly, a 10,000-character recap is fully readable, and the keyboard and screen-reader behaviour is unchanged.
+
 ---
 
 ## 8. Open decisions (ask the owner; don't assume)
