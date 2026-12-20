@@ -717,3 +717,9 @@ a {
 .venue-card h3 {
   margin-top: 1rem;
 }
+
+.admin-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

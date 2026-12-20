@@ -51,11 +51,18 @@ async function ManageContent() {
         </Link>
       </p>
       {manager.role === "admin" && (
-        <p className="muted hint">
-          You&apos;re an admin, so every campaign is listed. <Link href="/manage/roles">Change roles</Link>
-          {" · "}
-          <Link href="/manage/venues">Venues and tables</Link>
-        </p>
+        <section className="profile-section">
+          <h2>Admin</h2>
+          <p className="admin-links">
+            <Link href="/manage/venues" className="btn btn-secondary">
+              Venues and tables
+            </Link>
+            <Link href="/manage/roles" className="btn btn-secondary">
+              Roles
+            </Link>
+          </p>
+          <p className="muted hint">You&apos;re an admin, so every campaign is listed below.</p>
+        </section>
       )}
       {campaigns.length === 0 ? (
         <p className="muted">
