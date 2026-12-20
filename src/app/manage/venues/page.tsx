@@ -1,11 +1,11 @@
-// Admin venues page: the places sessions are held and their tables. Only
-// admins can change them; the database (RLS) enforces that. A venue or table
-// that a session or campaign uses can't be deleted (foreign keys), only renamed.
+// Admin venues page: the places sessions are held. Only admins can change
+// them; the database (RLS) enforces that. Tables are on their own tab. A venue
+// that has tables or sessions can't be deleted (foreign keys), only renamed.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { loadVenues } from "@/lib/manage/venues";
-import { DeleteTableForm, DeleteVenueForm, TableForm, VenueForm } from "../VenueForms";
+import { DeleteVenueForm, VenueForm } from "../VenueForms";
 import { managerGate } from "../gate";
 
 export const metadata: Metadata = { title: "Venues · D&D Session Signup" };
@@ -13,16 +13,10 @@ export const metadata: Metadata = { title: "Venues · D&D Session Signup" };
 export default function VenuesPage() {
   return (
     <main className="page">
-      <p>
-        <Link href="/manage">← Manage campaigns</Link>
-      </p>
-      <h1>Venues and tables</h1>
+      <h1>Venues</h1>
       <Suspense fallback={<p className="muted">Loading venues…</p>}>
         <VenuesContent />
       </Suspense>
-      <p className="bottom-nav">
-        <Link href="/manage">← Manage campaigns</Link>
-      </p>
     </main>
   );
 }
@@ -40,29 +34,18 @@ async function VenuesContent() {
     <>
       <p className="muted hint">
         Sessions are held at a table in a venue. Each venue&apos;s time zone sets how its session
-        times are shown. Anything a session or campaign uses can be renamed but not deleted.
+        times are shown. Add tables on the <Link href="/manage/tables">Tables</Link> tab.
       </p>
-      {venues.length === 0 && (
-        <p className="muted">No venues yet. Add one below, then add its tables.</p>
-      )}
+      {venues.length === 0 && <p className="muted">No venues yet. Add one below.</p>}
       {venues.map((v) => (
         <section key={v.id} className="profile-section venue-card">
           <h2>{v.name}</h2>
+          <p className="muted hint">
+            {v.tables.length === 0
+              ? "No tables yet."
+              : `${v.tables.length} table${v.tables.length === 1 ? "" : "s"}: ${v.tables.map((t) => t.name).join(", ")}`}
+          </p>
           <VenueForm venue={v} />
-          <h3>Tables</h3>
-          {v.tables.length === 0 ? (
-            <p className="muted hint">No tables yet. Sessions need at least one.</p>
-          ) : (
-            <ul className="manage-list">
-              {v.tables.map((t) => (
-                <li key={t.id}>
-                  <TableForm venueId={v.id} table={t} />
-                  <DeleteTableForm tableId={t.id} name={t.name} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <TableForm venueId={v.id} />
           {v.tables.length === 0 && !v.has_sessions && (
             <DeleteVenueForm venueId={v.id} name={v.name} />
           )}

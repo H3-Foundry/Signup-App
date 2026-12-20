@@ -731,7 +731,8 @@ a {
   margin: 0;
   padding: 0;
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
   border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
 }
 
@@ -739,7 +740,7 @@ a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 0.75rem;
+  padding: 0 0.6rem;
   text-decoration: none;
   font-weight: 600;
   border-bottom: 3px solid transparent;
