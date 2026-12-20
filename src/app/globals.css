@@ -692,3 +692,61 @@ a {
 .role-list .stack-form {
   margin-top: 0.4rem;
 }
+
+/* Venues page: table name and order side by side, order kept narrow. */
+.table-fields {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.table-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.table-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.table-sort {
+  width: 5.5rem;
+}
+
+.venue-card h3 {
+  margin-top: 1rem;
+}
+
+/* Manage area tabs (admins): Campaigns · Venues · Roles. */
+.manage-tabs-nav {
+  width: 100%;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+.manage-tabs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.manage-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  text-decoration: none;
+  font-weight: 600;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.manage-tabs a[aria-current="page"] {
+  border-bottom-color: currentColor;
+}

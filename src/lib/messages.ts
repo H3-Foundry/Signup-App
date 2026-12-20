@@ -210,3 +210,28 @@ export const CO_DM = {
   added: "DM added.",
   removed: "DM removed.",
 };
+
+// ---- Admin: venues and tables ---------------------------------------------------
+
+export const VENUES = {
+  notAdmin: "Only admins can change venues and tables.",
+  missingVenue: "Missing venue.",
+  missingTable: "Missing table.",
+  nameRequired: "Enter a name.",
+  nameTooLong: (max: number) => `The name can be at most ${max} characters.`,
+  addressTooLong: (max: number) => `The address can be at most ${max} characters.`,
+  pickTimezone: "Pick a time zone.",
+  timezoneLocked:
+    "This venue already has sessions, so its time zone can't change: their times would shift. Ask for help if it really moved.",
+  sortOrder: "Order must be a whole number from 0 to 999.",
+  venueNameTaken: "Another venue already has that name.",
+  tableNameTaken: "This venue already has a table with that name.",
+  venueInUse: "This venue still has tables or sessions, so it can't be deleted. Delete its unused tables on the Tables tab first.",
+  tableInUse: "This table is used by a session or as a campaign's usual table, so it can't be deleted. Rename it instead.",
+  saveFailed: "Couldn't save",
+  deleteFailed: "Couldn't delete",
+  venueAdded: "Venue added. Add its tables on the Tables tab.",
+  tableAdded: "Table added.",
+  saved: "Saved.",
+  deleted: "Deleted.",
+};
