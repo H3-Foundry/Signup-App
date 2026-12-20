@@ -35,9 +35,13 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-19: Admin roles page and co-DMs (owner decisions). Migration `20261219230000_roles_and_co_dms`: `set_role(profile, role)` (admins only, refuses to demote the last admin: `LAST_ADMIN`), `add_campaign_dm` / `remove_campaign_dm` (a campaign's own DMs and admins; only DM/admin-role people can be added, `DM_NOT_ELIGIBLE`; a DM can't remove the last DM, `LAST_DM`, an admin can). Direct inserts and deletes on `campaign_staff` stay admin-only; the functions lock the campaign row. `/manage/roles` (admins, linked from `/manage`) lists everyone who has signed in with a role picker. Each campaign's manage page has a "DMs" section (remove, add from DMs). Test `supabase/tests/remote/roles_test.sql`: 36/36 locally (31 fail without the migration). Checked against a fake API on an iPhone-sized screen; not yet on dev.
 
+- 2026-12-20: Roles migration (`20261219230000`) applied to dev; `roles_test.sql` 36/36 there. Migration `20261220060000_campaign_statuses_grants` (PR #22): `campaign_statuses` had skipped the `revoke all` the other tables have, so on dev `anon`/`authenticated` kept full default table privileges (RLS still blocked writes; the Data API can't TRUNCATE). Now select for both, insert/update/delete for `authenticated` (RLS: admins). Same PR: the smoke test's "player cannot create session" case no longer depends on the time of day. Applied to dev.
+
+- 2026-12-20: **Production database live.** Supabase project `signup-app-prod` (org H3 Foundry, free plan, us-east-1, Postgres 17; created without the GitHub link, with the Data API on and the "grant API access / enable RLS automatically" boxes off). All 9 migrations applied in order (history versions renamed to match the files). Schema and permissions compared with dev (table, column and function privileges, policies, RLS, function bodies, constraints, columns, triggers): identical. On prod every hosted test passed and rolled back: smoke 41, profile 40, signup 30, dm_admin 63, roles 36. Advisors: same deliberate findings as dev. Discord login on production uses the same Discord app with prod's callback added; Supabase prod Site URL and redirect allowlist are `https://signup-app-neon.vercel.app` (`/**`); Vercel Production env vars point at prod. The owner signed in on production and, with their OK, their prod profile was set to `admin` by SQL (the first admin can only be made that way). Prod holds no test data.
+
 ## Next
 
-1. Phase 1 wrap-up: owner checks the DM/admin pages on the preview against dev; then the prod Supabase project and production env vars (HANDOFF phase 1).
+1. Phase 1 milestone check on production: the owner creates the real venue and tables (admin; no UI yet, so SQL or a small admin page), a real campaign and session, and a test signup with a friend.
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
@@ -67,8 +71,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-18: Discord metadata keys verified on a real login (`auth.users.raw_user_meta_data`): `iss`, `sub`, `name` (`username#0` for new-style usernames, so don't use it as the username), `full_name` (the username), `provider_id` (= `sub`, the Discord ID), `custom_claims.global_name` (Discord display name), `email`, `email_verified`, `phone_verified`, `picture` and `avatar_url` (same URL). No banner is stored. `handle_new_user()` maps them correctly: display_name from `global_name`, discord_username from `full_name`, discord_id from `provider_id`.
 - Discord scopes requested: `identify` and `email` (Supabase defaults). Consent screen confirms the app cannot read or send messages.
-- Vercel env vars `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are type Config (public values), Preview only for now; prod gets its own when the prod Supabase project exists. `NEXT_PUBLIC_` values are inlined at build time, so redeploy after changing them.
-- Dev Supabase redirect allowlist: `https://signup-*-h3-foundry.vercel.app/**` and `http://localhost:3000/**`. Production will use exact URLs.
+- Vercel env vars `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are type Config (public values): Preview scope points at dev, Production scope at prod (2026-12-20). `NEXT_PUBLIC_` values are inlined at build time, so redeploy after changing them.
+- Dev Supabase redirect allowlist: `https://signup-*-h3-foundry.vercel.app/**` and `http://localhost:3000/**`. Prod allowlist: `https://signup-app-neon.vercel.app/**` only.
 
 ## Open questions
 
