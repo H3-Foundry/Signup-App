@@ -3,6 +3,7 @@
 // Forms for the admin venues page. The database decides who may write
 // (admins only); these only collect input and show results.
 import { startTransition, useActionState, useEffect, useRef } from "react";
+import { ConfirmDeleteButton, SaveButton } from "./FormButtons";
 import {
   TABLE_NAME_MAX,
   VENUE_ADDRESS_MAX,
@@ -93,9 +94,13 @@ export function VenueForm({
       {/* A disabled select isn't submitted, so send the saved zone instead. */}
       {venue?.has_sessions && <input type="hidden" name="timezone" value={venue.timezone} />}
       <div>
-        <button type="submit" className="btn" disabled={pending}>
-          {pending ? "Saving…" : venue ? "Save venue" : "Add venue"}
-        </button>
+        {venue ? (
+          <SaveButton label="Save venue" pending={pending} result={state} />
+        ) : (
+          <button type="submit" className="btn" disabled={pending}>
+            {pending ? "Saving…" : "Add venue"}
+          </button>
+        )}
       </div>
       <Result state={state} />
     </form>
@@ -107,14 +112,13 @@ export function DeleteVenueForm({ venueId, name }: { venueId: string; name: stri
   return (
     <form action={action} onSubmit={submitWithoutReset(action)}>
       <input type="hidden" name="venue_id" value={venueId} />
-      <button
-        type="submit"
-        className="btn btn-secondary"
-        disabled={pending}
-        aria-label={`Delete venue ${name}`}
-      >
-        {pending ? "Deleting…" : "Delete venue"}
-      </button>
+      <ConfirmDeleteButton
+        label="Delete venue"
+        ariaLabel={`Delete venue ${name}`}
+        question={`Delete the venue "${name}"? This can't be undone.`}
+        confirmLabel="Yes, delete venue"
+        pending={pending}
+      />
       <Result state={state} />
     </form>
   );
@@ -160,9 +164,13 @@ export function TableForm({
         </div>
       </div>
       <div>
-        <button type="submit" className="btn" disabled={pending}>
-          {pending ? "Saving…" : table ? "Save table" : "Add table"}
-        </button>
+        {table ? (
+          <SaveButton label="Save table" pending={pending} result={state} />
+        ) : (
+          <button type="submit" className="btn" disabled={pending}>
+            {pending ? "Saving…" : "Add table"}
+          </button>
+        )}
       </div>
       <Result state={state} />
     </form>
@@ -174,14 +182,13 @@ export function DeleteTableForm({ tableId, name }: { tableId: string; name: stri
   return (
     <form action={action} onSubmit={submitWithoutReset(action)}>
       <input type="hidden" name="table_id" value={tableId} />
-      <button
-        type="submit"
-        className="btn btn-secondary"
-        disabled={pending}
-        aria-label={`Delete table ${name}`}
-      >
-        {pending ? "Deleting…" : "Delete table"}
-      </button>
+      <ConfirmDeleteButton
+        label="Delete table"
+        ariaLabel={`Delete table ${name}`}
+        question={`Delete the table "${name}"? This can't be undone.`}
+        confirmLabel="Yes, delete table"
+        pending={pending}
+      />
       <Result state={state} />
     </form>
   );

@@ -39,9 +39,12 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-20: **Production database live.** Supabase project `signup-app-prod` (org H3 Foundry, free plan, us-east-1, Postgres 17; created without the GitHub link, with the Data API on and the "grant API access / enable RLS automatically" boxes off). All 9 migrations applied in order (history versions renamed to match the files). Schema and permissions compared with dev (table, column and function privileges, policies, RLS, function bodies, constraints, columns, triggers): identical. On prod every hosted test passed and rolled back: smoke 41, profile 40, signup 30, dm_admin 63, roles 36. Advisors: same deliberate findings as dev. Discord login on production uses the same Discord app with prod's callback added; Supabase prod Site URL and redirect allowlist are `https://signup-app-neon.vercel.app` (`/**`); Vercel Production env vars point at prod. The owner signed in on production and, with their OK, their prod profile was set to `admin` by SQL (the first admin can only be made that way). Prod holds no test data.
 
+- 2026-12-20/21: **Admin venues and tables** (PR #23, owner noticed there was no way to create them and prod had none). Manage area tabs for admins: Campaigns · Venues · Tables · Roles (DMs see no tabs). `/manage/venues`: add, edit, delete venues (name, address, US time zone; time zone locked once the venue has sessions, app check). `/manage/tables`: add, rename, reorder, delete each venue's tables. No migration: RLS already limits writes to admins; foreign keys refuse deleting anything in use. Lengths are app-only (80/200/40).
+- 2026-12-21: Manage forms (owner feedback): every delete/remove asks first, in place, with a message naming what goes (`ConfirmDeleteButton`); Save on edit forms (campaign, session, recap, venue, table, role) is greyed out until something changes and again after it's saved or undone (`SaveButton`, `src/app/manage/FormButtons.tsx`). Add/create buttons stay highlighted. Checked against a fake API on an iPhone-sized screen.
+
 ## Next
 
-1. Phase 1 milestone check on production: the owner creates the real venue and tables (admin; no UI yet, so SQL or a small admin page), a real campaign and session, and a test signup with a friend.
+1. Phase 1 milestone check on production: the owner creates the real venue and tables (Manage → Venues / Tables), a real campaign and session, and a test signup with a friend.
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
@@ -53,6 +56,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - (2026-12-18, owner) Optional class, subclass and class level per character, with the character level calculated as the sum of class levels. The schema already supports this: the `character_classes` table (multiclass rows, total capped at 20) and `character_summary.total_level`. Only the profile page UI is missing.
 
 - (2026-12-20, owner) Polish phase: an opened recap is shown on an unfurled parchment scroll (static look) instead of a plain fold. Stretch goal: animate it unrolling. No running cost (CSS only); the art (parchment texture, rod) is the main work, and the owner plans to generate it with an AI image model. Plan, technical notes and art caveats: `docs/HANDOFF.md` section 7, "Planned: recaps shown on an unfurled scroll". Not built; do after the page layout and visual design.
+
+- (2026-12-21, owner) Manage pages: show lists collapsed (a row per item that expands, or a "more" button) instead of every field at once, and make "Add" a button that opens its form. Do it with the page layout work above so it matches the rest of the site. Showing everything for now also helps spot missing fields while testing.
 
 ## Decisions
 

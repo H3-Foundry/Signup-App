@@ -750,3 +750,9 @@ a {
 .manage-tabs a[aria-current="page"] {
   border-bottom-color: currentColor;
 }
+
+/* A Save button with nothing to save yet: plain, not "busy". */
+.btn.btn-idle:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
