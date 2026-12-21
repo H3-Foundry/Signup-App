@@ -6,6 +6,7 @@
 import { LimitedTextarea } from "./LimitedTextarea";
 import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import { startTransition, useActionState } from "react";
+import { SaveButton } from "./FormButtons";
 import { createSession, updateSession, type FormState } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
 
@@ -258,9 +259,15 @@ export function SessionForm({
         />
       </fieldset>
 
-      <button type="submit" className="btn" disabled={pending}>
-        {pending ? "Saving…" : sessionId ? "Save changes" : "Create session"}
-      </button>
+      {sessionId ? (
+        <div>
+          <SaveButton label="Save changes" pending={pending} result={state} />
+        </div>
+      ) : (
+        <button type="submit" className="btn" disabled={pending}>
+          {pending ? "Saving…" : "Create session"}
+        </button>
+      )}
       <Result state={state} />
     </form>
   );

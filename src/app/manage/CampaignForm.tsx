@@ -5,6 +5,7 @@
 // ./actions.ts and the database decides who may do it.
 import { LimitedTextarea } from "./LimitedTextarea";
 import { startTransition, useActionState } from "react";
+import { SaveButton } from "./FormButtons";
 import { createCampaign, updateCampaign, type FormState } from "./actions";
 import type { CampaignDetail, FormOptions } from "@/lib/manage/data";
 
@@ -214,9 +215,15 @@ export function CampaignForm({
         Changing these defaults doesn&apos;t change sessions that already exist.
       </p>
 
-      <button type="submit" className="btn" disabled={pending}>
-        {pending ? "Saving…" : campaign ? "Save changes" : "Create campaign"}
-      </button>
+      {campaign ? (
+        <div>
+          <SaveButton label="Save changes" pending={pending} result={state} />
+        </div>
+      ) : (
+        <button type="submit" className="btn" disabled={pending}>
+          {pending ? "Saving…" : "Create campaign"}
+        </button>
+      )}
       <Result state={state} />
     </form>
   );

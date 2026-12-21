@@ -3,6 +3,7 @@
 // Forms for the admin roles page and the campaign co-DM list. The database
 // functions behind them decide who may do what; these only show results.
 import { startTransition, useActionState } from "react";
+import { ConfirmDeleteButton, SaveButton } from "./FormButtons";
 import { addCoDm, removeCoDm, setRole, type FormState } from "./role-actions";
 
 function Result({ state }: { state: FormState }) {
@@ -50,9 +51,7 @@ export function RoleForm({
           <option value="dm">DM</option>
           <option value="admin">Admin</option>
         </select>
-        <button type="submit" className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
+        <SaveButton label="Save" pending={pending} result={state} />
       </div>
       {isSelf && role === "admin" && (
         <p className="muted hint">That&apos;s you. You can&apos;t remove the last admin.</p>
@@ -76,9 +75,14 @@ export function RemoveCoDmForm({
     <form action={action} onSubmit={submitWithoutReset(action)}>
       <input type="hidden" name="campaign_id" value={campaignId} />
       <input type="hidden" name="profile_id" value={profileId} />
-      <button type="submit" className="btn btn-secondary" disabled={pending} aria-label={`Remove ${label}`}>
-        {pending ? "Removing…" : "Remove"}
-      </button>
+      <ConfirmDeleteButton
+        label="Remove"
+        ariaLabel={`Remove ${label}`}
+        question={`Remove ${label} as a DM of this campaign? They lose access to its drafts, signups and notes.`}
+        confirmLabel="Yes, remove"
+        pending={pending}
+        pendingLabel="Removing…"
+      />
       <Result state={state} />
     </form>
   );
