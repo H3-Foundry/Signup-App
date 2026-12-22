@@ -41,6 +41,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-20/21: **Admin venues and tables** (PR #23, owner noticed there was no way to create them and prod had none). Manage area tabs for admins: Campaigns · Venues · Tables · Roles (DMs see no tabs). `/manage/venues`: add, edit, delete venues (name, address, US time zone; time zone locked once the venue has sessions, app check). `/manage/tables`: add, rename, reorder, delete each venue's tables. No migration: RLS already limits writes to admins; foreign keys refuse deleting anything in use. Lengths are app-only (80/200/40).
 - 2026-12-21: Manage forms (owner feedback): every delete/remove asks first, in place, with a message naming what goes (`ConfirmDeleteButton`); Save on edit forms (campaign, session, recap, venue, table, role) is greyed out until something changes and again after it's saved or undone (`SaveButton`, `src/app/manage/FormButtons.tsx`). Add/create buttons stay highlighted. Checked against a fake API on an iPhone-sized screen.
+- 2026-12-22: Admin "Roles" tab renamed **Users** (`/manage/users`, old URL redirects; PR #26). Owner asked for archive/delete/ban there: planned for phase 2 in HANDOFF §7 ("Users tab"), no hard delete in the app. Testers use the preview (dev); a manual SQL reset on dev removes a tester after the owner confirms.
 
 ## Next
 
