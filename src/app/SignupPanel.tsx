@@ -10,12 +10,19 @@
 // up" and back without losing the message).
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { cancelSignup, claimSeat, type SignupState } from "./signup-actions";
+import { BOARD_NOTICE } from "@/lib/messages";
+import { cancelSignup, claimSeat, switchSeat, type SignupState } from "./signup-actions";
 
 export type PanelMode =
   | { kind: "signed-out" }
   | { kind: "notice"; text: string; profileHref?: string }
-  | { kind: "form"; characters: { id: string; name: string }[] }
+  | {
+      kind: "form";
+      characters: { id: string; name: string }[];
+      // Set when the player holds a confirmed seat in an overlapping session
+      // that can still be given up: the button switches instead of signing up.
+      switchFrom?: { signupId: string; title: string; tableName: string };
+    }
   | { kind: "signed-up"; signupId: string; characterName: string; canCancel: boolean };
 
 function Result({ state }: { state: SignupState }) {
@@ -30,11 +37,24 @@ function Result({ state }: { state: SignupState }) {
 export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: PanelMode }) {
   const [claimState, claimAction, claiming] = useActionState(claimSeat, null);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelSignup, null);
+  const [switchState, switchAction, switching] = useActionState(switchSeat, null);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
 
   // Show only the latest result: a new action clears the other's message.
-  const [last, setLast] = useState<"claim" | "cancel" | null>(null);
-  const result = last === "claim" ? claimState : last === "cancel" ? cancelState : null;
+  const [last, setLast] = useState<"claim" | "cancel" | "switch" | null>(null);
+  const latest =
+    last === "claim" ? claimState : last === "cancel" ? cancelState : last === "switch" ? switchState : null;
+  // A success message only stays while it still describes the card. After a
+  // switch away from this session, its old "You're in" would be wrong, so it
+  // is dropped once the card no longer shows a seat (and the reverse for a
+  // cancel).
+  const holdsSeat = mode.kind === "signed-up";
+  const stale =
+    latest?.ok === true &&
+    (last === "cancel" ? holdsSeat : !holdsSeat);
+  const result = stale ? null : latest;
+  const from = mode.kind === "form" ? mode.switchFrom : undefined;
 
   return (
     <div className="signup-panel">
@@ -61,8 +81,22 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
       )}
 
       {mode.kind === "form" && (
-        <form action={claimAction} onSubmit={() => setLast("claim")} className="stack-form">
+        <form
+          action={from ? switchAction : claimAction}
+          onSubmit={() => {
+            setLast(from ? "switch" : "claim");
+            setConfirmingSwitch(false);
+          }}
+          className="stack-form"
+        >
           <input type="hidden" name="session_id" value={sessionId} />
+          {from && (
+            <>
+              <input type="hidden" name="from_signup_id" value={from.signupId} />
+              <input type="hidden" name="from_title" value={from.title} />
+              <p className="muted">{BOARD_NOTICE.switchIntro(from.title, from.tableName)}</p>
+            </>
+          )}
           {mode.characters.length === 1 ? (
             <>
               <input type="hidden" name="character_id" value={mode.characters[0].id} />
@@ -98,9 +132,35 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
               placeholder="Only the DM sees this."
             />
           </details>
-          <button type="submit" className="btn" disabled={claiming}>
-            {claiming ? "Signing up…" : "Sign up"}
-          </button>
+          {!from ? (
+            <button type="submit" className="btn" disabled={claiming}>
+              {claiming ? "Signing up…" : "Sign up"}
+            </button>
+          ) : confirmingSwitch ? (
+            <div className="confirm-row">
+              <p>{BOARD_NOTICE.switchConfirm(from.title)}</p>
+              <div className="button-row">
+                <button type="submit" className="btn" disabled={switching}>
+                  Yes, switch
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setConfirmingSwitch(false)}>
+                  Keep my current seat
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              disabled={switching}
+              onClick={(e) => {
+                // Let the browser check the character pick before asking.
+                if (e.currentTarget.form?.reportValidity()) setConfirmingSwitch(true);
+              }}
+            >
+              {switching ? "Switching…" : "Switch to this session"}
+            </button>
+          )}
         </form>
       )}
 

@@ -5,7 +5,7 @@
 // or free the seat in one transaction. This code only checks the input shape
 // and turns the database's error codes into plain sentences (src/lib/messages.ts).
 import { refresh } from "next/cache";
-import { DB_CANCEL, DB_CLAIM, SIGNUP, dbMessage } from "@/lib/messages";
+import { DB_CANCEL, DB_CLAIM, DB_SWITCH, SIGNUP, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 
 export type SignupState = { ok: boolean; message: string } | null;
@@ -49,6 +49,42 @@ export async function claimSeat(_prev: SignupState, formData: FormData): Promise
 
   refresh();
   return { ok: true, message: SIGNUP.claimed };
+}
+
+// Give up a confirmed seat in an overlapping session and take this one, in one
+// database call. If the new seat can't be taken, the old one is kept.
+export async function switchSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
+  const { supabase, signedIn } = await signedInClient();
+  if (!signedIn) return { ok: false, message: DB_SWITCH.NOT_LOGGED_IN };
+
+  const fromId = uuidField(formData.get("from_signup_id"));
+  const sessionId = uuidField(formData.get("session_id"));
+  const characterId = uuidField(formData.get("character_id"));
+  if (!fromId) return { ok: false, message: SIGNUP.missingFrom };
+  if (!sessionId) return { ok: false, message: SIGNUP.missingSession };
+  if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
+  const noteRaw = formData.get("note_to_dm");
+  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  if (note.length > NOTE_MAX) {
+    return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
+  }
+  const fromTitle = formData.get("from_title");
+
+  const { error } = await supabase.rpc("switch_seat", {
+    p_from_signup_id: fromId,
+    p_session_id: sessionId,
+    p_character_id: characterId,
+    p_note_to_dm: note || null,
+  });
+  if (error) {
+    return { ok: false, message: dbMessage(DB_SWITCH, error.message, SIGNUP.switchFailed) };
+  }
+
+  refresh();
+  return {
+    ok: true,
+    message: SIGNUP.switched(typeof fromTitle === "string" ? fromTitle : "your other session"),
+  };
 }
 
 export async function cancelSignup(_prev: SignupState, formData: FormData): Promise<SignupState> {

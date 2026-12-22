@@ -38,6 +38,17 @@ export const DB_CANCEL: Record<string, string> = {
   ALREADY_CANCELLED: "That signup was already cancelled.",
 };
 
+// switch_seat(): moving a confirmed seat to an overlapping session. Any
+// claim_seat() refusal can come back too; it means the old seat was kept.
+export const DB_SWITCH: Record<string, string> = {
+  ...DB_CLAIM,
+  SWITCH_FROM_INVALID: "Your other seat has changed. Reload the page and try again.",
+  SWITCH_SAME_SESSION: "You're already signed up for this session.",
+  NOT_OVERLAPPING: "Your other seat isn't at the same time any more. Reload the page and sign up normally.",
+  SESSION_STARTED: "One of the two sessions has already started, so you can't switch. You kept your seat.",
+  SESSION_FULL: "Sorry, this session filled up. You kept your other seat.",
+};
+
 // set_character_active(): activating or deactivating a character.
 export const DB_SET_ACTIVE: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
@@ -62,6 +73,9 @@ export const SIGNUP = {
   claimFailed: "Couldn't sign up",
   cancelFailed: "Couldn't cancel",
   claimed: "You're in. Your seat is confirmed.",
+  switchFailed: "Couldn't switch",
+  switched: (from: string) => `Switched. You're in here, and your seat in "${from}" is free for someone else.`,
+  missingFrom: "Missing your other seat. Reload the page and try again.",
   cancelled: "Cancelled. Your seat is free for someone else.",
 };
 
@@ -73,7 +87,13 @@ export const BOARD_NOTICE = {
   opensAt: (when: string) => `Signups open ${when}.`,
   full: "This session is full.",
   overlap: (otherTitle: string) =>
-    `You already have a seat in "${otherTitle}" at the same time. Cancel that one to sign up here.`,
+    `You already have a seat in "${otherTitle}" at the same time, and it has started.`,
+  // Shown above "Switch to this session" when the player holds an
+  // overlapping seat that can still be given up.
+  switchIntro: (otherTitle: string, table: string) =>
+    `You're signed up for "${otherTitle}" (${table}) at the same time. Switching gives up that seat.`,
+  switchConfirm: (otherTitle: string) =>
+    `Give up your seat in "${otherTitle}" and take this one? If this session fills first, you keep your old seat.`,
   noCharacter: (campaign: string) => `You need an active character in ${campaign} to sign up.`,
 };
 
