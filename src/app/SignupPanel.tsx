@@ -44,6 +44,8 @@ export type PanelMode =
       position: number | null;
       // Set when a seat is held for them: the deadline, as text.
       offerUntil?: string;
+      // Nobody else is waiting.
+      alone: boolean;
       offersLive: boolean;
       // When a seat is open right now: the form to take it, or why they can't.
       seat?: SeatForm;
@@ -143,7 +145,9 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
           <p className="muted">
             {mode.seatNotice ??
               (mode.offerUntil
-                ? BOARD_NOTICE.offerLapse
+                ? mode.alone
+                  ? BOARD_NOTICE.offerLapseAlone
+                  : BOARD_NOTICE.offerLapse
                 : form
                   ? BOARD_NOTICE.waitlistOpen
                   : BOARD_NOTICE.waitlistHow(mode.offersLive))}

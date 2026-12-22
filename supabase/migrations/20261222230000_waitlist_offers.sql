@@ -10,8 +10,13 @@
 --   * every offer ends at the latest 1 hour before the game starts;
 --   * no answer = to the bottom of the line, and offers keep cycling;
 --   * after that cutoff, open seats are first come, first served;
---   * the only person waiting is seated without asking, except on game day or
---     when they hold a seat at the same time: then they get an offer.
+--   * the only person waiting is seated without asking, except on game day,
+--     when they hold a seat at the same time, or when they turned that off on
+--     their profile: then they get an offer;
+--   * if the only person waiting ignores an offer, the seat opens to anyone and
+--     they hear no more about it;
+--   * players can choose to get waitlist messages at night too. The clock on
+--     an offer still stops overnight.
 --
 -- One internal function, private.advance_waitlist(session), does all of it:
 -- ends late offers, makes new ones, and announces open seats after the cutoff.
@@ -64,6 +69,12 @@ create policy "waitlist_settings: admin update" on public.waitlist_settings
   for update to authenticated
   using ((select private.is_admin())) with check ((select private.is_admin()));
 
+-- Per player, on the profile page.
+alter table public.profiles
+  add column waitlist_auto_seat boolean not null default true,
+  add column waitlist_overnight boolean not null default false;
+grant update (waitlist_auto_seat, waitlist_overnight) on public.profiles to authenticated;
+
 -- ---- 2. Offers ----------------------------------------------------------------------
 create table public.waitlist_offers (
   id         uuid primary key default gen_random_uuid(),
@@ -109,6 +120,15 @@ create table private.waitlist_announcements (
 );
 alter table private.waitlist_announcements enable row level security;
 revoke all on private.waitlist_announcements from public, anon, authenticated;
+
+-- Before the cutoff: how many seats are open to anyone because the only person
+-- waiting ignored an offer. They aren't offered again until someone takes them.
+create table private.waitlist_released (
+  session_id uuid primary key references public.sessions (id) on delete cascade,
+  seats      int not null
+);
+alter table private.waitlist_released enable row level security;
+revoke all on private.waitlist_released from public, anon, authenticated;
 
 -- ---- 3. Deadline --------------------------------------------------------------------
 -- Works in the venue's local time, one day at a time. Examples for a Sunday
@@ -221,7 +241,8 @@ declare
 begin
   update public.discord_messages
   set next_attempt_at = private.waitlist_send_time(now(), p_expires_at, p_timezone)
-  where id = v_id;
+  where id = v_id
+    and not (select waitlist_overnight from public.profiles where id = p_profile_id);
   return v_id;
 end;
 $$;
@@ -252,6 +273,74 @@ as $$
     and m.id = o.message_id and m.state = 'pending';
 $$;
 
+-- The title of a confirmed seat the player holds in another session at the
+-- same time, or null.
+create function private.clashing_seat(p_player_id uuid, s public.sessions)
+returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select o.title
+  from public.signups su join public.sessions o on o.id = su.session_id
+  where su.player_id = p_player_id and su.status = 'confirmed'
+    and o.status <> 'cancelled' and o.id <> s.id
+    and tstzrange(o.starts_at, o.ends_at, '[)') && tstzrange(s.starts_at, s.ends_at, '[)')
+  order by o.starts_at limit 1;
+$$;
+
+-- Seats the only person waiting, if it's before game day, they have no other
+-- seat at that time, and they haven't turned it off. Returns whether it did.
+-- The caller holds the session lock and has checked that a seat is free (or
+-- held for them) and that the character can sign up.
+create function private.seat_if_alone(
+  p_signup_id uuid,
+  s           public.sessions,
+  p_timezone  text,
+  p_title     text
+)
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_player  uuid;
+  v_message uuid;
+begin
+  if (select count(*) from public.signups
+      where session_id = s.id and status = 'waitlist') <> 1
+     or (now() at time zone p_timezone)::date >= (s.starts_at at time zone p_timezone)::date
+  then
+    return false;
+  end if;
+  select player_id into strict v_player from public.signups where id = p_signup_id;
+
+  -- Seating someone needs their player lock, like claim_seat(). It's taken
+  -- after the session lock here, so never wait for it: if that player is busy
+  -- this instant, they get (or keep) an offer instead.
+  perform 1 from public.profiles
+  where id = v_player and waitlist_auto_seat
+  for no key update skip locked;
+  if not found or private.clashing_seat(v_player, s) is not null then
+    return false;
+  end if;
+
+  perform private.close_waitlist_offer(p_signup_id, 'closed');
+  update public.signups
+  set status = 'confirmed', confirmed_at = now(), waitlist_rank = null
+  where id = p_signup_id;
+  v_message := private.queue_waitlist_message(v_player, 'waitlist_seated',
+    'You have a seat in ' || p_title || E'.\n'
+    || 'You were the only one waiting, so it''s yours. '
+    || E'If you can''t make it, please cancel so someone else can play.\n'
+    || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, p_timezone);
+  insert into public.waitlist_offers
+    (signup_id, session_id, expires_at, outcome, closed_at, message_id)
+  values (p_signup_id, s.id, now(), 'seated', now(), v_message);
+  return true;
+end;
+$$;
+
 -- ---- 5. advance_waitlist() -------------------------------------------------------------
 -- The caller must hold the lock on the session row. p_actor is the player who
 -- is claiming a seat here right now: they get an offer, which their claim then
@@ -273,7 +362,7 @@ declare
   v_title    text;
   v_message  uuid;
   v_sole     boolean;
-  v_locked   boolean;
+  v_released int;
   v_clash    text;
   r          record;
 begin
@@ -337,6 +426,13 @@ begin
     v_free := v_free + 1;
   end loop;
 
+  -- A released seat that was taken, or that the DM removed, is used up.
+  update private.waitlist_released
+  set seats = least(seats, greatest(v_free, 0))
+  where session_id = s.id
+  returning seats into v_released;
+  v_released := coalesce(v_released, 0);
+
   if s.general_open_at is not null and now() < s.general_open_at then
     return;
   end if;
@@ -345,6 +441,25 @@ begin
     -- c. Hold each free seat for the next eligible person in line. Someone
     --    whose character can't sign up right now is skipped, not removed.
     delete from private.waitlist_announcements where session_id = s.id;
+    v_free := v_free - v_released;
+
+    -- Someone with an open offer who is now the only one waiting is seated,
+    -- if their setting allows it.
+    for r in
+      select su.id
+      from public.waitlist_offers o
+      join public.signups su on su.id = o.signup_id
+      join public.characters ch on ch.id = su.character_id
+      join public.campaigns ca on ca.id = s.campaign_id
+      join public.campaign_statuses cs on cs.id = ca.status_id
+      where o.session_id = s.id and o.outcome = 'open'
+        and su.player_id is distinct from p_actor
+        and ch.active and not ch.dm_blocked and ch.campaign_id = s.campaign_id
+        and cs.allows_signups
+    loop
+      perform private.seat_if_alone(r.id, s, v_tz, v_title);
+    end loop;
+
     while v_free > 0 loop
       select su.id, su.player_id into r
       from public.signups su
@@ -363,45 +478,29 @@ begin
       select count(*) = 1 into v_sole from public.signups
       where session_id = s.id and status = 'waitlist';
 
-      -- Seating someone needs their player lock, like claim_seat(). It's taken
-      -- after the session lock here, so never wait for it: if that player is
-      -- busy this instant, they get an offer instead.
-      perform 1 from public.profiles where id = r.player_id
-      for no key update skip locked;
-      v_locked := found;
-
-      -- A confirmed seat in another session at the same time.
-      select o.title into v_clash
-      from public.signups su join public.sessions o on o.id = su.session_id
-      where su.player_id = r.player_id and su.status = 'confirmed'
-        and o.status <> 'cancelled' and o.id <> s.id
-        and tstzrange(o.starts_at, o.ends_at, '[)') && tstzrange(s.starts_at, s.ends_at, '[)')
-      order by o.starts_at limit 1;
-
-      -- The only person waiting, before game day, with no other seat at that
-      -- time: seat them. Someone who just let an offer run out isn't seated.
-      if v_sole and v_locked and v_clash is null
-         and r.player_id is distinct from p_actor
-         and (now() at time zone v_tz)::date < (s.starts_at at time zone v_tz)::date
-         and coalesce((select o.outcome from public.waitlist_offers o
+      -- The only person waiting, and they already let an offer for this seat
+      -- run out (nobody has been seated since): open it to anyone.
+      if v_sole and exists (
+        select 1 from (select o.outcome, o.closed_at from public.waitlist_offers o
                        where o.signup_id = r.id
-                       order by o.offered_at desc, o.closed_at desc limit 1), '') <> 'expired'
-      then
-        update public.signups
-        set status = 'confirmed', confirmed_at = now(), waitlist_rank = null
-        where id = r.id;
-        v_message := private.queue_waitlist_message(r.player_id, 'waitlist_seated',
-          'You have a seat in ' || v_title || E'.\n'
-          || 'It opened up and you were the only one waiting, so it''s yours. '
-          || E'If you can''t make it, please cancel so someone else can play.\n'
-          || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, v_tz);
-        insert into public.waitlist_offers
-          (signup_id, session_id, expires_at, outcome, closed_at, message_id)
-        values (r.id, s.id, now(), 'seated', now(), v_message);
+                       order by o.offered_at desc, o.closed_at desc limit 1) last
+        where last.outcome = 'expired'
+          and not exists (select 1 from public.signups su
+                          where su.session_id = s.id and su.confirmed_at > last.closed_at)
+      ) then
+        insert into private.waitlist_released (session_id, seats)
+        values (s.id, v_released + v_free)
+        on conflict (session_id) do update set seats = excluded.seats;
+        exit;
+      end if;
+
+      if r.player_id is distinct from p_actor
+         and private.seat_if_alone(r.id, s, v_tz, v_title) then
         v_free := v_free - 1;
         continue;
       end if;
 
+      v_clash := private.clashing_seat(r.player_id, s);
       v_deadline := private.offer_deadline(now(), s.starts_at, v_tz);
       v_message := private.queue_waitlist_message(r.player_id, 'waitlist_offer',
         'A seat has opened in ' || v_title || E'.\n'
@@ -412,7 +511,10 @@ begin
              'You already have a seat in "' || v_clash || '" at that time, so you need to choose. '
              || E'Taking this seat gives up that one.\n' end
         || case when v_sole and v_clash is not null then
-             'If you don''t answer by then, you stay in "' || v_clash || E'".\n'
+             'If you don''t answer by then, you stay in "' || v_clash
+             || E'" and this seat opens to anyone.\n'
+           when v_sole then
+             E'If you don''t answer by then, the seat opens to anyone.\n'
            else
              'If you don''t answer by then, it''s offered to the next person and you move to the '
              || E'bottom of the waitlist.\n' end
@@ -425,7 +527,8 @@ begin
   else
     -- d. Past the cutoff: tell everyone waiting, once per opened seat.
     select seats into v_told from private.waitlist_announcements where session_id = s.id;
-    if v_free > coalesce(v_told, 0) then
+    -- A seat the only person waiting ignored isn't news to them.
+    if v_free > greatest(coalesce(v_told, 0), v_released) then
       perform private.queue_waitlist_message(su.player_id, 'waitlist_open_seat',
         'There''s an open seat in ' || v_title
         || E'. It''s first come, first served now, and it isn''t held for anyone.\n'
@@ -900,6 +1003,8 @@ revoke execute on function
   private.waitlist_send_time(timestamptz, timestamptz, text),
   private.queue_waitlist_message(uuid, text, text, timestamptz, text),
   private.drop_seated_message(uuid),
+  private.clashing_seat(uuid, public.sessions),
+  private.seat_if_alone(uuid, public.sessions, text, text),
   private.advance_waitlist(uuid, uuid),
   private.session_changed_waitlist(),
   private.advance_all_waitlists()

@@ -48,6 +48,7 @@ export function panelFor(
       characterName,
       position: roster.find((r) => r.signup_id === mine.id)?.waitlist_position ?? null,
       offerUntil: offered ? formatOpenTime(deadline, s.venue_timezone, tf) : undefined,
+      alone: roster.filter((r) => r.status === "waitlist").length === 1,
       offersLive: viewer.offersLive,
       seat: open?.kind === "form" ? { ...open, defaultCharacterId: mine.character_id } : undefined,
       seatNotice: open?.kind === "notice" ? open.text : undefined,

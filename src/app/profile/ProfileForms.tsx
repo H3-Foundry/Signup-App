@@ -11,12 +11,13 @@ import {
   setCharacterActive,
   updateDisplayName,
   updateTimeFormat,
+  updateWaitlistSettings,
   type FormState,
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
-import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, PROFILE } from "@/lib/messages";
+import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
 import { SaveButton } from "../manage/FormButtons";
-import type { CampaignOption, Character, TestMessage } from "@/lib/profile/data";
+import type { CampaignOption, Character, TestMessage, WaitlistSettings } from "@/lib/profile/data";
 
 // Edit forms submit through onSubmit so React doesn't reset them after each
 // save; that keeps SaveButton's "nothing changed" check accurate. action=
@@ -85,6 +86,41 @@ export function TimeFormatForm({ current }: { current: TimeFormat }) {
           <input type="radio" name="time_format" value="24h" defaultChecked={current === "24h"} />
           24-hour (17:00)
         </label>
+      </fieldset>
+      <p>
+        <SaveButton label="Save" pending={pending} result={state} />
+      </p>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function WaitlistSettingsForm({ current }: { current: WaitlistSettings }) {
+  const [state, action, pending] = useActionState(updateWaitlistSettings, null);
+  return (
+    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+      <fieldset className="choice-group">
+        <legend>Waitlists</legend>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="waitlist_auto_seat"
+            defaultChecked={current.waitlist_auto_seat}
+            aria-describedby="auto_seat_hint"
+          />
+          {WAITLIST_SETTINGS.autoSeat}
+        </label>
+        <p className="muted hint" id="auto_seat_hint">{WAITLIST_SETTINGS.autoSeatHint}</p>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="waitlist_overnight"
+            defaultChecked={current.waitlist_overnight}
+            aria-describedby="overnight_hint"
+          />
+          {WAITLIST_SETTINGS.overnight}
+        </label>
+        <p className="muted hint" id="overnight_hint">{WAITLIST_SETTINGS.overnightHint}</p>
       </fieldset>
       <p>
         <SaveButton label="Save" pending={pending} result={state} />

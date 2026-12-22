@@ -75,6 +75,26 @@ export async function loadCampaignOptions(supabase: SupabaseClient): Promise<Cam
   }));
 }
 
+export type WaitlistSettings = { waitlist_auto_seat: boolean; waitlist_overnight: boolean };
+
+// Null when this database doesn't have the settings yet (the page then leaves
+// the form out) or they can't be read.
+export async function loadWaitlistSettings(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<WaitlistSettings | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("waitlist_auto_seat, waitlist_overnight")
+    .eq("id", userId)
+    .maybeSingle<WaitlistSettings>();
+  if (error) {
+    console.error("waitlist settings:", error.message);
+    return null;
+  }
+  return data;
+}
+
 export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };
 
 // The player's latest Discord test message, or null if they never sent one.

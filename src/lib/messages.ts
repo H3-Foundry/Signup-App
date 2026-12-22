@@ -120,13 +120,15 @@ export const BOARD_NOTICE = {
     offersLive
       ? "When a seat opens, it's held for the first person in line, who gets a Discord message " +
         "with a deadline. If you're the only one waiting, you get the seat automatically, unless " +
-        "it's game day or you have a seat somewhere else at that time. " +
-        "Use the test on your profile page to check that messages reach you."
+        "it's game day, you have a seat somewhere else at that time, or you turned that off on " +
+        "your profile page. You can also test there that messages reach you."
       : "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
         "gets it, so check back here.",
   offer: (deadline: string) => `A seat is held for you until ${deadline}.`,
   offerLapse:
     "If you don't answer by then, it goes to the next person and you move to the bottom of the waitlist.",
+  // For the only person waiting.
+  offerLapseAlone: "If you don't answer by then, the seat opens to anyone.",
   declineConfirm: "Turn down this seat and leave the waitlist? The seat goes to the next person.",
   waitlistOverlap: (otherTitle: string) =>
     `You keep your seat in "${otherTitle}" (same time) while you wait.`,
@@ -183,6 +185,18 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
   NO_DISCORD_ID: "Your profile has no Discord account linked. Sign out and sign in again.",
   TEST_TOO_SOON: "You just sent a test. Wait a few minutes before sending another.",
+};
+
+// The two waitlist settings on the profile page.
+export const WAITLIST_SETTINGS = {
+  autoSeat: "Seat me automatically when I'm the only one waiting",
+  autoSeatHint:
+    "You get a message and can cancel. On game day, or if you have a seat somewhere else at " +
+    "that time, you're asked first.",
+  overnight: "Message me between 10 PM and 9 AM too",
+  overnightHint:
+    "Otherwise messages wait until 9 AM, except for games that start by 10 AM. The time you " +
+    "have to answer doesn't run overnight either way.",
 };
 
 const CANT_REACH =
