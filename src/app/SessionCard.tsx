@@ -19,7 +19,9 @@ export function SessionCard({
   const cancelled = s.status === "cancelled";
   const full = s.seats_left <= 0;
   const confirmed = roster.filter((r) => r.status === "confirmed");
-  const waitlist = roster.filter((r) => r.status === "waitlist");
+  const waitlist = roster
+    .filter((r) => r.status === "waitlist")
+    .sort((a, b) => (a.waitlist_position ?? 0) - (b.waitlist_position ?? 0));
 
   return (
     <article className={`session-card${cancelled ? " is-cancelled" : ""}`} aria-labelledby={`s-${s.id}`}>

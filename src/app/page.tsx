@@ -106,7 +106,7 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
             key={s.id}
             session={s}
             roster={rosters.get(s.id) ?? []}
-            panel={panelFor(s, sessions, viewer, now, timeFormat)}
+            panel={panelFor(s, sessions, viewer, now, rosters.get(s.id) ?? [], timeFormat)}
             timeFormat={timeFormat}
           />
         ))}
