@@ -23,7 +23,7 @@ Discord-based signup app for weekly D&D sessions. Requirements, stack, data mode
 5. **Schema changes go in the repo as Supabase migration files.** Apply to dev first, then prod.
 6. **Secrets** (Supabase keys, Discord secrets, later Resend) live in Vercel's and Supabase's settings, and in `.env.local` (git-ignored) for local runs. **The repo is public: anything committed is visible forever, including in history.** Never commit keys, tokens, real player data or `.env` files. Only the Supabase *publishable* (anon) key may appear in client code, and only because RLS protects the data.
    - **Commit authorship:** on Vercel's free plan, deploys may be blocked unless the commit author is the Vercel account owner (the project owner). If a deploy fails with a commit-author access message, tell the owner rather than working around it.
-7. **Seat claims are atomic.** Every action that takes a seat (signup, waitlist claim, last-two-hours claim, switching tables) goes through one Postgres function that checks and claims in a single transaction.
+7. **Seat claims are atomic.** Every action that takes a seat (signup, waitlist claim, last-hour claim, switching tables) goes through one Postgres function that checks and claims in a single transaction.
 8. **Public vs logged-in:** session board, rosters (player first name and character) and recaps are public without login. Signing up, dropping out, joining a waitlist and messaging require login.
 9. **Visual design:** inspired by the current DM's app's notice-board look (pinned parchment cards, campaign tags, seat dots) but original. Style isn't settled yet, so keep early UI simple and easy to restyle.
 
