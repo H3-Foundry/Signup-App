@@ -1,38 +1,31 @@
-// Admin roles page: everyone who has signed in, with their role (player, DM,
-// admin). Only admins can change roles; the database function set_role()
+// Admin users page: everyone who has signed in, with their role (player, DM,
+// admin). Bans and archiving are planned here (phase 2). Only admins can change roles; the database function set_role()
 // enforces that and refuses to remove the last admin.
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { loadRoleRows } from "@/lib/manage/data";
 import { RoleForm } from "../RoleForms";
 import { managerGate } from "../gate";
 
-export const metadata: Metadata = { title: "Roles · D&D Session Signup" };
+export const metadata: Metadata = { title: "Users · D&D Session Signup" };
 
-export default function RolesPage() {
+export default function UsersPage() {
   return (
     <main className="page">
-      <p>
-        <Link href="/manage">← Manage campaigns</Link>
-      </p>
-      <h1>Roles</h1>
+      <h1>Users</h1>
       <Suspense fallback={<p className="muted">Loading people…</p>}>
         <RolesContent />
       </Suspense>
-      <p className="bottom-nav">
-        <Link href="/manage">← Manage campaigns</Link>
-      </p>
     </main>
   );
 }
 
 async function RolesContent() {
-  const gate = await managerGate("/manage/roles");
+  const gate = await managerGate("/manage/users");
   if (!gate.ok) return gate.node;
   const { supabase, manager } = gate;
   if (manager.role !== "admin") {
-    return <p className="muted">Only admins can change roles.</p>;
+    return <p className="muted">Only admins can manage users.</p>;
   }
 
   const people = await loadRoleRows(supabase);

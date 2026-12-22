@@ -1,16 +1,16 @@
 "use client";
 
-// Tabs across the Manage area for admins: Campaigns, Venues, Tables, Roles. A Client Component only because the current URL
+// Tabs across the Manage area for admins: Campaigns, Venues, Tables, Users. A Client Component only because the current URL
 // (usePathname) is known in the browser.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-type Tab = "campaigns" | "venues" | "tables" | "roles";
+type Tab = "campaigns" | "venues" | "tables" | "users";
 
 function current(path: string): Tab {
   if (path.startsWith("/manage/venues")) return "venues";
   if (path.startsWith("/manage/tables")) return "tables";
-  if (path.startsWith("/manage/roles")) return "roles";
+  if (path.startsWith("/manage/users") || path.startsWith("/manage/roles")) return "users";
   return "campaigns"; // /manage, campaign pages, session pages
 }
 
@@ -30,7 +30,7 @@ export function ManageTabLinks({ isAdmin }: { isAdmin: boolean }) {
       {tab("campaigns", "/manage", "Campaigns")}
       {tab("venues", "/manage/venues", "Venues")}
       {tab("tables", "/manage/tables", "Tables")}
-      {tab("roles", "/manage/roles", "Roles")}
+      {tab("users", "/manage/users", "Users")}
     </ul>
   );
 }
