@@ -756,3 +756,9 @@ a {
   opacity: 0.5;
   cursor: default;
 }
+
+/* "in <campaign>" after a character's name: same line, lighter. */
+.character-campaign {
+  font-weight: 400;
+  opacity: 0.75;
+}
