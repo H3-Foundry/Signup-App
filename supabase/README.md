@@ -14,6 +14,8 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
 2. The function deployed with JWT checks off (`supabase/config.jsonc` says so).
 3. The project's address, once: `insert into private.settings (key, value) values ('project_url', 'https://<project ref>.supabase.co');`
 
+4. For waitlist offers (migration `20261222230000_waitlist_offers.sql`), the site's address, once: `insert into private.settings (key, value) values ('site_url', 'https://<site>');`. It becomes the link in the messages.
+
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
 
 Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord) and `tests/remote/discord_messages_test.sql`.
