@@ -78,6 +78,14 @@ perform pg_temp.p('clocks go back overnight: Sat 8 PM -> Sun 10 AM', $$select to
 perform pg_temp.p('clocks go forward overnight: Sat 11 PM -> Sun 10 AM', $$select to_char(private.offer_deadline('2031-03-08 23:00 America/Chicago','2031-03-09 17:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-03-09 10:00');
 perform pg_temp.p('morning game: cutoff wins', $$select to_char(private.offer_deadline('2031-09-06 20:00 America/Chicago','2031-09-07 09:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-07 08:00');
 
+-- ---- when messages go out --------------------------------------------------------
+perform pg_temp.p('daytime: right away', $$select to_char(private.waitlist_send_time('2031-09-05 13:00 America/Chicago','2031-09-05 17:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-05 13:00');
+perform pg_temp.p('11 PM: at 9 AM', $$select to_char(private.waitlist_send_time('2031-09-05 23:00 America/Chicago','2031-09-06 13:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-06 09:00');
+perform pg_temp.p('3 AM: at 9 AM', $$select to_char(private.waitlist_send_time('2031-09-06 03:00 America/Chicago','2031-09-06 13:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-06 09:00');
+perform pg_temp.p('10 PM exactly: at 9 AM', $$select to_char(private.waitlist_send_time('2031-09-05 22:00 America/Chicago','2031-09-06 13:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-06 09:00');
+perform pg_temp.p('9 AM exactly: right away', $$select to_char(private.waitlist_send_time('2031-09-06 09:00 America/Chicago','2031-09-06 13:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-06 09:00');
+perform pg_temp.p('morning game, deadline 8 AM: right away', $$select to_char(private.waitlist_send_time('2031-09-06 23:00 America/Chicago','2031-09-07 08:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-06 23:00');
+
 -- ---- an offer --------------------------------------------------------------------
 perform pg_temp.t('p1 takes the seat', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000001')$$, 'confirmed');
 perform pg_temp.t('p2 joins', '00000000-0000-4000-8000-0000000009a2', $$select status::text from public.join_waitlist('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000002')$$, 'waitlist');
@@ -90,6 +98,7 @@ perform pg_temp.t('board: 0 taken, 1 held, 0 left', 'anon', $$select seats_taken
 perform pg_temp.p('p2 got one message', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a2' and kind='waitlist_offer'$$, '1/1');
 perform pg_temp.p('it names the session, the deadline and the consequence', $$select (body like '%"ZZ O1" (Sun, Sep 7, 5:00 PM)%' and body like '%held for you until **%' and body like '%<t:%:R>%' and body like '%bottom of the waitlist%')::text from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a2'$$, 'true');
 perform pg_temp.p('the message expires with the offer', $$select (m.expires_at=o.expires_at)::text from public.waitlist_offers o join public.discord_messages m on m.id=o.message_id where o.session_id='94000000-0000-4000-8000-000000000001' and o.outcome='open'$$, 'true');
+perform pg_temp.p('the message waits for the morning if needed', $$select (m.next_attempt_at=private.waitlist_send_time(now(), o.expires_at, 'America/Chicago'))::text from public.waitlist_offers o join public.discord_messages m on m.id=o.message_id where o.session_id='94000000-0000-4000-8000-000000000001' and o.outcome='open'$$, 'true');
 perform pg_temp.tick('94000000-0000-4000-8000-000000000001');
 perform pg_temp.p('running the timer again changes nothing', $$select count(*)::text from public.waitlist_offers where session_id='94000000-0000-4000-8000-000000000001'$$, '1');
 

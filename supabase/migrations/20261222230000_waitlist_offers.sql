@@ -5,7 +5,8 @@
 -- for the first eligible person in line, who gets a Discord message with an
 -- exact deadline. Owner decisions, 2026-12-22:
 --   * an offer lasts 4 hours before game day and 1 hour on game day;
---   * the clock stops from 10 PM to 9 AM, in the venue's time zone;
+--   * the clock stops from 10 PM to 9 AM, in the venue's time zone, and
+--     messages wait until 9 AM too;
 --   * every offer ends at the latest 1 hour before the game starts;
 --   * no answer = to the bottom of the line, and offers keep cycling;
 --   * after that cutoff, open seats are first come, first served.
@@ -170,6 +171,58 @@ begin
 end;
 $$;
 
+-- When a waitlist message may go out: now, or at the end of the quiet hours
+-- (owner decision: nobody is messaged about a seat at night). If waiting would
+-- make it useless, because its deadline comes first, it goes out now.
+create function private.waitlist_send_time(
+  p_now      timestamptz,
+  p_deadline timestamptz,
+  p_timezone text
+)
+returns timestamptz
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  c         public.waitlist_settings;
+  v_local   timestamp := p_now at time zone p_timezone;
+  v_morning timestamptz;
+begin
+  select * into strict c from public.waitlist_settings;
+  if v_local::time >= c.quiet_from then
+    v_morning := (v_local::date + 1 + c.quiet_until) at time zone p_timezone;
+  elsif v_local::time < c.quiet_until then
+    v_morning := (v_local::date + c.quiet_until) at time zone p_timezone;
+  end if;
+  if v_morning is null or v_morning >= p_deadline then
+    return p_now;
+  end if;
+  return v_morning;
+end;
+$$;
+
+create function private.queue_waitlist_message(
+  p_profile_id uuid,
+  p_kind       text,
+  p_body       text,
+  p_expires_at timestamptz,
+  p_timezone   text
+)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_id uuid := private.queue_discord_message(p_profile_id, p_kind, p_body, p_expires_at);
+begin
+  update public.discord_messages
+  set next_attempt_at = private.waitlist_send_time(now(), p_expires_at, p_timezone)
+  where id = v_id;
+  return v_id;
+end;
+$$;
+
 -- The last line of every waitlist message.
 create function private.session_link(p_session_id uuid, p_action text)
 returns text
@@ -254,9 +307,9 @@ begin
     limit greatest(-v_free, 0)
   loop
     perform private.close_waitlist_offer(r.signup_id, 'closed');
-    perform private.queue_discord_message(r.player_id, 'waitlist_withdrawn',
+    perform private.queue_waitlist_message(r.player_id, 'waitlist_withdrawn',
       'The seat held for you in ' || v_title || ' is no longer available: the DM reduced the '
-      || 'number of seats. You keep your place on the waitlist.', s.starts_at);
+      || 'number of seats. You keep your place on the waitlist.', s.starts_at, v_tz);
     v_free := v_free + 1;
   end loop;
 
@@ -284,7 +337,7 @@ begin
       exit when not found;
 
       v_deadline := private.offer_deadline(now(), s.starts_at, v_tz);
-      v_message := private.queue_discord_message(r.player_id, 'waitlist_offer',
+      v_message := private.queue_waitlist_message(r.player_id, 'waitlist_offer',
         'A seat has opened in ' || v_title || E'.\n'
         || 'It''s held for you until **'
         || to_char(v_deadline at time zone v_tz, 'FMDy, Mon FMDD "at" FMHH12:MI AM')
@@ -292,7 +345,7 @@ begin
         || 'If you don''t answer by then, it''s offered to the next person and you move to the '
         || E'bottom of the waitlist.\n'
         || private.session_link(s.id, 'Take it or leave the waitlist'),
-        v_deadline);
+        v_deadline, v_tz);
       insert into public.waitlist_offers (signup_id, session_id, expires_at, message_id)
       values (r.id, s.id, v_deadline, v_message);
       v_free := v_free - 1;
@@ -301,10 +354,10 @@ begin
     -- d. Past the cutoff: tell everyone waiting, once per opened seat.
     select seats into v_told from private.waitlist_announcements where session_id = s.id;
     if v_free > coalesce(v_told, 0) then
-      perform private.queue_discord_message(su.player_id, 'waitlist_open_seat',
+      perform private.queue_waitlist_message(su.player_id, 'waitlist_open_seat',
         'There''s an open seat in ' || v_title
         || E'. It''s first come, first served now, and it isn''t held for anyone.\n'
-        || private.session_link(s.id, 'Take it or leave the waitlist'), s.starts_at)
+        || private.session_link(s.id, 'Take it or leave the waitlist'), s.starts_at, v_tz)
       from public.signups su
       join public.characters ch on ch.id = su.character_id
       where su.session_id = s.id and su.status = 'waitlist'
@@ -770,6 +823,8 @@ revoke execute on function
   private.offer_deadline(timestamptz, timestamptz, text),
   private.close_waitlist_offer(uuid, text),
   private.session_link(uuid, text),
+  private.waitlist_send_time(timestamptz, timestamptz, text),
+  private.queue_waitlist_message(uuid, text, text, timestamptz, text),
   private.advance_waitlist(uuid),
   private.session_changed_waitlist(),
   private.advance_all_waitlists()
