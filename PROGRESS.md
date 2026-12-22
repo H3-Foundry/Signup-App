@@ -59,6 +59,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - (2026-12-21, owner) Manage pages: show lists collapsed (a row per item that expands, or a "more" button) instead of every field at once, and make "Add" a button that opens its form. Do it with the page layout work above so it matches the rest of the site. Showing everything for now also helps spot missing fields while testing.
 
+- (2026-12-22) Design resources for the polish phase: fonts, icons, style references, art tools and licence notes, with a suggested order of work: `docs/design-resources.md`. Suggestions only; nothing installed. Use after the page layout work above.
+
 ## Decisions
 
 - 2026-12-19 (owner): player-facing message text stays in code, gathered in `src/lib/messages.ts` and keyed by the database's refusal codes (`SESSION_FULL`, `CHARACTER_BLOCKED`, ...). Changing wording = edit that file and redeploy. Move it to a `messages (code, text)` table only if admins need to edit text without a deploy.
