@@ -261,7 +261,7 @@ begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron')
      and exists (select 1 from pg_available_extensions where name = 'pg_net') then
     create extension if not exists pg_cron with schema pg_catalog;
-    create extension if not exists pg_net;
+    create extension if not exists pg_net with schema extensions;  -- its functions are in "net"
     perform cron.schedule('send-discord-messages', '* * * * *',
                           'select private.kick_discord_sender()');
     -- pg_cron keeps a log row for every run and never cleans it up.
