@@ -155,24 +155,23 @@ export function CharacterItem({
   return (
     <li className={c.active ? "character" : "character is-inactive"}>
       <div className="character-head">
-        <h3>{c.name}</h3>
+        {/* The campaign sits in the name line: the same character name can
+            exist in several campaigns, each its own character. */}
+        <h3>
+          {c.name}{" "}
+          <span className="character-campaign">
+            {campaign
+              ? `in ${campaign.name}${campaign.allows_signups ? "" : ` (${campaign.status_label})`}`
+              : "(no campaign)"}
+          </span>
+        </h3>
         <span className={c.active ? "tag" : "tag tag-quiet"}>
           {c.active ? "Active" : "Inactive"}
         </span>
       </div>
-      <p className="muted">
-        {[
-          c.species,
-          c.classes_text,
-          campaign
-            ? campaign.allows_signups
-              ? campaign.name
-              : `${campaign.name} (${campaign.status_label})`
-            : "No campaign",
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
+      {(c.species || c.classes_text) && (
+        <p className="muted">{[c.species, c.classes_text].filter(Boolean).join(" · ")}</p>
+      )}
       {c.dm_blocked && (
         <p className="error">
           {c.active ? PROFILE.blockedActive : PROFILE.blockedInactive} {PROFILE.blockedHelp}
