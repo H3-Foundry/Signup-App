@@ -193,6 +193,23 @@ Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or 
 7. Should the DM/admin pages (still to build) get the same filter for a campaign's characters?
 8. Labels: are "Deactivated" and "Archived" clear enough to players, or would "Not playing now" and "Retired" read better?
 
+### Planned: Users tab (archive, ban, deletion)
+
+Added 2026-12-22 at the owner's request. **Planned for phase 2, built first there together with bans. No schema change has been made.** The admin "Roles" tab was renamed **Users** (`/manage/users`) to hold this. Review the open questions with the owner before writing a migration.
+
+- **Global ban** (admins): a `bans` row keyed on the player's **Discord ID** as well as the profile, so deleting an account and signing in again doesn't escape it. `claim_seat()` refuses a banned player in the same transaction (neutral message: "unable to sign up, please contact an admin"). The phase 2 DM-scoped bans (one campaign, or all of a DM's campaigns) use the same table with a scope column.
+- **Archive** (admins): hide a person who has stopped playing from lists and pickers without losing history (rosters, recaps, attendance still show them). Reversible. Archiving never deletes anything.
+- **Delete: no hard delete in the app.** Signups reference the player without cascading (on purpose, so history can't vanish), and removing a Supabase login needs the server's secret key, which the app never holds. A real deletion (for example a request to remove someone's data) is a rare manual step in Supabase, following written steps: delete their signups, then their `auth.users` row, which cascades to profile, characters, character classes and campaign memberships. Rosters of past sessions lose that player.
+- **Test resets on dev** (owner, 2026-12-22): testers sign in on the preview (dev database); afterwards the same manual steps reset them on dev, after the owner confirms the counts. Never on prod with real players.
+
+Open questions:
+1. Can an archived player still sign in? If they do, are they un-archived automatically, or do they see "contact an admin"?
+2. Does archiving cancel their upcoming seats, refuse until they're cancelled, or leave them?
+3. Should a ban also hide the player's characters from rosters, or only stop new signups?
+4. Is a ban permanent until lifted, or can it have an end date?
+5. Who sees the ban reason: admins only, or also DMs (the handoff says the global list is visible to all DMs)?
+6. Should DMs see archived/banned status when picking co-DMs or fill-in DMs?
+
 ### Planned: recaps shown on an unfurled scroll (polish phase)
 
 Added 2026-12-20 at the owner's request. **Planned for the polish phase, when the visual style is settled. Not scheduled; no code or assets exist for it.** Build it after the page layout and visual design work in PROGRESS.md's parking lot, because the scroll's look has to match that style.
