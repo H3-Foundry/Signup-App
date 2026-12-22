@@ -43,8 +43,17 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
 
   // Show only the latest result: a new action clears the other's message.
   const [last, setLast] = useState<"claim" | "cancel" | "switch" | null>(null);
-  const result =
+  const latest =
     last === "claim" ? claimState : last === "cancel" ? cancelState : last === "switch" ? switchState : null;
+  // A success message only stays while it still describes the card. After a
+  // switch away from this session, its old "You're in" would be wrong, so it
+  // is dropped once the card no longer shows a seat (and the reverse for a
+  // cancel).
+  const holdsSeat = mode.kind === "signed-up";
+  const stale =
+    latest?.ok === true &&
+    (last === "cancel" ? holdsSeat : !holdsSeat);
+  const result = stale ? null : latest;
   const from = mode.kind === "form" ? mode.switchFrom : undefined;
 
   return (
