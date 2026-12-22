@@ -3,7 +3,7 @@
 // The profile page's forms. Client components only so they can show each
 // action's result and a pending state; the work happens in ./actions.ts.
 import Link from "next/link";
-import { useActionState } from "react";
+import { startTransition, useActionState, type FormEvent } from "react";
 import {
   addCharacter,
   renameCharacter,
@@ -14,7 +14,19 @@ import {
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { PROFILE } from "@/lib/messages";
+import { SaveButton } from "../manage/FormButtons";
 import type { CampaignOption, Character } from "@/lib/profile/data";
+
+// Edit forms submit through onSubmit so React doesn't reset them after each
+// save; that keeps SaveButton's "nothing changed" check accurate. action=
+// stays as the no-JavaScript fallback.
+function submitWith(action: (data: FormData) => void) {
+  return (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  };
+}
 
 // boardLink: after a success, offer the way back to the sessions, since a
 // new or reactivated character is usually wanted for a signup.
@@ -36,7 +48,7 @@ function Result({ state, boardLink = false }: { state: FormState; boardLink?: bo
 export function DisplayNameForm({ current }: { current: string }) {
   const [state, action, pending] = useActionState(updateDisplayName, null);
   return (
-    <form action={action} className="stack-form">
+    <form action={action} onSubmit={submitWith(action)} className="stack-form">
       <label htmlFor="display_name">Display name</label>
       <p className="muted hint" id="display_name_hint">
         Shown to other players on session rosters.
@@ -51,9 +63,7 @@ export function DisplayNameForm({ current }: { current: string }) {
           autoComplete="nickname"
           aria-describedby="display_name_hint"
         />
-        <button type="submit" className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
+        <SaveButton label="Save" pending={pending} result={state} />
       </div>
       <Result state={state} />
     </form>
@@ -63,7 +73,7 @@ export function DisplayNameForm({ current }: { current: string }) {
 export function TimeFormatForm({ current }: { current: TimeFormat }) {
   const [state, action, pending] = useActionState(updateTimeFormat, null);
   return (
-    <form action={action} className="stack-form">
+    <form action={action} onSubmit={submitWith(action)} className="stack-form">
       <fieldset className="choice-group">
         <legend>Show times as</legend>
         <label className="choice">
@@ -76,9 +86,7 @@ export function TimeFormatForm({ current }: { current: TimeFormat }) {
         </label>
       </fieldset>
       <p>
-        <button type="submit" className="btn" disabled={pending}>
-          {pending ? "Saving…" : "Save"}
-        </button>
+        <SaveButton label="Save" pending={pending} result={state} />
       </p>
       <Result state={state} />
     </form>
@@ -193,7 +201,7 @@ export function CharacterItem({
         )}
         <details>
           <summary className="btn btn-secondary">Rename</summary>
-          <form action={renameAction} className="stack-form">
+          <form action={renameAction} onSubmit={submitWith(renameAction)} className="stack-form">
             <input type="hidden" name="character_id" value={c.id} />
             <label htmlFor={fieldId}>New name</label>
             <div className="inline-field">
@@ -205,9 +213,7 @@ export function CharacterItem({
                 maxLength={64}
                 autoComplete="off"
               />
-              <button type="submit" className="btn" disabled={renaming}>
-                {renaming ? "Saving…" : "Save"}
-              </button>
+              <SaveButton label="Save" pending={renaming} result={renameState} />
             </div>
           </form>
         </details>
