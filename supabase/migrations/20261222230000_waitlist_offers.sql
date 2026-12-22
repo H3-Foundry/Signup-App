@@ -9,7 +9,9 @@
 --     messages wait until 9 AM too;
 --   * every offer ends at the latest 1 hour before the game starts;
 --   * no answer = to the bottom of the line, and offers keep cycling;
---   * after that cutoff, open seats are first come, first served.
+--   * after that cutoff, open seats are first come, first served;
+--   * the only person waiting is seated without asking, except on game day or
+--     when they hold a seat at the same time: then they get an offer.
 --
 -- One internal function, private.advance_waitlist(session), does all of it:
 -- ends late offers, makes new ones, and announces open seats after the cutoff.
@@ -70,9 +72,10 @@ create table public.waitlist_offers (
   offered_at timestamptz not null default now(),
   expires_at timestamptz not null,
   -- open; accepted; declined (left the waitlist); expired (no answer in time);
-  -- closed (session cancelled or started, or the DM lowered the cap)
+  -- closed (session cancelled or started, or the DM lowered the cap);
+  -- seated (the only person waiting: got the seat without an offer)
   outcome    text not null default 'open'
-             check (outcome in ('open', 'accepted', 'declined', 'expired', 'closed')),
+             check (outcome in ('open', 'accepted', 'declined', 'expired', 'closed', 'seated')),
   closed_at  timestamptz,
   message_id uuid references public.discord_messages (id) on delete set null,
   check ((outcome = 'open') = (closed_at is null))
@@ -236,9 +239,24 @@ as $$
     p_action || ' in the signup app.');
 $$;
 
+-- Someone who was seated automatically and hasn't been told yet no longer has
+-- the seat: drop the message.
+create function private.drop_seated_message(p_signup_id uuid)
+returns void
+language sql
+set search_path = ''
+as $$
+  update public.discord_messages m set state = 'expired'
+  from public.waitlist_offers o
+  where o.signup_id = p_signup_id and o.outcome = 'seated'
+    and m.id = o.message_id and m.state = 'pending';
+$$;
+
 -- ---- 5. advance_waitlist() -------------------------------------------------------------
--- The caller must hold the lock on the session row.
-create function private.advance_waitlist(p_session_id uuid)
+-- The caller must hold the lock on the session row. p_actor is the player who
+-- is claiming a seat here right now: they get an offer, which their claim then
+-- accepts, and are never seated automatically under their own claim.
+create function private.advance_waitlist(p_session_id uuid, p_actor uuid default null)
 returns void
 language plpgsql
 security definer
@@ -254,6 +272,9 @@ declare
   v_told     int;
   v_title    text;
   v_message  uuid;
+  v_sole     boolean;
+  v_locked   boolean;
+  v_clash    text;
   r          record;
 begin
   select * into strict c from public.waitlist_settings;
@@ -267,6 +288,9 @@ begin
     perform private.close_waitlist_offer(o.signup_id, 'closed')
     from public.waitlist_offers o
     where o.session_id = s.id and o.outcome = 'open';
+    perform private.drop_seated_message(o.signup_id)
+    from public.waitlist_offers o
+    where o.session_id = s.id and o.outcome = 'seated';
     return;
   end if;
 
@@ -336,14 +360,62 @@ begin
       limit 1;
       exit when not found;
 
+      select count(*) = 1 into v_sole from public.signups
+      where session_id = s.id and status = 'waitlist';
+
+      -- Seating someone needs their player lock, like claim_seat(). It's taken
+      -- after the session lock here, so never wait for it: if that player is
+      -- busy this instant, they get an offer instead.
+      perform 1 from public.profiles where id = r.player_id
+      for no key update skip locked;
+      v_locked := found;
+
+      -- A confirmed seat in another session at the same time.
+      select o.title into v_clash
+      from public.signups su join public.sessions o on o.id = su.session_id
+      where su.player_id = r.player_id and su.status = 'confirmed'
+        and o.status <> 'cancelled' and o.id <> s.id
+        and tstzrange(o.starts_at, o.ends_at, '[)') && tstzrange(s.starts_at, s.ends_at, '[)')
+      order by o.starts_at limit 1;
+
+      -- The only person waiting, before game day, with no other seat at that
+      -- time: seat them. Someone who just let an offer run out isn't seated.
+      if v_sole and v_locked and v_clash is null
+         and r.player_id is distinct from p_actor
+         and (now() at time zone v_tz)::date < (s.starts_at at time zone v_tz)::date
+         and coalesce((select o.outcome from public.waitlist_offers o
+                       where o.signup_id = r.id
+                       order by o.offered_at desc, o.closed_at desc limit 1), '') <> 'expired'
+      then
+        update public.signups
+        set status = 'confirmed', confirmed_at = now(), waitlist_rank = null
+        where id = r.id;
+        v_message := private.queue_waitlist_message(r.player_id, 'waitlist_seated',
+          'You have a seat in ' || v_title || E'.\n'
+          || 'It opened up and you were the only one waiting, so it''s yours. '
+          || E'If you can''t make it, please cancel so someone else can play.\n'
+          || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, v_tz);
+        insert into public.waitlist_offers
+          (signup_id, session_id, expires_at, outcome, closed_at, message_id)
+        values (r.id, s.id, now(), 'seated', now(), v_message);
+        v_free := v_free - 1;
+        continue;
+      end if;
+
       v_deadline := private.offer_deadline(now(), s.starts_at, v_tz);
       v_message := private.queue_waitlist_message(r.player_id, 'waitlist_offer',
         'A seat has opened in ' || v_title || E'.\n'
         || 'It''s held for you until **'
         || to_char(v_deadline at time zone v_tz, 'FMDy, Mon FMDD "at" FMHH12:MI AM')
         || '** (<t:' || extract(epoch from v_deadline)::bigint || E':R>).\n'
-        || 'If you don''t answer by then, it''s offered to the next person and you move to the '
-        || E'bottom of the waitlist.\n'
+        || case when v_clash is null then '' else
+             'You already have a seat in "' || v_clash || '" at that time, so you need to choose. '
+             || E'Taking this seat gives up that one.\n' end
+        || case when v_sole and v_clash is not null then
+             'If you don''t answer by then, you stay in "' || v_clash || E'".\n'
+           else
+             'If you don''t answer by then, it''s offered to the next person and you move to the '
+             || E'bottom of the waitlist.\n' end
         || private.session_link(s.id, 'Take it or leave the waitlist'),
         v_deadline, v_tz);
       insert into public.waitlist_offers (signup_id, session_id, expires_at, message_id)
@@ -475,7 +547,7 @@ begin
   -- Bring the line up to date first: end late offers, hold free seats for
   -- whoever is next. (Undone if this call ends in an error; the timer then
   -- does it within a minute.)
-  perform private.advance_waitlist(p_session_id);
+  perform private.advance_waitlist(p_session_id, v_uid);
 
   -- 4. Not already seated here (a waitlist entry is fine: step 7 converts it).
   select * into v_signup from public.signups
@@ -679,6 +751,7 @@ begin
   if not found then
     raise exception 'ALREADY_CANCELLED';
   end if;
+  perform private.drop_seated_message(v_signup.id);
 
   perform private.advance_waitlist(v_signup.session_id);
   return v_signup;
@@ -753,6 +826,7 @@ begin
   update public.signups
   set status = 'cancelled', cancelled_at = now()
   where id = v_from.id;
+  perform private.drop_seated_message(v_from.id);
 
   -- 4. Take the new one. Any refusal raises and rolls back step 3.
   v_result := public.claim_seat(p_session_id, p_character_id, p_note_to_dm);
@@ -825,7 +899,8 @@ revoke execute on function
   private.session_link(uuid, text),
   private.waitlist_send_time(timestamptz, timestamptz, text),
   private.queue_waitlist_message(uuid, text, text, timestamptz, text),
-  private.advance_waitlist(uuid),
+  private.drop_seated_message(uuid),
+  private.advance_waitlist(uuid, uuid),
   private.session_changed_waitlist(),
   private.advance_all_waitlists()
   from public, anon, authenticated;
