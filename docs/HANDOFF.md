@@ -57,7 +57,7 @@ Check current docs and free-tier limits for each service rather than relying on 
 5. **Schema changes go in the repo as Supabase migration files.** Apply them to dev first, then prod.
 6. **Secrets** (Supabase keys, Discord secrets, later Resend) live in Vercel's and Supabase's settings, and in `.env.local` (git-ignored) for any local run. **The repo is public, so anything committed is visible to anyone, forever, including in history.** Never commit keys, tokens, real player data or `.env` files. Only the Supabase *publishable* (anon) key may appear in client code, and only because row-level security protects the data.
 6a. **Commit authorship:** on Vercel's free plan, deployments may be blocked unless the commit author is the Vercel account owner (the project owner). If a deploy fails with a message about the commit author lacking access, tell the owner rather than working around it.
-7. **Seat claims are atomic.** Any action that takes a seat (signup, waitlist claim, last-two-hours claim, switching tables) goes through one Postgres function that checks and claims in a single transaction, so two people can't take the last seat.
+7. **Seat claims are atomic.** Any action that takes a seat (signup, waitlist claim, last-hour claim, switching tables) goes through one Postgres function that checks and claims in a single transaction, so two people can't take the last seat.
 8. **Public vs logged-in:** the session board, rosters (player first name and character) and recaps are **public without login**. Signing up, dropping out, joining a waitlist and messaging require login.
 9. **Visual design:** inspired by the current DM's app's notice-board look (pinned parchment cards, campaign tags, seat dots) but original. The owner wants to settle the style before heavy UI work. Keep early UI simple and easy to restyle.
 
@@ -131,7 +131,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
   - Open seats are **offered**, not assigned automatically. The first player on the waitlist is notified with an exact deadline, e.g. "A seat has opened at Table 1. Claim it by 2:15 PM or it will be offered to the next player on the waitlist."
   - Offer time limits are settings: one before general signup opens (value TBD), and 1 hour after.
   - A player whose offer expires moves to the **bottom** of the waitlist, and offers keep cycling.
-  - Every offer ends at its own deadline or at the cutoff, whichever is earlier. The cutoff is **2 hours before start** (a setting).
+  - Every offer ends at its own deadline or at the cutoff, whichever is earlier. The cutoff is **1 hour before start** (a setting; the owner changed it from 2 hours on 2026-12-22).
   - After the cutoff it's a **free-for-all**: the whole waitlist is notified, and anyone, waitlisted or not, can claim the seat. First claim wins, through the atomic function.
   - A player offered a seat while holding an overlapping one must choose, with a double confirmation: take it (giving up the other seat, which goes to that session's waitlist, all in one transaction) or keep their current seat (leaving this waitlist). No response counts as keeping the current seat.
   - Late responses get a plain "this seat has gone to another player" message.

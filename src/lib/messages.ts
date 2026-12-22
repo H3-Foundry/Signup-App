@@ -128,6 +128,37 @@ export const PROFILE = {
     "this character in another campaign, create it there with the same name.",
 };
 
+// ---- Profile: Discord messages --------------------------------------------------
+
+// send_test_discord_message(): the "Send me a test message" button.
+export const DB_TEST_MESSAGE: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  NO_DISCORD_ID: "Your profile has no Discord account linked. Sign out and sign in again.",
+  TEST_TOO_SOON: "You just sent a test. Wait a few minutes before sending another.",
+};
+
+const CANT_REACH =
+  "The app can't message you on Discord. Check that you're in the group's Discord server, " +
+  "that you allow direct messages from its members, and that you haven't blocked the bot. " +
+  "Then send another test.";
+
+export const DISCORD_MESSAGES = {
+  intro:
+    "Once waitlists are ready, the app will message you on Discord when a seat opens for you. " +
+    "Send a test now to check that messages reach you.",
+  queued: "On its way. It should arrive within a couple of minutes.",
+  sendFailed: "Couldn't send the test",
+  // Result of the latest test, by discord_messages.state.
+  waiting: "Your last test is still on its way. Reload this page to check again.",
+  sent: "Your last test message was delivered.",
+  notSent: "Your last test couldn't be sent. This is a problem with the app, not with your settings.",
+  cantReach: CANT_REACH,
+};
+
+// Discord's codes for "this person can't be reached" (the sender stores them
+// as last_error). Anything else is a problem on our side.
+export const DISCORD_UNREACHABLE = ["discord_10013", "discord_50007", "discord_50278"];
+
 // ---- DM/admin pages: campaigns -------------------------------------------------
 
 export const MANAGE = {

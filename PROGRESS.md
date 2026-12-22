@@ -45,7 +45,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - 2026-12-22: First phone tester signed in (phone-only Discord account: the owner turned on Supabase's "Allow users without an email" for Discord), added a character, signed up and cancelled on the preview. Login hint mentions phone sign-in (PR #29); profile Save buttons greyed out until something changes (PR #30); profile shows "Name in Campaign" (PR #28).
 - 2026-12-22 (phase 2, first piece): **Switch tables.** `switch_seat()` (migration `20261222190000_switch_seat.sql`) gives up a confirmed seat and takes one in an overlapping session in one transaction; any refusal keeps the old seat. Refused once the old session has started (same rule as cancelling). The board card offers "Switch to this session" with a confirmation instead of "cancel that one first". Test: `supabase/tests/remote/switch_test.sql` (20 cases). Applied to **dev and prod** 2026-12-22 (20/20 on each, rolled back). The signup card now drops a success message once it no longer applies (e.g. the old card after a switch).
 
+- 2026-12-22 (phase 2): **Discord messages, first version (for review; not on dev or prod yet).** Migration `20261222210000_discord_messages`: message queue, retry rules, and a once-a-minute timer (pg_cron + pg_net) that calls the Edge Function `send-discord-messages`. The profile page has "Send me a test message" and shows whether the last one arrived; the section stays hidden on a database without the queue. Tests: 33 database cases on local Postgres, 8 sender cases against a fake Discord. Setup per project: `supabase/README.md`.
+
 ## Next
+
+- **Waitlist** (phase 2, one thread): Discord messages, then join/leave, then timed offers, then lowering a cap.
 
 Phase 2 continues in a new thread, starting with the waitlist design (HANDOFF §7). Open question to carry over: when may a player change a character's campaign (options offered: until its first signup / only if it has none / keep locked).
 
@@ -68,6 +72,9 @@ Phase 2 continues in a new thread, starting with the waitlist design (HANDOFF §
 - (2026-12-22) Discord login on phones opens in the browser, so a player whose browser isn't signed in to Discord must type their Discord email and password once. Handing the login to the Discord app is only supported in Discord's game SDK; a website can do it only with an undocumented `discord://` link, and the app then often returns to a different browser than the one that started (Discord's in-app browser, for most of our players), which breaks the login. Revisit if Discord documents it. Meanwhile the login page says so (owner approved the wording).
 
 ## Decisions
+
+- 2026-12-22 (owner), waitlist: Discord messages are built before timed offers. An offer lasts 4 hours before game day and 1 hour on game day; the clock stops from 10 PM to 9 AM (venue time). Every offer message says how long the seat is held. All offers end **1 hour** before start (HANDOFF said 2). If everyone lets an offer lapse, offers keep cycling until then. The waitlist's count and names may be public.
+- 2026-12-22 (owner): the rotation table is on hold. Phase 2 order: waitlist, then priority windows and regulars, then bans, the Users tab and character rules.
 
 - 2026-12-19 (owner): player-facing message text stays in code, gathered in `src/lib/messages.ts` and keyed by the database's refusal codes (`SESSION_FULL`, `CHARACTER_BLOCKED`, ...). Changing wording = edit that file and redeploy. Move it to a `messages (code, text)` table only if admins need to edit text without a deploy.
 

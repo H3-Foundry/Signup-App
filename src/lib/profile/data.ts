@@ -74,3 +74,27 @@ export async function loadCampaignOptions(supabase: SupabaseClient): Promise<Cam
     allows_signups: c.campaign_statuses?.allows_signups ?? false,
   }));
 }
+
+export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };
+
+// The player's latest Discord test message, or null if they never sent one.
+// "unavailable" means this database doesn't have the message queue yet, so
+// the page leaves the whole section out.
+export async function loadLatestTestMessage(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<TestMessage | null | "unavailable"> {
+  const { data, error } = await supabase
+    .from("discord_messages")
+    .select("state, last_error")
+    .eq("profile_id", userId)
+    .eq("kind", "test")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<TestMessage>();
+  if (error) {
+    console.error("discord_messages:", error.message);
+    return "unavailable";
+  }
+  return data;
+}

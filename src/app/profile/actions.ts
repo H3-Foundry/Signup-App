@@ -7,7 +7,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { boardReturnPath } from "@/lib/board/return-to";
-import { DB_SET_ACTIVE, PROFILE, dbMessage } from "@/lib/messages";
+import { DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { isTimeFormat } from "@/lib/time/format-pref";
 
@@ -172,6 +172,20 @@ export async function setCharacterActive(_prev: FormState, formData: FormData): 
 
   refresh();
   return { ok: true, message: active === "true" ? PROFILE.activated : PROFILE.deactivated };
+}
+
+// Queues a Discord message from the bot to the player themselves. The database
+// limits how often; the sender picks it up within a minute.
+export async function sendTestMessage(): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOT_SIGNED_IN;
+
+  const { error } = await supabase.rpc("send_test_discord_message");
+  if (error) {
+    return { ok: false, message: dbMessage(DB_TEST_MESSAGE, error.message, DISCORD_MESSAGES.sendFailed) };
+  }
+  refresh();
+  return { ok: true, message: DISCORD_MESSAGES.queued };
 }
 
 export async function signOut() {

@@ -7,15 +7,16 @@ import { startTransition, useActionState, type FormEvent } from "react";
 import {
   addCharacter,
   renameCharacter,
+  sendTestMessage,
   setCharacterActive,
   updateDisplayName,
   updateTimeFormat,
   type FormState,
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
-import { PROFILE } from "@/lib/messages";
+import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, PROFILE } from "@/lib/messages";
 import { SaveButton } from "../manage/FormButtons";
-import type { CampaignOption, Character } from "@/lib/profile/data";
+import type { CampaignOption, Character, TestMessage } from "@/lib/profile/data";
 
 // Edit forms submit through onSubmit so React doesn't reset them after each
 // save; that keeps SaveButton's "nothing changed" check accurate. action=
@@ -89,6 +90,37 @@ export function TimeFormatForm({ current }: { current: TimeFormat }) {
         <SaveButton label="Save" pending={pending} result={state} />
       </p>
       <Result state={state} />
+    </form>
+  );
+}
+
+function lastTestResult(last: TestMessage): { ok: boolean; text: string } {
+  if (last.state === "sent") return { ok: true, text: DISCORD_MESSAGES.sent };
+  if (last.state === "pending" || last.state === "sending") {
+    return { ok: true, text: DISCORD_MESSAGES.waiting };
+  }
+  return DISCORD_UNREACHABLE.includes(last.last_error ?? "")
+    ? { ok: false, text: DISCORD_MESSAGES.cantReach }
+    : { ok: false, text: DISCORD_MESSAGES.notSent };
+}
+
+export function DiscordTestForm({ last }: { last: TestMessage | null }) {
+  const [state, action, pending] = useActionState(sendTestMessage, null);
+  const waiting = last?.state === "pending" || last?.state === "sending";
+  const result = last && lastTestResult(last);
+  return (
+    <form action={action} className="stack-form">
+      <p className="muted hint">{DISCORD_MESSAGES.intro}</p>
+      <p>
+        <button type="submit" className="btn btn-secondary" disabled={pending}>
+          {pending ? "Sending…" : "Send me a test message"}
+        </button>
+      </p>
+      <Result state={state} />
+      {/* Right after a tap, "On its way" already says it. */}
+      {result && !(state?.ok && waiting) && (
+        <p className={result.ok ? "muted" : "error"}>{result.text}</p>
+      )}
     </form>
   );
 }

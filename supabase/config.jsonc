@@ -449,6 +449,14 @@
     }
   },
 
+  "functions": {
+    // Called by the database's timer. It takes no input and returns nothing
+    // (see its index.ts), so it doesn't need a signed-in caller.
+    "send-discord-messages": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.
