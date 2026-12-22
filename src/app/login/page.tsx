@@ -12,7 +12,7 @@ export default function LoginPage() {
       {/* Discord's login opens in the browser, which doesn't share the Discord
           app's sign-in. Handing it to the app isn't supported for websites. */}
       <p className="muted hint">
-        On a phone? Discord will ask for your email and password once, because your browser
+        On a phone? Discord will ask for your email (or phone) and password once, because your browser
         isn&apos;t signed in to the Discord app. After that it&apos;s one tap.
       </p>
     </main>
