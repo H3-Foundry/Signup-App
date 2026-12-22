@@ -61,6 +61,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - (2026-12-21, owner) Manage pages: show lists collapsed (a row per item that expands, or a "more" button) instead of every field at once, and make "Add" a button that opens its form. Do it with the page layout work above so it matches the rest of the site. Showing everything for now also helps spot missing fields while testing.
 
 - (2026-12-22) Design resources for the polish phase: fonts, icons, style references, art tools and licence notes, with a suggested order of work: `docs/design-resources.md`. Suggestions only; nothing installed. Use after the page layout work above.
+- (2026-12-22) Discord login on phones opens in the browser, so a player whose browser isn't signed in to Discord must type their Discord email and password once. Handing the login to the Discord app is only supported in Discord's game SDK; a website can do it only with an undocumented `discord://` link, and the app then often returns to a different browser than the one that started (Discord's in-app browser, for most of our players), which breaks the login. Revisit if Discord documents it. Meanwhile the login page says so (owner approved the wording).
 
 ## Decisions
 
