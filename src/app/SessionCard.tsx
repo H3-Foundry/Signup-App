@@ -53,9 +53,10 @@ export function SessionCard({
         <p className="seat-status status-cancelled">Cancelled</p>
       ) : (
         <div className="seat-status-row">
-          <p className={`seat-status ${full ? "status-full" : "status-open"}`}>{seatsLabel(s.seats_left)}</p>
+          <p className={`seat-status ${full ? "status-full" : "status-open"}`}>{seatsLabel(s.seats_left, s.seats_held)}</p>
           <p className="muted">
             {s.seats_taken} of {s.seat_cap} taken
+            {s.seats_held ? `, ${s.seats_held} held` : ""}
           </p>
           <span className="seat-dots" aria-hidden="true">
             {Array.from({ length: s.seat_cap }, (_, i) => (

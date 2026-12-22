@@ -21,7 +21,10 @@ export type BoardSession = {
   status: "published" | "cancelled";
   seat_cap: number;
   seats_taken: number;
+  // Neither taken nor held for someone on the waitlist.
   seats_left: number;
+  // Held for waitlisted players; missing on a database without offers yet.
+  seats_held?: number;
   general_open_at: string | null;
 };
 
@@ -51,11 +54,8 @@ export async function loadBoard(now: Date): Promise<Board> {
 
   const { data: sessions, error } = await supabase
     .from("session_board")
-    .select(
-      "id, campaign_id, campaign_name, campaign_type_label, title, starts_at, ends_at, " +
-        "venue_name, venue_timezone, table_name, dm_name, min_level, max_level, " +
-        "description, status, seat_cap, seats_taken, seats_left, general_open_at",
-    )
+    // "*" for the same reason as the roster below (seats_held is new).
+    .select("*")
     .gt("ends_at", now.toISOString())
     .order("starts_at", { ascending: true })
     .overrideTypes<BoardSession[], { merge: false }>();

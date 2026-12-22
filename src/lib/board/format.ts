@@ -43,8 +43,8 @@ export function formatLevels(min: number | null, max: number | null): string {
   return `Up to level ${max}`;
 }
 
-export function seatsLabel(seatsLeft: number): string {
-  if (seatsLeft <= 0) return "Full";
+export function seatsLabel(seatsLeft: number, seatsHeld = 0): string {
+  if (seatsLeft <= 0) return seatsHeld > 0 ? "Held for the waitlist" : "Full";
   return seatsLeft === 1 ? "1 seat left" : `${seatsLeft} seats left`;
 }
 

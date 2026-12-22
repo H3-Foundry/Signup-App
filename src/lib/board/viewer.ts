@@ -24,6 +24,11 @@ export type Viewer = {
   characters: ViewerCharacter[];
   // Live (not cancelled) signups for the sessions on the board, by session id.
   signups: Map<string, ViewerSignup>;
+  // Open waitlist offers to this player, by signup id: the deadline.
+  offers: Map<string, string>;
+  // False on a database that doesn't have timed offers yet: a freed seat is
+  // then first come, first served, and the board says so.
+  offersLive: boolean;
   // Campaign id -> whether its status allows signups.
   campaignOpen: Map<string, boolean>;
 };
@@ -35,7 +40,7 @@ export async function loadViewer(
   userId: string,
   sessionIds: string[],
 ): Promise<Viewer> {
-  const [chars, signups, campaigns] = await Promise.all([
+  const [chars, signups, offers, campaigns] = await Promise.all([
     // character_summary is security_invoker; DMs can also read their
     // campaigns' characters, so filter on owner_id explicitly.
     supabase
@@ -52,6 +57,14 @@ export async function loadViewer(
       .neq("status", "cancelled")
       .in("session_id", sessionIds)
       .overrideTypes<ViewerSignup[], { merge: false }>(),
+    // May include other players' offers for a session manager; only the ones
+    // for this player's own signups are looked up.
+    supabase
+      .from("waitlist_offers")
+      .select("signup_id, expires_at")
+      .eq("outcome", "open")
+      .in("session_id", sessionIds)
+      .overrideTypes<{ signup_id: string; expires_at: string }[], { merge: false }>(),
     supabase
       .from("campaigns")
       .select("id, campaign_statuses(allows_signups)")
@@ -59,11 +72,18 @@ export async function loadViewer(
   ]);
   if (chars.error) throw new Error(`Couldn't load your characters: ${chars.error.message}`);
   if (signups.error) throw new Error(`Couldn't load your signups: ${signups.error.message}`);
+  // Either code means the table doesn't exist (yet) on this database.
+  const offersLive = !["PGRST205", "42P01"].includes(offers.error?.code ?? "");
+  if (offers.error && offersLive) {
+    throw new Error(`Couldn't load your waitlist offers: ${offers.error.message}`);
+  }
   if (campaigns.error) throw new Error(`Couldn't load campaigns: ${campaigns.error.message}`);
 
   return {
     characters: chars.data ?? [],
     signups: new Map((signups.data ?? []).map((s) => [s.session_id, s])),
+    offers: new Map((offers.data ?? []).map((o) => [o.signup_id, o.expires_at])),
+    offersLive,
     campaignOpen: new Map(
       (campaigns.data ?? []).map((c) => [c.id, c.campaign_statuses?.allows_signups ?? false]),
     ),

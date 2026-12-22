@@ -49,9 +49,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-22 (phase 2): **Join and leave the waitlist** (PR #34, live). Migration `20261222220000_waitlist_join_leave`: `signups.waitlist_rank`, `join_waitlist()`, `leave_waitlist()`, a public `waitlist_position` on `session_roster`, and `claim_seat()` now turns a waitlist entry into the seat. The rules shared by claiming and joining live in `private.lock_and_check_signup()`. No offers yet: a freed seat is first come, first served, and the card says so (`BOARD_NOTICE.waitlistHow`; change it with the offers step). Test: `supabase/tests/remote/waitlist_test.sql` (41/41 on local Postgres and on dev, rolled back). The owner tested it on the preview. Applied to dev and prod 2026-12-22; the signup functions, `signups` constraints and indexes, and board views were compared and are identical on both. Not run as a test on prod. It doesn't depend on the Discord messages migration, which prod doesn't have.
 
+- 2026-12-22 (phase 2): **Timed waitlist offers** (in review; not yet on dev or prod). Migration `20261222230000_waitlist_offers`: `waitlist_offers`, one-row `waitlist_settings` (4 h, 1 h on game day, quiet 10 PM to 9 AM, cutoff 1 h; no page to edit it yet), and `private.advance_waitlist()`, which ends late offers, makes new ones and queues the Discord messages. It runs inside every seat action, after a DM changes a session, and every minute (cron job `advance-waitlists`). Accepting is `claim_seat()` or `switch_seat()`; declining is `leave_waitlist()`. No new offer is made with under 10 minutes to the cutoff; after it, everyone waiting is told and the seat is first come, first served. The app works on a database without this migration (it then says seats are first come, first served), so merging early is safe. Prod needs the Discord messages migration, sender and bot first. Tests: `waitlist_offers_test.sql` (69) and `waitlist_test.sql` (42), local only; plus a local 25-second race of 8 players, the timer and cap changes with no overbooked seat and no deadlock.
+
 ## Next
 
-- **Waitlist** (phase 2, one thread): timed offers, then lowering a cap.
+- **Waitlist** (phase 2, one thread): timed offers on dev, then prod once the bot is in the group's server; then lowering a cap.
 
 Phase 2 continues in a new thread, starting with the waitlist design (HANDOFF §7). Open question to carry over: when may a player change a character's campaign (options offered: until its first signup / only if it has none / keep locked).
 

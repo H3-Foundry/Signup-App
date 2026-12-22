@@ -29,7 +29,8 @@ export type SeatForm = {
   switchFrom?: { signupId: string; title: string; tableName: string };
   // Set when the session is full: the form joins the waitlist instead.
   // keepsSeatIn names a session at the same time where they hold a seat.
-  waitlist?: { keepsSeatIn?: string };
+  // offersLive: whether a freed seat is offered down the line (see viewer.ts).
+  waitlist?: { keepsSeatIn?: string; seatsHeld: boolean; offersLive: boolean };
 };
 
 export type PanelMode =
@@ -41,6 +42,9 @@ export type PanelMode =
       signupId: string;
       characterName: string;
       position: number | null;
+      // Set when a seat is held for them: the deadline, as text.
+      offerUntil?: string;
+      offersLive: boolean;
       // When a seat is open right now: the form to take it, or why they can't.
       seat?: SeatForm;
       seatNotice?: string;
@@ -120,6 +124,11 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
 
       {mode.kind === "waitlisted" && (
         <>
+          {mode.offerUntil && (
+            <p className="signed-up">
+              <strong>{BOARD_NOTICE.offer(mode.offerUntil)}</strong>
+            </p>
+          )}
           <p className="signed-up">
             {mode.position ? (
               <>
@@ -132,7 +141,12 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
             )}
           </p>
           <p className="muted">
-            {form ? BOARD_NOTICE.waitlistOpen : (mode.seatNotice ?? BOARD_NOTICE.waitlistHow)}
+            {mode.seatNotice ??
+              (mode.offerUntil
+                ? BOARD_NOTICE.offerLapse
+                : form
+                  ? BOARD_NOTICE.waitlistOpen
+                  : BOARD_NOTICE.waitlistHow(mode.offersLive))}
           </p>
         </>
       )}
@@ -156,8 +170,8 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
           )}
           {wait && (
             <p className="muted">
-              {BOARD_NOTICE.waitlistIntro} {wait.keepsSeatIn && BOARD_NOTICE.waitlistOverlap(wait.keepsSeatIn)}{" "}
-              {BOARD_NOTICE.waitlistHow}
+              {BOARD_NOTICE.waitlistIntro(wait.seatsHeld)} {wait.keepsSeatIn && BOARD_NOTICE.waitlistOverlap(wait.keepsSeatIn)}{" "}
+              {BOARD_NOTICE.waitlistHow(wait.offersLive)}
             </p>
           )}
           {form.characters.length === 1 ? (
@@ -242,7 +256,7 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
             className="confirm-row"
           >
             <input type="hidden" name="signup_id" value={mode.signupId} />
-            <p>{BOARD_NOTICE.leaveConfirm}</p>
+            <p>{mode.offerUntil ? BOARD_NOTICE.declineConfirm : BOARD_NOTICE.leaveConfirm}</p>
             <div className="button-row">
               <button type="submit" className="btn btn-danger" disabled={leaving}>
                 Yes, leave
@@ -260,7 +274,7 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
               disabled={leaving}
               onClick={() => setConfirmingLeave(true)}
             >
-              {leaving ? "Leaving…" : "Leave the waitlist"}
+              {leaving ? "Leaving…" : mode.offerUntil ? "No thanks, leave the waitlist" : "Leave the waitlist"}
             </button>
           </p>
         ))}

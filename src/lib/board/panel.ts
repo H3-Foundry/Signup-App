@@ -34,14 +34,21 @@ export function panelFor(
       return { kind: "signed-up", signupId: mine.id, characterName, canCancel: !started };
     }
     if (started) return { kind: "notice", text: BOARD_NOTICE.started };
-    // Waiting. If a seat is open now, they can take it from here, under the
-    // same rules as anyone else.
-    const open = s.seats_left > 0 ? signupMode(s, all, viewer, now, tf) : null;
+    // Waiting. If a seat is held for them, or open to anyone, they can take
+    // it from here, under the same rules as any signup.
+    const deadline = viewer.offers.get(mine.id);
+    const offered = deadline !== undefined && now.getTime() < Date.parse(deadline);
+    const open =
+      offered || s.seats_left > 0
+        ? signupMode({ ...s, seats_left: Math.max(s.seats_left, 1) }, all, viewer, now, tf)
+        : null;
     return {
       kind: "waitlisted",
       signupId: mine.id,
       characterName,
       position: roster.find((r) => r.signup_id === mine.id)?.waitlist_position ?? null,
+      offerUntil: offered ? formatOpenTime(deadline, s.venue_timezone, tf) : undefined,
+      offersLive: viewer.offersLive,
       seat: open?.kind === "form" ? { ...open, defaultCharacterId: mine.character_id } : undefined,
       seatNotice: open?.kind === "notice" ? open.text : undefined,
     };
@@ -108,6 +115,8 @@ function signupMode(
     characters: usable.map((c) => ({ id: c.id, name: c.name })),
     switchFrom,
     // Waiting doesn't touch a seat held at the same time; say so.
-    waitlist: full ? { keepsSeatIn: clash?.title } : undefined,
+    waitlist: full
+      ? { keepsSeatIn: clash?.title, seatsHeld: (s.seats_held ?? 0) > 0, offersLive: viewer.offersLive }
+      : undefined,
   };
 }
