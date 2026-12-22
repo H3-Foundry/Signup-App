@@ -35,6 +35,8 @@ export type RosterEntry = {
   total_level: number | null;
   classes: string | null;
   created_at: string;
+  // Place in the waitlist, from 1; null for a confirmed seat.
+  waitlist_position: number | null;
 };
 
 export type Board = {
@@ -64,9 +66,9 @@ export async function loadBoard(now: Date): Promise<Board> {
 
   const { data: roster, error: rosterError } = await supabase
     .from("session_roster")
-    .select(
-      "session_id, signup_id, status, player_name, character_name, species, total_level, classes, created_at",
-    )
+    // Every column of this view is public. "*" rather than a list, so the
+    // board still loads on a database without waitlist_position yet.
+    .select("*")
     .in(
       "session_id",
       sessions.map((s) => s.id),

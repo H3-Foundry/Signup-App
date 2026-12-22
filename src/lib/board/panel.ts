@@ -1,8 +1,8 @@
 // Decides what the signup part of each session card shows. Pure function, no
 // database access. It mirrors claim_seat()'s rules only to avoid offering a
 // button that would certainly fail; the database still checks everything.
-import type { PanelMode } from "@/app/SignupPanel";
-import type { BoardSession } from "./data";
+import type { PanelMode, SeatForm } from "@/app/SignupPanel";
+import type { BoardSession, RosterEntry } from "./data";
 import { BOARD_NOTICE } from "@/lib/messages";
 import { formatOpenTime } from "./format";
 import type { Viewer } from "./viewer";
@@ -18,6 +18,7 @@ export function panelFor(
   all: BoardSession[],
   viewer: Viewer | null,
   now: Date,
+  roster: RosterEntry[],
   tf: TimeFormat = DEFAULT_TIME_FORMAT,
 ): PanelMode | null {
   if (s.status === "cancelled") return null;
@@ -27,15 +28,38 @@ export function panelFor(
 
   const mine = viewer.signups.get(s.id);
   if (mine) {
-    const character = viewer.characters.find((c) => c.id === mine.character_id);
+    const characterName =
+      viewer.characters.find((c) => c.id === mine.character_id)?.name ?? "your character";
+    if (mine.status === "confirmed") {
+      return { kind: "signed-up", signupId: mine.id, characterName, canCancel: !started };
+    }
+    if (started) return { kind: "notice", text: BOARD_NOTICE.started };
+    // Waiting. If a seat is open now, they can take it from here, under the
+    // same rules as anyone else.
+    const open = s.seats_left > 0 ? signupMode(s, all, viewer, now, tf) : null;
     return {
-      kind: "signed-up",
+      kind: "waitlisted",
       signupId: mine.id,
-      characterName: character?.name ?? "your character",
-      canCancel: !started,
+      characterName,
+      position: roster.find((r) => r.signup_id === mine.id)?.waitlist_position ?? null,
+      seat: open?.kind === "form" ? { ...open, defaultCharacterId: mine.character_id } : undefined,
+      seatNotice: open?.kind === "notice" ? open.text : undefined,
     };
   }
 
+  return signupMode(s, all, viewer, now, tf);
+}
+
+// For a player with no confirmed seat here: a form (sign up, switch, or join
+// the waitlist when full), or the reason there is none.
+function signupMode(
+  s: BoardSession,
+  all: BoardSession[],
+  viewer: Viewer,
+  now: Date,
+  tf: TimeFormat,
+): ({ kind: "form" } & SeatForm) | { kind: "notice"; text: string; profileHref?: string } {
+  const started = now.getTime() >= Date.parse(s.starts_at);
   if (started) return { kind: "notice", text: BOARD_NOTICE.started };
   if (viewer.campaignOpen.get(s.campaign_id) === false) {
     return { kind: "notice", text: BOARD_NOTICE.campaignClosed(s.campaign_name) };
@@ -46,7 +70,7 @@ export function panelFor(
       text: BOARD_NOTICE.opensAt(formatOpenTime(s.general_open_at, s.venue_timezone, tf)),
     };
   }
-  if (s.seats_left <= 0) return { kind: "notice", text: BOARD_NOTICE.full };
+  const full = s.seats_left <= 0;
 
   // A confirmed seat in another (not cancelled) session at the same time.
   // If that seat can still be given up (its session hasn't started), offer a
@@ -61,7 +85,7 @@ export function panelFor(
   if (clash && now.getTime() >= Date.parse(clash.starts_at)) {
     return { kind: "notice", text: BOARD_NOTICE.overlap(clash.title) };
   }
-  const switchFrom = clash
+  const switchFrom = clash && !full
     ? { signupId: viewer.signups.get(clash.id)!.id, title: clash.title, tableName: clash.table_name }
     : undefined;
 
@@ -71,7 +95,9 @@ export function panelFor(
   if (usable.length === 0) {
     return {
       kind: "notice",
-      text: BOARD_NOTICE.noCharacter(s.campaign_name),
+      text: full
+        ? `${BOARD_NOTICE.full} ${BOARD_NOTICE.noCharacterWait(s.campaign_name)}`
+        : BOARD_NOTICE.noCharacter(s.campaign_name),
       // The profile page pre-picks this campaign and, after an add or a
       // reactivation, sends the player straight back to this card.
       profileHref: `/profile?campaign=${s.campaign_id}&from=${s.id}`,
@@ -81,5 +107,7 @@ export function panelFor(
     kind: "form",
     characters: usable.map((c) => ({ id: c.id, name: c.name })),
     switchFrom,
+    // Waiting doesn't touch a seat held at the same time; say so.
+    waitlist: full ? { keepsSeatIn: clash?.title } : undefined,
   };
 }

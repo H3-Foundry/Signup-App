@@ -4,7 +4,7 @@
 // client code alike.
 //
 // The DB_* tables are keyed by the codes the database functions raise
-// (claim_seat, cancel_signup, set_character_active). Those codes are stable,
+// (claim_seat, join_waitlist, cancel_signup, set_character_active...). Those codes are stable,
 // so if admins ever need to edit this text without a deploy, these tables map
 // directly onto a `messages (code, text)` table.
 //
@@ -28,6 +28,21 @@ export const DB_CLAIM: Record<string, string> = {
   OVERLAPPING_SEAT:
     "You already have a seat in another session at the same time. Cancel that one first.",
   SESSION_FULL: "Sorry, this session is full. Someone took the last seat.",
+};
+
+// join_waitlist(): waiting for a seat in a full session. Shares claim_seat()'s
+// checks, so it shares their messages.
+export const DB_JOIN_WAITLIST: Record<string, string> = {
+  ...DB_CLAIM,
+  ALREADY_ON_WAITLIST: "You're already on this waitlist.",
+  SEATS_AVAILABLE: "A seat just opened, so you can sign up instead of waiting.",
+};
+
+// leave_waitlist(): never gives up a confirmed seat.
+export const DB_LEAVE_WAITLIST: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  NOT_ON_WAITLIST: "You're not on this waitlist any more. Reload the page to see where you stand.",
+  SESSION_STARTED: "This session has already started.",
 };
 
 // cancel_signup(): cancelling your own signup.
@@ -77,6 +92,10 @@ export const SIGNUP = {
   switched: (from: string) => `Switched. You're in here, and your seat in "${from}" is free for someone else.`,
   missingFrom: "Missing your other seat. Reload the page and try again.",
   cancelled: "Cancelled. Your seat is free for someone else.",
+  joinFailed: "Couldn't join the waitlist",
+  joined: "You joined the waitlist.",
+  leaveFailed: "Couldn't leave the waitlist",
+  left: "You left the waitlist.",
 };
 
 // Why a card shows no Sign up button. Mirrors claim_seat's rules; the
@@ -86,6 +105,17 @@ export const BOARD_NOTICE = {
   campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
   opensAt: (when: string) => `Signups open ${when}.`,
   full: "This session is full.",
+  // Above "Join the waitlist". Change this (and waitlistHow) when timed offers
+  // are built: until then nobody is notified and a freed seat is first come,
+  // first served.
+  waitlistIntro: "This session is full. You can wait for a seat.",
+  waitlistHow:
+    "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
+    "gets it, so check back here.",
+  waitlistOverlap: (otherTitle: string) =>
+    `You keep your seat in "${otherTitle}" (same time) while you wait.`,
+  waitlistOpen: "A seat is open. Take it before someone else does.",
+  leaveConfirm: "Leave the waitlist? If you join again, you start at the bottom.",
   overlap: (otherTitle: string) =>
     `You already have a seat in "${otherTitle}" at the same time, and it has started.`,
   // Shown above "Switch to this session" when the player holds an
@@ -95,6 +125,8 @@ export const BOARD_NOTICE = {
   switchConfirm: (otherTitle: string) =>
     `Give up your seat in "${otherTitle}" and take this one? If this session fills first, you keep your old seat.`,
   noCharacter: (campaign: string) => `You need an active character in ${campaign} to sign up.`,
+  noCharacterWait: (campaign: string) =>
+    `You need an active character in ${campaign} to join the waitlist.`,
 };
 
 // ---- Profile: display name and characters -------------------------------------

@@ -47,9 +47,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-22 (phase 2): **Discord messages, first version (on dev, not on prod).** Migration `20261222210000_discord_messages`: message queue, retry rules, and a once-a-minute timer (pg_cron + pg_net) that calls the Edge Function `send-discord-messages`. The profile page has "Send me a test message" and shows whether the last one arrived; the section stays hidden on a database without the queue. Tests: 33 database cases on local Postgres, 8 sender cases against a fake Discord. Setup per project: `supabase/README.md`. On dev 2026-12-22: 33/33 database cases, the timer runs, and the sender reached Discord with a valid bot token; and the owner received a real test message through the profile button. Production waits until the bot is in the group's Discord server; without that, every message there fails with 50278 (no server in common).
 
+- 2026-12-22 (phase 2): **Join and leave the waitlist** (in review; not yet on dev or prod). Migration `20261222220000_waitlist_join_leave`: `signups.waitlist_rank`, `join_waitlist()`, `leave_waitlist()`, a public `waitlist_position` on `session_roster`, and `claim_seat()` now turns a waitlist entry into the seat. The rules shared by claiming and joining live in `private.lock_and_check_signup()`. No offers yet: a freed seat is first come, first served, and the card says so (`BOARD_NOTICE.waitlistHow`; change it with the offers step). Test: `supabase/tests/remote/waitlist_test.sql` (41 cases, local Postgres). **Apply the migration to prod before merging**, or the join button there fails. It doesn't depend on the Discord messages migration, which prod doesn't have.
+
 ## Next
 
-- **Waitlist** (phase 2, one thread): Discord messages, then join/leave, then timed offers, then lowering a cap.
+- **Waitlist** (phase 2, one thread): timed offers (after join/leave is live), then lowering a cap.
 
 Phase 2 continues in a new thread, starting with the waitlist design (HANDOFF §7). Open question to carry over: when may a player change a character's campaign (options offered: until its first signup / only if it has none / keep locked).
 
