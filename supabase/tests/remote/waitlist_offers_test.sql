@@ -143,10 +143,15 @@ perform pg_temp.p('no open offers', $$select coalesce(string_agg(ch.name, ',' or
 perform pg_temp.p('p4 is told the seat is open', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '1/1');
 perform pg_temp.tick('94000000-0000-4000-8000-000000000001');
 perform pg_temp.p('told once per seat', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '1/1');
+update public.sessions set starts_at = now() + interval '65 minutes' where id='94000000-0000-4000-8000-000000000001';
+perform pg_temp.p('5 minutes before the cutoff: too late for an offer', $$select coalesce(string_agg(ch.name, ',' order by ch.name),'none') from public.waitlist_offers o join public.signups su on su.id=o.signup_id join public.characters ch on ch.id=su.character_id where o.session_id='94000000-0000-4000-8000-000000000001' and o.outcome='open'$$, 'none');
+update public.sessions set starts_at = now() + interval '66 minutes' where id='94000000-0000-4000-8000-000000000001';
+perform pg_temp.p('6 minutes before the cutoff: still offered', $$select coalesce(string_agg(ch.name, ',' order by ch.name),'none') from public.waitlist_offers o join public.signups su on su.id=o.signup_id join public.characters ch on ch.id=su.character_id where o.session_id='94000000-0000-4000-8000-000000000001' and o.outcome='open'$$, 'OF4');
+update public.sessions set starts_at = now() + interval '50 minutes' where id='94000000-0000-4000-8000-000000000001';
 perform pg_temp.t('board: the seat is open', 'anon', $$select seats_taken||'/'||seats_held||'/'||seats_left from public.session_board where id='94000000-0000-4000-8000-000000000001'$$, '1/0/1');
 perform pg_temp.t('p3 (not waiting) can take it', '00000000-0000-4000-8000-0000000009a3', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000003')$$, 'confirmed');
 perform pg_temp.t('p3 cancels', '00000000-0000-4000-8000-0000000009a3', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '94000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
-perform pg_temp.p('p4 is told again', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '2/2');
+perform pg_temp.p('p4 is told again', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '3/3');
 perform pg_temp.t('p4 takes it', '00000000-0000-4000-8000-0000000009a4', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000004')$$, 'confirmed');
 
 -- ---- switching and cancelling ----------------------------------------------------

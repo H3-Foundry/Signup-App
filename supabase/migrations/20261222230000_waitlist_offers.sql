@@ -38,9 +38,9 @@ create table public.waitlist_settings (
   quiet_from        time not null default '22:00',
   quiet_until       time not null default '09:00',
   cutoff_minutes    int  not null default 60  check (cutoff_minutes between 0 and 1440),
-  -- Too close to the cutoff for a fair offer: skip straight to first come,
-  -- first served rather than give someone three minutes.
-  min_offer_minutes int  not null default 10  check (min_offer_minutes between 1 and 60),
+  -- Less than this left before the cutoff: no new offer, the seat goes
+  -- straight to first come, first served (owner decision: 6 minutes).
+  min_offer_minutes int  not null default 6  check (min_offer_minutes between 1 and 60),
   updated_at        timestamptz not null default now(),
   check (quiet_until < quiet_from)
 );
