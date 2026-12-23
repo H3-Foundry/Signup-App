@@ -28,6 +28,8 @@ export const DB_CLAIM: Record<string, string> = {
   OVERLAPPING_SEAT:
     "You already have a seat in another session at the same time. Cancel that one first.",
   SESSION_FULL: "Sorry, this session is full. Someone took the last seat.",
+  SEAT_HELD: "The open seat is being held for someone on the waitlist.",
+  OFFER_EXPIRED: "Your time to take this seat ran out, and it has gone to another player.",
 };
 
 // join_waitlist(): waiting for a seat in a full session. Shares claim_seat()'s
@@ -62,6 +64,9 @@ export const DB_SWITCH: Record<string, string> = {
   NOT_OVERLAPPING: "Your other seat isn't at the same time any more. Reload the page and sign up normally.",
   SESSION_STARTED: "One of the two sessions has already started, so you can't switch. You kept your seat.",
   SESSION_FULL: "Sorry, this session filled up. You kept your other seat.",
+  SEAT_HELD: "The open seat is being held for someone on the waitlist. You kept your other seat.",
+  OFFER_EXPIRED:
+    "Your time to take this seat ran out, and it has gone to another player. You kept your other seat.",
 };
 
 // set_character_active(): activating or deactivating a character.
@@ -105,13 +110,25 @@ export const BOARD_NOTICE = {
   campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
   opensAt: (when: string) => `Signups open ${when}.`,
   full: "This session is full.",
-  // Above "Join the waitlist". Change this (and waitlistHow) when timed offers
-  // are built: until then nobody is notified and a freed seat is first come,
-  // first served.
-  waitlistIntro: "This session is full. You can wait for a seat.",
-  waitlistHow:
-    "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
-    "gets it, so check back here.",
+  // Above "Join the waitlist".
+  waitlistIntro: (held: boolean) =>
+    held
+      ? "The open seat is being held for someone on the waitlist. You can wait for a seat too."
+      : "This session is full. You can wait for a seat.",
+  // offersLive is false on a database that doesn't have timed offers yet.
+  waitlistHow: (offersLive: boolean) =>
+    offersLive
+      ? "When a seat opens, it's held for the first person in line, who gets a Discord message " +
+        "with a deadline. On your profile page you can test that messages reach you, and choose to " +
+        "be seated automatically when you're next in line."
+      : "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
+        "gets it, so check back here.",
+  offer: (deadline: string) => `A seat is held for you until ${deadline}.`,
+  offerLapse:
+    "If you don't answer by then, it goes to the next person and you move to the bottom of the waitlist.",
+  // For the only person waiting.
+  offerLapseAlone: "If you don't answer by then, the seat opens to anyone.",
+  declineConfirm: "Turn down this seat and leave the waitlist? The seat goes to the next person.",
   waitlistOverlap: (otherTitle: string) =>
     `You keep your seat in "${otherTitle}" (same time) while you wait.`,
   waitlistOpen: "A seat is open. Take it before someone else does.",
@@ -127,6 +144,12 @@ export const BOARD_NOTICE = {
   noCharacter: (campaign: string) => `You need an active character in ${campaign} to sign up.`,
   noCharacterWait: (campaign: string) =>
     `You need an active character in ${campaign} to join the waitlist.`,
+};
+
+// The page for one session (/sessions/<id>) when it can't be shown.
+export const SESSION_PAGE = {
+  goneTitle: "Session not available",
+  gone: "This session is over, or it was taken off the board.",
 };
 
 // ---- Profile: display name and characters -------------------------------------
@@ -169,6 +192,18 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
   TEST_TOO_SOON: "You just sent a test. Wait a few minutes before sending another.",
 };
 
+// The two waitlist settings on the profile page.
+export const WAITLIST_SETTINGS = {
+  autoSeat: "Seat me automatically when I'm next in line",
+  autoSeatHint:
+    "You get a message and can cancel, on game day too. If you have a seat at another table at " +
+    "that time, you're asked first and never moved.",
+  overnight: "Message me between 10 PM and 9 AM too",
+  overnightHint:
+    "Otherwise messages wait until 9 AM, except for games that start by 10 AM. The time you " +
+    "have to answer doesn't run overnight either way.",
+};
+
 const CANT_REACH =
   "The app can't message you on Discord. Check that you're in the group's Discord server, " +
   "that you allow direct messages from its members, and that you haven't blocked the bot. " +
@@ -176,7 +211,7 @@ const CANT_REACH =
 
 export const DISCORD_MESSAGES = {
   intro:
-    "Once waitlists are ready, the app will message you on Discord when a seat opens for you. " +
+    "When you're on a waitlist and a seat opens for you, the app messages you on Discord. " +
     "Send a test now to check that messages reach you.",
   queued: "On its way. It should arrive within a couple of minutes.",
   sendFailed: "Couldn't send the test",

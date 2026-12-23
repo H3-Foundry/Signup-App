@@ -2,6 +2,7 @@
 // (SignupPanel) runs in the browser.
 import type { BoardSession, RosterEntry } from "@/lib/board/data";
 import { formatLevels, formatSessionTime, isoStart, seatsLabel } from "@/lib/board/format";
+import { sessionCardPath, sessionPagePath } from "@/lib/board/return-to";
 import { SignupPanel, type PanelMode } from "./SignupPanel";
 import type { TimeFormat } from "@/lib/time/format-pref";
 
@@ -10,12 +11,16 @@ export function SessionCard({
   roster,
   panel,
   timeFormat,
+  ownPage = false,
 }: {
   session: BoardSession;
   roster: RosterEntry[];
   panel: PanelMode | null;
   timeFormat: TimeFormat;
+  // On /sessions/<id>, where this card is the whole page.
+  ownPage?: boolean;
 }) {
+  const Title = ownPage ? "h1" : "h2";
   const cancelled = s.status === "cancelled";
   const full = s.seats_left <= 0;
   const confirmed = roster.filter((r) => r.status === "confirmed");
@@ -30,7 +35,7 @@ export function SessionCard({
         <span className="tag tag-quiet">{s.campaign_type_label}</span>
       </p>
 
-      <h2 id={`s-${s.id}`}>{s.title}</h2>
+      <Title id={`s-${s.id}`}>{s.title}</Title>
 
       <p className="session-when">
         <time dateTime={isoStart(s.starts_at)}>
@@ -53,9 +58,10 @@ export function SessionCard({
         <p className="seat-status status-cancelled">Cancelled</p>
       ) : (
         <div className="seat-status-row">
-          <p className={`seat-status ${full ? "status-full" : "status-open"}`}>{seatsLabel(s.seats_left)}</p>
+          <p className={`seat-status ${full ? "status-full" : "status-open"}`}>{seatsLabel(s.seats_left, s.seats_held)}</p>
           <p className="muted">
             {s.seats_taken} of {s.seat_cap} taken
+            {s.seats_held ? `, ${s.seats_held} held` : ""}
           </p>
           <span className="seat-dots" aria-hidden="true">
             {Array.from({ length: s.seat_cap }, (_, i) => (
@@ -67,7 +73,13 @@ export function SessionCard({
 
       {s.description ? <p className="session-description">{s.description}</p> : null}
 
-      {panel ? <SignupPanel sessionId={s.id} mode={panel} /> : null}
+      {panel ? (
+        <SignupPanel
+          sessionId={s.id}
+          mode={panel}
+          returnPath={ownPage ? sessionPagePath(s.id) : sessionCardPath(s.id)}
+        />
+      ) : null}
 
       {cancelled ? null : (
         <details className="roster">

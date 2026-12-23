@@ -3,7 +3,7 @@
 -- data, makes the board's calls as each kind of user, then RAISES on purpose
 -- so everything rolls back. The "error" starts with TEST_RESULTS and holds a
 -- JSON array: every entry should have "ok": true.
--- Needs migration 20261222220000_waitlist_join_leave.
+-- Needs migrations up to 20261222230000_waitlist_offers.
 do $do$
 begin
   execute $cf$create temp table r(n serial, name text, expect text, got text, ok boolean)$cf$;
@@ -99,17 +99,20 @@ perform pg_temp.t('the others move up', 'anon', $$select coalesce(string_agg(wai
 perform pg_temp.t('p2 rejoins at the bottom', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.join_waitlist('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000002','second try')$$, 'waitlist');
 perform pg_temp.t('line after rejoining', 'anon', $$select coalesce(string_agg(waitlist_position||':'||character_name, ',' order by waitlist_position),'none') from public.session_roster where session_id = '84000000-0000-4000-8000-000000000001' and status = 'waitlist'$$, '1:ZZ WL 3,2:ZZ WL 4,3:ZZ WL 2');
 
--- ---- a freed seat (no offers yet) --------------------------------------------------
-perform pg_temp.t('p1 cancels', '00000000-0000-4000-8000-0000000008a1', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
+-- ---- a freed seat goes down the line (deadlines: waitlist_offers_test.sql) ---------
+perform pg_temp.t('p1 cancels; the seat is held for p3', '00000000-0000-4000-8000-0000000008a1', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
 perform pg_temp.t('p3 holds an overlapping seat -> OVERLAPPING_SEAT', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000003')$$, 'ERR: OVERLAPPING_SEAT');
-perform pg_temp.t('p2 claims with another character', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000005')$$, 'confirmed');
-perform pg_temp.t('one live row, note kept, rank cleared', '00000000-0000-4000-8000-0000000008a2', $$select count(*)||'/'||min(note_to_dm)||'/'||min(character_id::text)||'/'||count(waitlist_rank) from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'$$, '1/second try/83000000-0000-4000-8000-000000000005/0');
-perform pg_temp.t('p2 left the line', 'anon', $$select coalesce(string_agg(waitlist_position||':'||character_name, ',' order by waitlist_position),'none') from public.session_roster where session_id = '84000000-0000-4000-8000-000000000001' and status = 'waitlist'$$, '1:ZZ WL 3,2:ZZ WL 4');
-perform pg_temp.t('p2 claims again -> ALREADY_SIGNED_UP', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000002')$$, 'ERR: ALREADY_SIGNED_UP');
-perform pg_temp.t('p2 cancels', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
-perform pg_temp.t('waiting p3 switches from W2', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.switch_seat((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000002' and status <> 'cancelled'),'84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000003')$$, 'confirmed');
-perform pg_temp.t('line after the switch', 'anon', $$select coalesce(string_agg(waitlist_position||':'||character_name, ',' order by waitlist_position),'none') from public.session_roster where session_id = '84000000-0000-4000-8000-000000000001' and status = 'waitlist'$$, '1:ZZ WL 4');
+perform pg_temp.t('p2 is not next -> SEAT_HELD', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000002')$$, 'ERR: SEAT_HELD');
+perform pg_temp.t('p3 switches from W2', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.switch_seat((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000002' and status <> 'cancelled'),'84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000003')$$, 'confirmed');
 perform pg_temp.t('W2 seat was freed', 'anon', $$select seats_left::text from public.session_board where id = '84000000-0000-4000-8000-000000000002'$$, '4');
+perform pg_temp.t('p3 cancels; the seat is held for p4', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
+perform pg_temp.t('p3 waits again (so p2 won''t be the only one)', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.join_waitlist('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000003')$$, 'waitlist');
+perform pg_temp.t('p4 declines by leaving', '00000000-0000-4000-8000-0000000008a4', $$select status::text from public.leave_waitlist((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
+perform pg_temp.t('p2 takes it with another character', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000005')$$, 'confirmed');
+perform pg_temp.t('one live row, note kept, rank cleared', '00000000-0000-4000-8000-0000000008a2', $$select count(*)||'/'||min(note_to_dm)||'/'||min(character_id::text)||'/'||count(waitlist_rank) from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'$$, '1/second try/83000000-0000-4000-8000-000000000005/0');
+perform pg_temp.t('p3 leaves', '00000000-0000-4000-8000-0000000008a3', $$select status::text from public.leave_waitlist((select id from public.signups where player_id = auth.uid() and session_id = '84000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
+perform pg_temp.t('the line is empty', 'anon', $$select coalesce(string_agg(waitlist_position||':'||character_name, ',' order by waitlist_position),'none') from public.session_roster where session_id = '84000000-0000-4000-8000-000000000001' and status = 'waitlist'$$, 'none');
+perform pg_temp.t('p2 claims again -> ALREADY_SIGNED_UP', '00000000-0000-4000-8000-0000000008a2', $$select status::text from public.claim_seat('84000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000002')$$, 'ERR: ALREADY_SIGNED_UP');
 
   raise exception 'TEST_RESULTS %', (select json_agg(json_build_object('n',n,'ok',ok,'name',name,'got',got) order by n) from r);
 end

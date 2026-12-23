@@ -13,6 +13,11 @@ export function sessionCardPath(sessionId: string): string {
   return `/#s-${sessionId}`;
 }
 
+// The page for one session, which Discord messages link to.
+export function sessionPagePath(sessionId: string): string {
+  return `/sessions/${sessionId}`;
+}
+
 export function boardReturnPath(value: unknown): string | null {
   if (value === "/") return "/";
   if (typeof value === "string" && value.startsWith("/#s-") && isSessionId(value.slice(4))) {

@@ -19,6 +19,8 @@ import { createClient } from "@/lib/supabase/server";
 export type SignupState = { ok: boolean; message: string } | null;
 
 const NOTE_MAX = 1000; // matches the check on signups.note_to_dm
+// Someone else has the seat: the card needs redrawing.
+const SEAT_GONE = ["SESSION_FULL", "SEAT_HELD", "OFFER_EXPIRED"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function uuidField(value: FormDataEntryValue | null): string | null {
@@ -52,8 +54,8 @@ export async function claimSeat(_prev: SignupState, formData: FormData): Promise
     p_note_to_dm: note || null,
   });
   if (error) {
-    // Someone was faster: redraw the card so it offers the waitlist.
-    if (error.message === "SESSION_FULL") refresh();
+    // Redraw the card so it offers the waitlist.
+    if (SEAT_GONE.includes(error.message)) refresh();
     return { ok: false, message: dbMessage(DB_CLAIM, error.message, SIGNUP.claimFailed) };
   }
 
@@ -87,7 +89,7 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
     p_note_to_dm: note || null,
   });
   if (error) {
-    if (error.message === "SESSION_FULL") refresh();
+    if (SEAT_GONE.includes(error.message)) refresh();
     return { ok: false, message: dbMessage(DB_SWITCH, error.message, SIGNUP.switchFailed) };
   }
 
