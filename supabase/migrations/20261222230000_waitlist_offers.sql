@@ -10,9 +10,10 @@
 --   * every offer ends at the latest 1 hour before the game starts;
 --   * no answer = to the bottom of the line, and offers keep cycling;
 --   * after that cutoff, open seats are first come, first served;
---   * the only person waiting is seated without asking if they turned that on
---     on their profile (off by default), except on game day or when they hold a
---     seat at the same time: then they get an offer like everyone else;
+--   * someone who turned on "Seat me automatically" on their profile (off by
+--     default) is seated without asking when they're next in line, except on
+--     game day or when they hold a seat at the same time: then they get an
+--     offer like everyone else;
 --   * if the only person waiting ignores an offer, the seat opens to anyone and
 --     they hear no more about it;
 --   * players can choose to get waitlist messages at night too. The clock on
@@ -84,7 +85,7 @@ create table public.waitlist_offers (
   expires_at timestamptz not null,
   -- open; accepted; declined (left the waitlist); expired (no answer in time);
   -- closed (session cancelled or started, or the DM lowered the cap);
-  -- seated (the only person waiting: got the seat without an offer)
+  -- seated (has automatic seating on: got the seat without an offer)
   outcome    text not null default 'open'
              check (outcome in ('open', 'accepted', 'declined', 'expired', 'closed', 'seated')),
   closed_at  timestamptz,
@@ -289,11 +290,11 @@ as $$
   order by o.starts_at limit 1;
 $$;
 
--- Seats the only person waiting, if it's before game day, they have no other
--- seat at that time, and they turned it on. Returns whether it did.
+-- Seats the next person in line, if they turned that on, it's before game day,
+-- and they have no other seat at that time. Returns whether it did.
 -- The caller holds the session lock and has checked that a seat is free (or
 -- held for them) and that the character can sign up.
-create function private.seat_if_alone(
+create function private.seat_automatically(
   p_signup_id uuid,
   s           public.sessions,
   p_timezone  text,
@@ -307,10 +308,7 @@ declare
   v_player  uuid;
   v_message uuid;
 begin
-  if (select count(*) from public.signups
-      where session_id = s.id and status = 'waitlist') <> 1
-     or (now() at time zone p_timezone)::date >= (s.starts_at at time zone p_timezone)::date
-  then
+  if (now() at time zone p_timezone)::date >= (s.starts_at at time zone p_timezone)::date then
     return false;
   end if;
   select player_id into strict v_player from public.signups where id = p_signup_id;
@@ -331,7 +329,7 @@ begin
   where id = p_signup_id;
   v_message := private.queue_waitlist_message(v_player, 'waitlist_seated',
     'You have a seat in ' || p_title || E'.\n'
-    || 'You were the only one waiting, so it''s yours. '
+    || 'You were next on the waitlist and chose to be seated automatically. '
     || E'If you can''t make it, please cancel so someone else can play.\n'
     || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, p_timezone);
   insert into public.waitlist_offers
@@ -443,8 +441,8 @@ begin
     delete from private.waitlist_announcements where session_id = s.id;
     v_free := v_free - v_released;
 
-    -- Someone with an open offer who is now the only one waiting is seated,
-    -- if their setting allows it.
+    -- Someone with an open offer who has since turned automatic seating on,
+    -- or no longer has a seat at the same time, is seated.
     for r in
       select su.id
       from public.waitlist_offers o
@@ -457,7 +455,7 @@ begin
         and ch.active and not ch.dm_blocked and ch.campaign_id = s.campaign_id
         and cs.allows_signups
     loop
-      perform private.seat_if_alone(r.id, s, v_tz, v_title);
+      perform private.seat_automatically(r.id, s, v_tz, v_title);
     end loop;
 
     while v_free > 0 loop
@@ -495,7 +493,7 @@ begin
       end if;
 
       if r.player_id is distinct from p_actor
-         and private.seat_if_alone(r.id, s, v_tz, v_title) then
+         and private.seat_automatically(r.id, s, v_tz, v_title) then
         v_free := v_free - 1;
         continue;
       end if;
@@ -1004,7 +1002,7 @@ revoke execute on function
   private.queue_waitlist_message(uuid, text, text, timestamptz, text),
   private.drop_seated_message(uuid),
   private.clashing_seat(uuid, public.sessions),
-  private.seat_if_alone(uuid, public.sessions, text, text),
+  private.seat_automatically(uuid, public.sessions, text, text),
   private.advance_waitlist(uuid, uuid),
   private.session_changed_waitlist(),
   private.advance_all_waitlists()

@@ -120,7 +120,7 @@ export const BOARD_NOTICE = {
     offersLive
       ? "When a seat opens, it's held for the first person in line, who gets a Discord message " +
         "with a deadline. On your profile page you can test that messages reach you, and choose to " +
-        "be seated automatically when you're the only one waiting."
+        "be seated automatically when you're next in line."
       : "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
         "gets it, so check back here.",
   offer: (deadline: string) => `A seat is held for you until ${deadline}.`,
@@ -188,7 +188,7 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
 
 // The two waitlist settings on the profile page.
 export const WAITLIST_SETTINGS = {
-  autoSeat: "Seat me automatically when I'm the only one waiting",
+  autoSeat: "Seat me automatically when I'm next in line",
   autoSeatHint:
     "You get a message and can cancel. On game day, or if you have a seat somewhere else at " +
     "that time, you're asked first.",
