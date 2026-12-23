@@ -145,7 +145,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - Confirmations, reminders, seat changes, waitlist offers, and an email to the DM on each signup.
 - **Answer from Discord** (owner, 2026-12-23; first piece of this phase): "Take the seat" and "No thanks" buttons inside the waitlist message, so nobody has to sign in on the site. Needs a public endpoint that checks Discord's request signature. Discord allows one such endpoint per app, so dev and prod each need their own Discord app. The page per session stays as the fallback.
 - Discord DMs need a bot. Fall back to email or a role ping if a player blocks DMs.
-- Optional channel posts of signups and seats left: **off by default**, on per campaign, ideally one message per session edited in place.
+- Optional channel posts of signups and seats left (owner, 2026-12-23: probably just one channel for everything; settle this against "per campaign" when building it): **off by default**, on per campaign, ideally one message per session edited in place.
 - Backup **email login, linked to an existing account only** (it can't create new accounts), for when Discord is down.
 
 **Phase 4: Messaging and attendance**
@@ -254,7 +254,7 @@ Added 2026-12-20 at the owner's request. **Planned for the polish phase, when th
 - Whether a returning player can bump a confirmed newer player (the current DM's app allows it until the Friday before). To be discussed with the DMs.
 - Whether priority means early access only (the owner's view) or a seat held until a deadline (the current DM's view).
 - Default open times. The owner proposes priority Thursday and general Sunday 10:01; the DMs may differ.
-- The offer time limit before general signup opens, and whether offers pause overnight.
+- What happens when a DM lowers a cap below the signups (the owner is asking the DMs, 2026-12-23).
 - The system default N and M for regulars.
 - One name for "regulars" across the app.
 - The current DM's developer access to GitHub and Vercel (they'll be a site admin either way).
