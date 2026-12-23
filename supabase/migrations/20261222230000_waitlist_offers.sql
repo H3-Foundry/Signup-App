@@ -11,9 +11,9 @@
 --   * no answer = to the bottom of the line, and offers keep cycling;
 --   * after that cutoff, open seats are first come, first served;
 --   * someone who turned on "Seat me automatically" on their profile (off by
---     default) is seated without asking when they're next in line, except on
---     game day or when they hold a seat at the same time: then they get an
---     offer like everyone else;
+--     default) is seated without asking when they're next in line, game day
+--     included. Someone who holds a seat at another table at the same time is
+--     never moved: they get an offer and choose;
 --   * if the only person waiting ignores an offer, the seat opens to anyone and
 --     they hear no more about it;
 --   * players can choose to get waitlist messages at night too. The clock on
@@ -231,7 +231,9 @@ create function private.queue_waitlist_message(
   p_kind       text,
   p_body       text,
   p_expires_at timestamptz,
-  p_timezone   text
+  p_timezone   text,
+  -- Useless after this time, if that's before it expires.
+  p_send_by    timestamptz default null
 )
 returns uuid
 language plpgsql
@@ -241,7 +243,7 @@ declare
   v_id uuid := private.queue_discord_message(p_profile_id, p_kind, p_body, p_expires_at);
 begin
   update public.discord_messages
-  set next_attempt_at = private.waitlist_send_time(now(), p_expires_at, p_timezone)
+  set next_attempt_at = private.waitlist_send_time(now(), coalesce(p_send_by, p_expires_at), p_timezone)
   where id = v_id
     and not (select waitlist_overnight from public.profiles where id = p_profile_id);
   return v_id;
@@ -290,8 +292,8 @@ as $$
   order by o.starts_at limit 1;
 $$;
 
--- Seats the next person in line, if they turned that on, it's before game day,
--- and they have no other seat at that time. Returns whether it did.
+-- Seats the next person in line, if they turned that on and have no other seat
+-- at that time. Returns whether it did.
 -- The caller holds the session lock and has checked that a seat is free (or
 -- held for them) and that the character can sign up.
 create function private.seat_automatically(
@@ -308,9 +310,6 @@ declare
   v_player  uuid;
   v_message uuid;
 begin
-  if (now() at time zone p_timezone)::date >= (s.starts_at at time zone p_timezone)::date then
-    return false;
-  end if;
   select player_id into strict v_player from public.signups where id = p_signup_id;
 
   -- Seating someone needs their player lock, like claim_seat(). It's taken
@@ -331,7 +330,9 @@ begin
     'You have a seat in ' || p_title || E'.\n'
     || 'You were next on the waitlist and chose to be seated automatically. '
     || E'If you can''t make it, please cancel so someone else can play.\n'
-    || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, p_timezone);
+    || private.session_link(s.id, 'See or cancel your signup'), s.starts_at, p_timezone,
+    -- An early game: tell them at night rather than an hour before it starts.
+    s.starts_at - (select make_interval(mins => cutoff_minutes) from public.waitlist_settings));
   insert into public.waitlist_offers
     (signup_id, session_id, expires_at, outcome, closed_at, message_id)
   values (p_signup_id, s.id, now(), 'seated', now(), v_message);
@@ -999,7 +1000,7 @@ revoke execute on function
   private.close_waitlist_offer(uuid, text),
   private.session_link(uuid, text),
   private.waitlist_send_time(timestamptz, timestamptz, text),
-  private.queue_waitlist_message(uuid, text, text, timestamptz, text),
+  private.queue_waitlist_message(uuid, text, text, timestamptz, text, timestamptz),
   private.drop_seated_message(uuid),
   private.clashing_seat(uuid, public.sessions),
   private.seat_automatically(uuid, public.sessions, text, text),

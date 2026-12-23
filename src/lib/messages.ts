@@ -190,8 +190,8 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
 export const WAITLIST_SETTINGS = {
   autoSeat: "Seat me automatically when I'm next in line",
   autoSeatHint:
-    "You get a message and can cancel. On game day, or if you have a seat somewhere else at " +
-    "that time, you're asked first.",
+    "You get a message and can cancel, on game day too. If you have a seat at another table at " +
+    "that time, you're asked first and never moved.",
   overnight: "Message me between 10 PM and 9 AM too",
   overnightHint:
     "Otherwise messages wait until 9 AM, except for games that start by 10 AM. The time you " +
