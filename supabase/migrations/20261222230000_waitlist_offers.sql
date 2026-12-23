@@ -10,9 +10,9 @@
 --   * every offer ends at the latest 1 hour before the game starts;
 --   * no answer = to the bottom of the line, and offers keep cycling;
 --   * after that cutoff, open seats are first come, first served;
---   * the only person waiting is seated without asking, except on game day,
---     when they hold a seat at the same time, or when they turned that off on
---     their profile: then they get an offer;
+--   * the only person waiting is seated without asking if they turned that on
+--     on their profile (off by default), except on game day or when they hold a
+--     seat at the same time: then they get an offer like everyone else;
 --   * if the only person waiting ignores an offer, the seat opens to anyone and
 --     they hear no more about it;
 --   * players can choose to get waitlist messages at night too. The clock on
@@ -71,7 +71,7 @@ create policy "waitlist_settings: admin update" on public.waitlist_settings
 
 -- Per player, on the profile page.
 alter table public.profiles
-  add column waitlist_auto_seat boolean not null default true,
+  add column waitlist_auto_seat boolean not null default false,
   add column waitlist_overnight boolean not null default false;
 grant update (waitlist_auto_seat, waitlist_overnight) on public.profiles to authenticated;
 
@@ -290,7 +290,7 @@ as $$
 $$;
 
 -- Seats the only person waiting, if it's before game day, they have no other
--- seat at that time, and they haven't turned it off. Returns whether it did.
+-- seat at that time, and they turned it on. Returns whether it did.
 -- The caller holds the session lock and has checked that a seat is free (or
 -- held for them) and that the character can sign up.
 create function private.seat_if_alone(

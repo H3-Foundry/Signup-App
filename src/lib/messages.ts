@@ -119,9 +119,8 @@ export const BOARD_NOTICE = {
   waitlistHow: (offersLive: boolean) =>
     offersLive
       ? "When a seat opens, it's held for the first person in line, who gets a Discord message " +
-        "with a deadline. If you're the only one waiting, you get the seat automatically, unless " +
-        "it's game day, you have a seat somewhere else at that time, or you turned that off on " +
-        "your profile page. You can also test there that messages reach you."
+        "with a deadline. On your profile page you can test that messages reach you, and choose to " +
+        "be seated automatically when you're the only one waiting."
       : "The app doesn't message you about open seats yet. If one opens, whoever takes it first " +
         "gets it, so check back here.",
   offer: (deadline: string) => `A seat is held for you until ${deadline}.`,

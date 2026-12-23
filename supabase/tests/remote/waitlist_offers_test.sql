@@ -63,6 +63,10 @@ insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_a
  ('94000000-0000-4000-8000-000000000002','92000000-0000-4000-8000-00000000000a','ZZ O2','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','2031-09-07 17:00 America/Chicago','2031-09-07 21:00 America/Chicago',1,'published');
 
 
+perform pg_temp.p('both settings start off', $$select bool_or(waitlist_auto_seat or waitlist_overnight)::text from public.profiles where id::text like '00000000-0000-4000-8000-0000000009a_'$$, 'false');
+-- The cases below are about players who turned automatic seating on.
+update public.profiles set waitlist_auto_seat = true where id::text like '00000000-0000-4000-8000-0000000009a_';
+
 -- ---- deadlines: Sunday 2031-09-07, 5 PM ------------------------------------------
 perform pg_temp.p('Friday 1 PM -> 5 PM', $$select to_char(private.offer_deadline('2031-09-05 13:00 America/Chicago','2031-09-07 17:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-05 17:00');
 perform pg_temp.p('Friday 6 PM -> 10 PM exactly', $$select to_char(private.offer_deadline('2031-09-05 18:00 America/Chicago','2031-09-07 17:00 America/Chicago','America/Chicago') at time zone 'America/Chicago','YYYY-MM-DD HH24:MI')$$, '2031-09-05 22:00');
