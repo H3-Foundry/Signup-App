@@ -146,6 +146,12 @@ export const BOARD_NOTICE = {
     `You need an active character in ${campaign} to join the waitlist.`,
 };
 
+// The page for one session (/sessions/<id>) when it can't be shown.
+export const SESSION_PAGE = {
+  goneTitle: "Session not available",
+  gone: "This session is over, or it was taken off the board.",
+};
+
 // ---- Profile: display name and characters -------------------------------------
 
 export const PROFILE = {

@@ -62,7 +62,16 @@ function Result({ state }: { state: SignupState }) {
   );
 }
 
-export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: PanelMode }) {
+export function SignupPanel({
+  sessionId,
+  mode,
+  returnPath,
+}: {
+  sessionId: string;
+  mode: PanelMode;
+  // Where signing in brings the player back to: this session, not the top of the board.
+  returnPath: string;
+}) {
   const [claimState, claimAction, claiming] = useActionState(claimSeat, null);
   const [cancelState, cancelAction, cancelling] = useActionState(cancelSignup, null);
   const [switchState, switchAction, switching] = useActionState(switchSeat, null);
@@ -104,7 +113,7 @@ export function SignupPanel({ sessionId, mode }: { sessionId: string; mode: Pane
     <div className="signup-panel">
       {mode.kind === "signed-out" && (
         <p>
-          <Link href="/login?next=/" className="btn">
+          <Link href={`/login?next=${encodeURIComponent(returnPath)}`} className="btn">
             Sign in to sign up
           </Link>
         </p>
