@@ -9,10 +9,10 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
-import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
+import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMessageSettings, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
 import { signOut } from "./actions";
 import { loadTimeFormat } from "@/lib/time/format-pref";
-import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
+import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
 
 export const metadata: Metadata = { title: "Your profile · D&D Session Signup" };
 
@@ -53,13 +53,14 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings] = await Promise.all([
+  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings] = await Promise.all([
     loadProfile(supabase, userId),
     loadCharacters(supabase, userId),
     loadCampaignOptions(supabase),
     loadTimeFormat(supabase, userId),
     loadLatestTestMessage(supabase, userId),
     loadWaitlistSettings(supabase, userId),
+    loadMessageSettings(supabase, userId),
   ]);
 
   if (!profile) {
@@ -130,6 +131,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
         <section className="profile-section">
           <h2>Discord messages</h2>
           <DiscordTestForm last={lastTest} />
+          {messageSettings && <MessageSettingsForm current={messageSettings} />}
           {waitlistSettings && <WaitlistSettingsForm current={waitlistSettings} />}
         </section>
       )}

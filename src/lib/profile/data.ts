@@ -95,6 +95,25 @@ export async function loadWaitlistSettings(
   return data;
 }
 
+export type MessageSettings = { notify_openings: boolean; notify_seats: boolean };
+
+// Null when this database doesn't have the switches yet, like the above.
+export async function loadMessageSettings(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<MessageSettings | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("notify_openings, notify_seats")
+    .eq("id", userId)
+    .maybeSingle<MessageSettings>();
+  if (error) {
+    console.error("message settings:", error.message);
+    return null;
+  }
+  return data;
+}
+
 export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };
 
 // The player's latest Discord test message, or null if they never sent one.
