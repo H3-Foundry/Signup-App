@@ -79,7 +79,7 @@ Check current docs and free-tier limits for each service rather than relying on 
 | `rotation` | Repeating pattern used to generate upcoming sessions |
 | `signups` | Session, player, character, status (`confirmed` / `waitlist` / `cancelled`), optional note to DM, timestamps |
 | `waitlist_offers` (phase 2) | Signup, offered at, expires at, outcome |
-| `attendance` | Session, player, attended / no-show, marked by, marked at |
+| `attendance_sheets`, `attendance` | One sheet per marked session (or a past game day from before the app: campaign and date only), marked by, marked at. One row per player on it: came or didn't |
 | `conversations`, `messages` (phase 4) | In-app messaging |
 
 **Constraints to enforce:**
@@ -126,7 +126,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Phase 2: Fairness**
 - **Priority window:** regulars can sign up from a session's priority-open time; everyone else from its general-open time. Enforce by checking who the user is and the current time, never by the link alone. Example default: priority offered Thursday, general opens Sunday at 10:01 for a ~17:00 game. Campaigns set defaults; each session copies them, and the DM can edit them.
-- **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default, which each campaign can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
+- **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default (3 of 4), which each campaign or single session can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
 - **Waitlist:**
   - Open seats are **offered**, not assigned automatically. The first player on the waitlist is notified with an exact deadline, e.g. "A seat has opened at Table 1. Claim it by 2:15 PM or it will be offered to the next player on the waitlist."
   - Offer time limits are settings: one before general signup opens (value TBD), and 1 hour after.

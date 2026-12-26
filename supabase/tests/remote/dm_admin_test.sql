@@ -4,8 +4,7 @@
 -- block rolls back. Nothing is left behind.
 -- The "error" you get back starts with TEST_RESULTS and holds a JSON array:
 -- every entry should have "ok": true.
--- Needs migrations 20261219180000_dm_admin_guards and
--- 20261219200000_campaign_levels_description.
+-- Needs migrations up to 20261225120000_attendance_and_regulars.
 --
 -- Cast (ids end in ...7aN):
 --   A  admin                      D1 dm, staff of campaign C1
@@ -75,7 +74,9 @@ perform pg_temp.t('D1 (staff) renames C1', '00000000-0000-4000-8000-0000000007a2
 perform pg_temp.t('D1 pauses C1', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set status_id = (select id from public.campaign_statuses where key = 'paused') where id = '72000000-0000-4000-8000-000000000001' returning (select key from public.campaign_statuses s where s.id = status_id)$$, 'paused');
 perform pg_temp.t('D1 sets open-time defaults', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set general_open_days_before = 0, general_open_time = '10:01' where id = '72000000-0000-4000-8000-000000000001' returning general_open_time::text$$, '10:01:00');
 perform pg_temp.t('D1 cannot rewrite created_by', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set created_by = auth.uid() where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: permission denied%');
-perform pg_temp.t('D1 cannot set regular_n (phase 2)', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set regular_n = 2 where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: permission denied%');
+perform pg_temp.t('D1 sets the regulars rule', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set regular_n = 2, regular_m = 3 where id = '72000000-0000-4000-8000-000000000001' returning regular_n || ' of ' || regular_m$$, '2 of 3');
+perform pg_temp.t('D1 cannot set only one of the two numbers', '00000000-0000-4000-8000-0000000007a2', $$update public.campaigns set regular_m = null where id = '72000000-0000-4000-8000-000000000001' returning 1$$, 'ERR: %campaigns_regular_pair%');
+perform pg_temp.t('P cannot set the regulars rule', '00000000-0000-4000-8000-0000000007a6', $$update public.campaigns set regular_n = 1, regular_m = 1 where id = '72000000-0000-4000-8000-000000000001' returning 1$$, '<null>');
 perform pg_temp.t('D2 (not staff) cannot edit C1', '00000000-0000-4000-8000-0000000007a3', $$update public.campaigns set name = 'hijack' where id = '72000000-0000-4000-8000-000000000001' returning name$$, '<null>');
 perform pg_temp.t('X (demoted) cannot edit C1', '00000000-0000-4000-8000-0000000007a5', $$update public.campaigns set name = 'hijack' where id = '72000000-0000-4000-8000-000000000001' returning name$$, '<null>');
 perform pg_temp.t('P cannot edit C1', '00000000-0000-4000-8000-0000000007a6', $$update public.campaigns set name = 'hijack' where id = '72000000-0000-4000-8000-000000000001' returning name$$, '<null>');
