@@ -8,7 +8,7 @@
 // Anyone who knows the address can call this function, because it is deployed
 // with JWT checks off. That is safe: it takes no input and returns no data. A
 // call can only send messages that were already due, once.
-import { type Outcome, type QueuedMessage, runBatch } from "./sender.ts";
+import { type ChannelPost, type Outcome, type QueuedMessage, runBatch, runPosts } from "./sender.ts";
 
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
@@ -33,7 +33,37 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<unknown
 async function work(): Promise<void> {
   // Checked before taking a batch, so a missing token doesn't use up tries.
   const botToken = requireEnv("DISCORD_BOT_TOKEN");
-  await runBatch({
+  // Each part on its own: a problem with one doesn't hold up the other.
+  const results = await Promise.allSettled([sendMessages(botToken), sendPosts(botToken)]);
+  for (const r of results) {
+    if (r.status === "rejected") console.error("send-discord-messages:", r.reason?.message);
+  }
+}
+
+const problem = (result: Outcome) => ({
+  p_outcome: result.outcome,
+  p_error: result.outcome === "sent" ? null : result.error,
+  p_retry_after_seconds: result.outcome === "retry" ? (result.retryAfterSeconds ?? null) : null,
+});
+
+function sendPosts(botToken: string): Promise<void> {
+  return runPosts({
+    fetch,
+    botToken,
+    claim: async () => (await rpc("claim_channel_posts", { p_limit: 5 })) as ChannelPost[],
+    finish: async (post: ChannelPost, result: Outcome) => {
+      await rpc("finish_channel_post", {
+        p_id: post.id,
+        p_attempt: post.attempt,
+        ...problem(result),
+        p_discord_message_id: result.outcome === "sent" ? (result.messageId ?? null) : null,
+      });
+    },
+  });
+}
+
+function sendMessages(botToken: string): Promise<void> {
+  return runBatch({
     fetch,
     botToken,
     claim: async () => (await rpc("claim_discord_messages", { p_limit: 10 })) as QueuedMessage[],
@@ -41,9 +71,7 @@ async function work(): Promise<void> {
       await rpc("finish_discord_message", {
         p_id: message.id,
         p_attempt: message.attempt,
-        p_outcome: result.outcome,
-        p_error: result.outcome === "sent" ? null : result.error,
-        p_retry_after_seconds: result.outcome === "retry" ? (result.retryAfterSeconds ?? null) : null,
+        ...problem(result),
       });
     },
   });
