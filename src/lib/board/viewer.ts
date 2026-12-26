@@ -31,7 +31,13 @@ export type Viewer = {
   offersLive: boolean;
   // Campaign id -> whether its status allows signups.
   campaignOpen: Map<string, boolean>;
+  // Sessions with a priority window that aren't open to everyone yet: when
+  // signup opens for this player, and why if that's early. Empty on a database
+  // without early signup; the general opening then applies.
+  openings: Map<string, Opening>;
 };
+
+export type Opening = { opens_at: string; early: "regular" | "everyone" | null };
 
 type CampaignRow = { id: string; campaign_statuses: { allows_signups: boolean } | null };
 
@@ -40,7 +46,7 @@ export async function loadViewer(
   userId: string,
   sessionIds: string[],
 ): Promise<Viewer> {
-  const [chars, signups, offers, campaigns] = await Promise.all([
+  const [chars, signups, offers, campaigns, openings] = await Promise.all([
     // character_summary is security_invoker; DMs can also read their
     // campaigns' characters, so filter on owner_id explicitly.
     supabase
@@ -69,6 +75,7 @@ export async function loadViewer(
       .from("campaigns")
       .select("id, campaign_statuses(allows_signups)")
       .overrideTypes<CampaignRow[], { merge: false }>(),
+    supabase.rpc("my_signup_openings", { p_session_ids: sessionIds }),
   ]);
   if (chars.error) throw new Error(`Couldn't load your characters: ${chars.error.message}`);
   if (signups.error) throw new Error(`Couldn't load your signups: ${signups.error.message}`);
@@ -78,6 +85,10 @@ export async function loadViewer(
     throw new Error(`Couldn't load your waitlist offers: ${offers.error.message}`);
   }
   if (campaigns.error) throw new Error(`Couldn't load campaigns: ${campaigns.error.message}`);
+  // PGRST202: the function doesn't exist (yet) on this database.
+  if (openings.error && openings.error.code !== "PGRST202") {
+    throw new Error(`Couldn't load when signups open: ${openings.error.message}`);
+  }
 
   return {
     characters: chars.data ?? [],
@@ -86,6 +97,9 @@ export async function loadViewer(
     offersLive,
     campaignOpen: new Map(
       (campaigns.data ?? []).map((c) => [c.id, c.campaign_statuses?.allows_signups ?? false]),
+    ),
+    openings: new Map(
+      ((openings.data ?? []) as ({ session_id: string } & Opening)[]).map((o) => [o.session_id, o]),
     ),
   };
 }

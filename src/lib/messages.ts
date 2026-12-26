@@ -17,7 +17,7 @@ export const DB_CLAIM: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
   SESSION_NOT_FOUND: "This session isn't open for signups.",
   SESSION_NOT_OPEN: "This session isn't open for signups.",
-  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened yet.",
+  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened for you yet.",
   SESSION_STARTED: "This session has already started.",
   CHARACTER_INVALID: "That character isn't one of your active characters.",
   CHARACTER_BLOCKED: "A DM blocked that character, so it can't sign up. Contact the DM.",
@@ -109,6 +109,9 @@ export const BOARD_NOTICE = {
   started: "This session has started.",
   campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
   opensAt: (when: string) => `Signups open ${when}.`,
+  // A session with a priority window: regulars, and everyone else.
+  opensForRegular: (when: string) => `You're a regular, so signups open for you ${when}.`,
+  opensAfterRegulars: (when: string) => `Signups open for you ${when}. Regulars can sign up sooner.`,
   full: "This session is full.",
   // Above "Join the waitlist".
   waitlistIntro: (held: boolean) =>
@@ -320,7 +323,7 @@ export const REGULARS = {
   pair: "For regulars, fill in both numbers or leave both empty.",
   range: (max: number) => `The numbers for regulars must be whole numbers from 1 to ${max}.`,
   order: "For regulars, the first number can't be higher than the second.",
-  notYet: "Early signup for regulars isn't switched on yet.",
+  who: "Regulars can sign up from the priority time. If nobody qualifies yet, everyone can.",
 };
 
 // ---- DM/admin pages: recaps ------------------------------------------------------

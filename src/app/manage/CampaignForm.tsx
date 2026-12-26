@@ -210,7 +210,7 @@ export function CampaignForm({
       <OpenDefault
         prefix="priority"
         legend="Priority signups open (optional)"
-        hint="For regulars, once early signup is switched on. Must be no later than the time above. Leave both empty for none."
+        hint="When regulars can sign up. Works only with a time above, and must be no later than it. Leave both empty for no early signup."
         days={campaign?.priority_open_days_before ?? null}
         time={campaign?.priority_open_time ?? null}
       />
@@ -220,7 +220,7 @@ export function CampaignForm({
       {options.regulars && (
         <RegularsFields
           rule={{ regular_n: campaign?.regular_n ?? null, regular_m: campaign?.regular_m ?? null }}
-          hint={`Leave both empty for ${DEFAULT_RULE.n} of the last ${DEFAULT_RULE.m}. Only sessions whose attendance you've entered count. ${REGULARS.notYet}`}
+          hint={`Leave both empty for ${DEFAULT_RULE.n} of the last ${DEFAULT_RULE.m}. Only sessions whose attendance you've entered count. ${REGULARS.who}`}
         />
       )}
 

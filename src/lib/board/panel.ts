@@ -72,10 +72,18 @@ function signupMode(
   if (viewer.campaignOpen.get(s.campaign_id) === false) {
     return { kind: "notice", text: BOARD_NOTICE.campaignClosed(s.campaign_name) };
   }
-  if (s.general_open_at && now.getTime() < Date.parse(s.general_open_at)) {
+  // With a priority window, the database says when it opens for this player.
+  const opening = viewer.openings.get(s.id);
+  const opensAt = opening?.opens_at ?? s.general_open_at;
+  if (opensAt && now.getTime() < Date.parse(opensAt)) {
+    const when = formatOpenTime(opensAt, s.venue_timezone, tf);
     return {
       kind: "notice",
-      text: BOARD_NOTICE.opensAt(formatOpenTime(s.general_open_at, s.venue_timezone, tf)),
+      text: !opening || opening.early === "everyone"
+        ? BOARD_NOTICE.opensAt(when)
+        : opening.early === "regular"
+          ? BOARD_NOTICE.opensForRegular(when)
+          : BOARD_NOTICE.opensAfterRegulars(when),
     };
   }
   const full = s.seats_left <= 0;

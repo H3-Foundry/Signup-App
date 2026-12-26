@@ -259,7 +259,9 @@ export function SessionForm({
           defaultValue={values.general_open_at}
           aria-describedby="open_hint"
         />
-        <label htmlFor="priority_open_at">Regulars (not switched on yet)</label>
+        <label htmlFor="priority_open_at">
+          {rule ? "Regulars (works only with a time for everyone)" : "Regulars (not switched on yet)"}
+        </label>
         <input
           id="priority_open_at"
           name="priority_open_at"
@@ -271,7 +273,7 @@ export function SessionForm({
       {rule && (
         <RegularsFields
           rule={rule}
-          hint={`For this session only. Leave both empty for the campaign's rule: ${campaignRule.regular_n ?? DEFAULT_RULE.n} of the last ${campaignRule.regular_m ?? DEFAULT_RULE.m}. ${REGULARS.notYet}`}
+          hint={`For this session only. Leave both empty for the campaign's rule: ${campaignRule.regular_n ?? DEFAULT_RULE.n} of the last ${campaignRule.regular_m ?? DEFAULT_RULE.m}. ${REGULARS.who}`}
         />
       )}
 
