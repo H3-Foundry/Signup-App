@@ -7,6 +7,9 @@ import { LimitedTextarea } from "./LimitedTextarea";
 import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import { startTransition, useActionState } from "react";
 import { SaveButton } from "./FormButtons";
+import { RegularsFields } from "./RegularsFields";
+import { DEFAULT_RULE, type RegularRule } from "@/lib/manage/regulars";
+import { REGULARS } from "@/lib/messages";
 import { createSession, updateSession, type FormState } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
 
@@ -90,6 +93,8 @@ export function SessionForm({
   canChangeDm = true,
   openDefaultHint = null,
   timeFormat,
+  rule,
+  campaignRule,
 }: {
   values: SessionFormValues;
   tables: TableOption[];
@@ -104,6 +109,11 @@ export function SessionForm({
   openDefaultHint?: string | null;
   // The DM's 12h/24h setting, for the time dropdown labels.
   timeFormat: TimeFormat;
+  // This session's own regulars numbers; null hides them (the database
+  // doesn't have them yet).
+  rule: RegularRule | null;
+  // The campaign's, which apply when the session has none.
+  campaignRule: RegularRule;
 }) {
   const [state, action, pending] = useActionState(sessionId ? updateSession : createSession, null);
   const currentDm = dms.find((d) => d.id === values.dm_id);
@@ -249,7 +259,7 @@ export function SessionForm({
           defaultValue={values.general_open_at}
           aria-describedby="open_hint"
         />
-        <label htmlFor="priority_open_at">Regulars (phase 2)</label>
+        <label htmlFor="priority_open_at">Regulars (not switched on yet)</label>
         <input
           id="priority_open_at"
           name="priority_open_at"
@@ -258,6 +268,12 @@ export function SessionForm({
           aria-describedby="open_hint"
         />
       </fieldset>
+      {rule && (
+        <RegularsFields
+          rule={rule}
+          hint={`For this session only. Leave both empty for the campaign's rule: ${campaignRule.regular_n ?? DEFAULT_RULE.n} of the last ${campaignRule.regular_m ?? DEFAULT_RULE.m}. ${REGULARS.notYet}`}
+        />
+      )}
 
       {sessionId ? (
         <div>

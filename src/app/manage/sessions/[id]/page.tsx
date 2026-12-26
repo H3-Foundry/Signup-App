@@ -12,7 +12,10 @@ import {
   toLocalInput,
   toLocalParts,
 } from "@/lib/manage/sessions";
+import { loadAttendance } from "@/lib/manage/attendance";
+import { loadSessionRule } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
+import { AttendanceForm } from "../../AttendanceForm";
 import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
@@ -66,13 +69,18 @@ async function EditSessionContent({ params, searchParams }: Props) {
     );
   }
 
-  const [tables, dms] = await Promise.all([loadTableOptions(supabase), loadDmOptions(supabase)]);
-  const tz = session.venue_timezone;
-  const start = toLocalParts(session.starts_at, tz);
-  const end = toLocalParts(session.ends_at, tz);
   const now = new Date();
   const ended = new Date(session.ends_at) <= now;
   const started = new Date(session.starts_at) <= now;
+  const [tables, dms, rule, attendance] = await Promise.all([
+    loadTableOptions(supabase),
+    loadDmOptions(supabase),
+    loadSessionRule(supabase, session.id),
+    started && session.status === "published" ? loadAttendance(supabase, session.id) : null,
+  ]);
+  const tz = session.venue_timezone;
+  const start = toLocalParts(session.starts_at, tz);
+  const end = toLocalParts(session.ends_at, tz);
 
   return (
     <>
@@ -91,7 +99,14 @@ async function EditSessionContent({ params, searchParams }: Props) {
         </p>
       )}
       {ended && <p className="muted">This session has ended.</p>}
-      {/* Recap first once the session has started: that's what the DM comes
+      {/* Null before the session starts, and on a database without attendance. */}
+      {attendance && (
+        <section className="profile-section" aria-labelledby="attendance-heading">
+          <h2 id="attendance-heading">Attendance</h2>
+          <AttendanceForm sessionId={session.id} people={attendance} />
+        </section>
+      )}
+      {/* Recap before the details once the session has started: that's what the DM comes
           back for. Cancelled sessions have no recap (the public pages skip them). */}
       {started && session.status !== "cancelled" && (
         <section className="profile-section" aria-labelledby="recap-heading">
@@ -108,6 +123,8 @@ async function EditSessionContent({ params, searchParams }: Props) {
           dms={dms}
           canChangeDm={runsCampaign}
           timeFormat={manager.timeFormat}
+          rule={rule}
+          campaignRule={campaign}
           values={{
             title: session.title,
             date: start.date,

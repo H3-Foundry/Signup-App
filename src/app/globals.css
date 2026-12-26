@@ -765,3 +765,26 @@ a {
   font-weight: 400;
   opacity: 0.75;
 }
+
+/* Attendance on a session's manage page: a name, then Came / Didn't come. */
+.attendance-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.attendance-list li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.attendance-list legend {
+  overflow-wrap: anywhere;
+}
+
+.attendance-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+}

@@ -8,8 +8,9 @@
 // (DM_NOT_ELIGIBLE); a constraint refuses two sessions on one table at once.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { DB_SESSION, RECAP, SESSION_FORM, dbMessage } from "@/lib/messages";
+import { ATTENDANCE, DB_ATTENDANCE, DB_SESSION, RECAP, SESSION_FORM, dbMessage } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
+import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -57,7 +58,7 @@ type Parsed = {
     max_level: number | null;
     description: string | null;
     status: (typeof STATUSES)[number];
-  };
+  } & Partial<RegularRule>;
   // Local wall-clock values at the venue, "YYYY-MM-DD HH:MM".
   start: string;
   end: string;
@@ -108,6 +109,9 @@ function parseSession(formData: FormData): Parsed | string {
   const status = text(formData, "status");
   if (!(STATUSES as readonly string[]).includes(status)) return SESSION_FORM.badStatus;
 
+  const regulars = parseRegulars(formData);
+  if (typeof regulars === "string") return regulars;
+
   const start = `${date} ${startTime}`;
   // datetime-local gives "2026-12-20T10:01".
   const open = (key: string): string | null | undefined => {
@@ -137,6 +141,7 @@ function parseSession(formData: FormData): Parsed | string {
       max_level: maxLevel,
       description: description || null,
       status: status as Parsed["fields"]["status"],
+      ...regulars,
     },
     start,
     end: `${endDate} ${endTime}`,
@@ -287,4 +292,27 @@ export async function updateRecap(_prev: FormState, formData: FormData): Promise
 
   refresh();
   return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved };
+}
+
+// Who came. save_attendance() checks everything (who may save, that the
+// session has started, that everyone with a seat is marked) and replaces the
+// session's whole sheet. The form sends one mark_<player id> per person.
+export async function saveAttendance(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
+
+  const marked = (value: string) =>
+    [...formData.entries()]
+      .filter(([k, v]) => k.startsWith("mark_") && v === value)
+      .map(([k]) => k.slice("mark_".length));
+  const came = marked("came");
+  const { error } = await supabase.rpc("save_attendance", {
+    p_session_id: text(formData, "session_id"),
+    p_came: came,
+    p_absent: marked("absent"),
+  });
+  if (error) return { ok: false, message: dbMessage(DB_ATTENDANCE, error.message, ATTENDANCE.saveFailed) };
+
+  refresh();
+  return { ok: true, message: came.length > 0 ? ATTENDANCE.saved : ATTENDANCE.savedNobody };
 }

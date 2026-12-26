@@ -7,6 +7,7 @@
 // campaign's own DMs (or an admin) change it, and only the columns used here.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { MANAGE } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,7 +60,7 @@ type CampaignFields = {
   start_min_level: number | null;
   start_max_level: number | null;
   description: string | null;
-};
+} & Partial<RegularRule>;
 
 // Optional level 1-20; empty = none. Returns undefined when invalid.
 function parseLevel(formData: FormData, key: string): number | null | undefined {
@@ -100,6 +101,9 @@ function parseCampaign(formData: FormData): CampaignFields | string {
     : "");
   if (description.length > DESCRIPTION_MAX) return MANAGE.descriptionTooLong(DESCRIPTION_MAX);
 
+  const regulars = parseRegulars(formData);
+  if (typeof regulars === "string") return regulars;
+
   return {
     name,
     type_id: typeId,
@@ -112,6 +116,7 @@ function parseCampaign(formData: FormData): CampaignFields | string {
     start_min_level: minLevel,
     start_max_level: maxLevel,
     description: description || null,
+    ...regulars,
   };
 }
 
