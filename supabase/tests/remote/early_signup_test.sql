@@ -148,6 +148,27 @@ delete from public.sessions where id = z1;
 perform pg_temp.t('a 9 AM game needs its own times', u||1, format(adds,'09:00','draft',null,null), 'ERR: OPEN_TIME_AFTER_START');
 perform pg_temp.t('and can have them', u||1, format(adds,'09:00','draft','2031-06-05 10:01 America/Chicago','2031-06-07 10:01 America/Chicago'), 'ok');
 
+-- ---- moving the session (the campaign's time for regulars is 5 days before, 09:00)
+delete from public.sessions where id = z1;
+perform pg_temp.t('usual times again', u||1, format(adds,'17:00','published',null,null), 'ok');
+perform pg_temp.t('a week later', u||1, 'update public.sessions set starts_at = ''2031-06-15 17:00 America/Chicago'', ends_at = ''2031-06-15 21:00 America/Chicago'', priority_open_at = priority_open_at, general_open_at = general_open_at where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('both times follow', 'postgres', times, '06-10 09:00 / 06-15 10:01');
+perform pg_temp.t('to the week before', u||1, 'update public.sessions set starts_at = ''2031-06-01 17:00 America/Chicago'', ends_at = ''2031-06-01 21:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('both follow back', 'postgres', times, '05-27 09:00 / 06-01 10:01');
+update public.campaigns set priority_open_days_before = 6 where id = '92000000-0000-4000-8000-0000000000c1';
+perform pg_temp.t('a new start time, same day', u||1, 'update public.sessions set starts_at = ''2031-06-01 16:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('changes nothing, whatever the campaign says now', 'postgres', times, '05-27 09:00 / 06-01 10:01');
+update public.campaigns set priority_open_days_before = 5 where id = '92000000-0000-4000-8000-0000000000c1';
+perform pg_temp.t('the DM sets only everyone''s time', u||1, 'update public.sessions set general_open_at = ''2031-05-31 12:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('moved again', u||1, 'update public.sessions set starts_at = ''2031-06-08 17:00 America/Chicago'', ends_at = ''2031-06-08 21:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('the DM''s time stays; the usual one is held to it', 'postgres', times, '05-31 12:00 / 05-31 12:00');
+perform pg_temp.t('a DM cannot unmark it', u||1, 'update public.sessions set general_open_custom = false where id = '''||z1||''' returning general_open_custom::text', 'ERR: permission denied%');
+perform pg_temp.t('emptied: the usual ones', u||1, 'update public.sessions set general_open_at = null where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('for both', 'postgres', times, '06-03 09:00 / 06-08 10:01');
+perform pg_temp.t('the DM sets a time that a move leaves behind the start', u||1, 'update public.sessions set general_open_at = ''2031-06-07 12:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('refused with a reason', u||1, 'update public.sessions set starts_at = ''2031-06-01 17:00 America/Chicago'', ends_at = ''2031-06-01 21:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ERR: OPEN_TIME_AFTER_START');
+update public.sessions set status = 'draft' where id = z1;
+
 -- sessions from before this rule, with empty times
 alter table public.sessions disable trigger session_defaults_on_update;
 update public.sessions set priority_open_at = null, general_open_at = null where id in (c2, z1);

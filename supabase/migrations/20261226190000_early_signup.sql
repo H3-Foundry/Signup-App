@@ -19,8 +19,9 @@
 -- Opening times nobody set (owner decision, 2026-12-26): the session's own
 -- times, else the campaign's, else 3 days before for regulars and the day of
 -- the session for everyone, both at 10:01 AM venue time. So an empty time no
--- longer means "open as soon as it is published". Sessions already published
--- with empty times stay open; nothing is rewritten.
+-- longer means "open as soon as it is published". They follow the session when
+-- a DM moves it to another date; times a DM set stay. Sessions that exist today
+-- keep the times they have, and the published ones without any stay open.
 -- Seats already taken are never touched when a time or someone's attendance
 -- changes.
 --
@@ -392,9 +393,20 @@ create trigger advance_waitlist
   execute function private.session_changed_waitlist();
 
 -- ---- 5. Opening times nobody set --------------------------------------------------------------
+-- Which of a session's two times a DM set. The others are the usual ones, and
+-- move along when the session moves to another date (owner decision,
+-- 2026-12-26). Kept by the trigger below, whatever a client sends.
+alter table public.sessions
+  add column priority_open_custom boolean not null default false,
+  add column general_open_custom  boolean not null default false;
+-- Times that exist today: nobody recorded who set them, so they stay put.
+update public.sessions
+set priority_open_custom = priority_open_at is not null,
+    general_open_custom  = general_open_at is not null;
+
 -- Changed: 3 days before / same day at 10:01 when the campaign has no times
--- either, and also when a DM empties the times of an existing session or saves
--- a draft without them.
+-- either; and it now also runs on updates, when a DM empties a time, saves a
+-- draft without them, or moves the session.
 -- Error code added: PRIORITY_AFTER_GENERAL.
 create or replace function private.session_defaults()
 returns trigger
@@ -405,44 +417,72 @@ declare
   c  public.campaigns;
   tz text;
   local_date date;
-  v_default_priority boolean := false;
+  v_moved boolean;
+  v_fill_priority boolean;
+  v_fill_general  boolean;
 begin
-  -- Published (or cancelled) with an empty time from before this rule: leave it.
-  if tg_op = 'UPDATE' and old.status <> 'draft'
-     and (new.priority_open_at is not null or old.priority_open_at is null)
-     and (new.general_open_at is not null or old.general_open_at is null) then
-    return new;
-  end if;
-
   select * into c from public.campaigns where id = new.campaign_id;
   select timezone into tz from public.venues where id = new.venue_id;
-
-  if new.title is null or btrim(new.title) = '' then
-    new.title := c.name;
-  end if;
-
   local_date := (new.starts_at at time zone tz)::date;
 
-  if new.priority_open_at is null then
-    v_default_priority := true;
+  if tg_op = 'INSERT' then
+    if new.title is null or btrim(new.title) = '' then
+      new.title := c.name;
+    end if;
+    v_fill_priority := new.priority_open_at is null;
+    v_fill_general  := new.general_open_at is null;
+    new.priority_open_custom := not v_fill_priority;
+    new.general_open_custom  := not v_fill_general;
+  else
+    v_moved := new.venue_id <> old.venue_id
+               or local_date <> (old.starts_at at time zone tz)::date;
+
+    if new.general_open_at is null then
+      -- Published with an empty time from before this rule: leave it open.
+      v_fill_general := old.general_open_at is not null or old.status = 'draft';
+      new.general_open_custom := false;
+    elsif new.general_open_at is distinct from old.general_open_at then
+      v_fill_general := false;
+      new.general_open_custom := true;
+    else
+      v_fill_general := v_moved and not old.general_open_custom;
+      new.general_open_custom := old.general_open_custom;
+    end if;
+
+    if new.priority_open_at is null then
+      v_fill_priority := old.priority_open_at is not null or old.status = 'draft';
+      new.priority_open_custom := false;
+    elsif new.priority_open_at is distinct from old.priority_open_at then
+      v_fill_priority := false;
+      new.priority_open_custom := true;
+    else
+      -- Also when everyone's time changes: the usual one may have been held
+      -- back to it (see below).
+      v_fill_priority := not old.priority_open_custom
+        and (v_moved or new.general_open_at is distinct from old.general_open_at);
+      new.priority_open_custom := old.priority_open_custom;
+    end if;
+  end if;
+
+  if v_fill_general then
+    new.general_open_at :=
+      ((local_date - coalesce(c.general_open_days_before, 0))
+       + coalesce(c.general_open_time, time '10:01')) at time zone tz;
+  end if;
+  if v_fill_priority then
     new.priority_open_at :=
       ((local_date - coalesce(c.priority_open_days_before, 3))
        + coalesce(c.priority_open_time, time '10:01')) at time zone tz;
   end if;
 
-  if new.general_open_at is null then
-    new.general_open_at :=
-      ((local_date - coalesce(c.general_open_days_before, 0))
-       + coalesce(c.general_open_time, time '10:01')) at time zone tz;
-  end if;
-
-  -- Everyone's time was set earlier than the default for regulars: no window.
-  if v_default_priority and new.priority_open_at > new.general_open_at then
+  -- Everyone's time is earlier than the usual one for regulars: no window.
+  if not new.priority_open_custom and new.priority_open_at > new.general_open_at then
     new.priority_open_at := new.general_open_at;
   end if;
 
-  -- A default can land at or after the start (10:01 for a morning game). Say so
-  -- clearly instead of failing a check constraint.
+  -- A usual time can land at or after the start (10:01 for a morning game), and
+  -- so can a DM's own time once the session moves. Say so clearly instead of
+  -- failing a check constraint.
   if new.general_open_at >= new.starts_at then
     raise exception 'OPEN_TIME_AFTER_START'
       using detail = format('signups would open at %s, after the session starts at %s',
@@ -459,7 +499,6 @@ end;
 $$;
 
 create trigger session_defaults_on_update
-  before update of priority_open_at, general_open_at, status, starts_at on public.sessions
-  for each row
-  when (new.priority_open_at is null or new.general_open_at is null)
-  execute function private.session_defaults();
+  before update of starts_at, venue_id, status, priority_open_at, general_open_at,
+                   priority_open_custom, general_open_custom on public.sessions
+  for each row execute function private.session_defaults();

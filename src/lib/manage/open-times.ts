@@ -27,5 +27,5 @@ export function emptyTimesHint(c: CampaignTimes, tf: TimeFormat): string {
   const g = DEFAULT_OPEN.general;
   const everyone = describeOpen(c.general_open_days_before ?? g.days, c.general_open_time ?? g.time, tf);
   const regulars = describeOpen(c.priority_open_days_before ?? p.days, c.priority_open_time ?? p.time, tf);
-  return `Leave empty for the usual times: everyone from ${everyone}; regulars from ${regulars}. Times are the venue's local time.`;
+  return `Leave empty for the usual times: everyone from ${everyone}; regulars from ${regulars}. These follow the session if you change its date; times you set yourself stay. Times are the venue's local time.`;
 }
