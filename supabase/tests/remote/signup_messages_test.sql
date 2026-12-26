@@ -4,7 +4,7 @@
 -- entry in TEST_RESULTS should have "ok": true.
 -- It runs the timer's own function, so real sessions are looked at too; what
 -- that would queue is rolled back with the rest.
--- Needs migration 20261226210000_signup_messages.
+-- Needs migrations up to 20261226220000_no_reminder_after_cancel.
 do $do$
 declare
   u text := '00000000-0000-4000-8000-0000000009d';  -- + 1..7: accounts
@@ -131,6 +131,15 @@ perform pg_temp.t('same time for everyone: nothing', 'postgres', format(told,'op
 update public.sessions set general_open_at = now() + interval '1 day', regular_n = 4, regular_m = 4 where id = a;
 perform private.send_signup_messages();
 perform pg_temp.t('nobody qualifies: nothing', 'postgres', format(told,'opening'), '<null>');
+
+-- ---- cancelled earlier: the first message, but no reminder -----------------------------
+update public.sessions set seat_cap = 9, regular_n = null, regular_m = null, starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '1 day', general_open_at = now() + interval '1 day' where id = a;
+insert into public.signups(session_id, player_id, character_id, status, cancelled_at) values (a, (u||5)::uuid, (h||5)::uuid, 'cancelled', now());
+perform private.send_signup_messages();
+perform pg_temp.t('5 cancelled: still told when it opens', 'postgres', format(told,'opening'), '2,5');
+update public.sessions set general_open_at = now() - interval '1 minute' where id = a;
+perform private.send_signup_messages();
+perform pg_temp.t('but not reminded', 'postgres', format(told,'reminder'), '2');
 
 -- ---- own seats and waitlist offers ------------------------------------------------------
 perform pg_temp.t('a waitlist message is queued', 'postgres', format('select (private.queue_waitlist_message(%L, ''waitlist_offer'', ''x'', now() + interval ''2 days'', ''America/Chicago'') is not null)::text', u||2), 'true');
