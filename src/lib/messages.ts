@@ -300,11 +300,16 @@ export const DB_ATTENDANCE: Record<string, string> = {
   ATTENDANCE_NOT_IN_CAMPAIGN: "Someone you added has no character in this campaign.",
 };
 
+// Top of every page, except on production.
+export const TEST_SITE = "Test site: nothing here is a real signup";
+
 export const ATTENDANCE = {
   hint:
     "Signing up doesn't count as coming, so mark each person. If someone left early, you decide " +
     "whether it counts. You can correct this later. It isn't shown on the public pages.",
   nobodyListed: "Nobody had a seat.",
+  newPlayer:
+    "Someone brand new? Have them sign in and add a character in this campaign. Then reload this page to add them.",
   left: (n: number) => `${n} still to mark.`,
   saveFailed: "Couldn't save attendance",
   saved: "Attendance saved.",
