@@ -136,7 +136,7 @@ export function WaitlistSettingsForm({ current }: { current: WaitlistSettings })
   return (
     <form action={action} onSubmit={submitWith(action)} className="stack-form">
       <fieldset className="choice-group">
-        <legend>Waitlists</legend>
+        <legend>Waitlists and overnight messages</legend>
         <label className="choice">
           <input
             type="checkbox"

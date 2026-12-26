@@ -213,8 +213,8 @@ export const WAITLIST_SETTINGS = {
     "that time, you're asked first and never moved.",
   overnight: "Message me between 10 PM and 9 AM too",
   overnightHint:
-    "Otherwise messages wait until 9 AM, except for games that start by 10 AM. The time you " +
-    "have to answer doesn't run overnight either way.",
+    "Otherwise messages about signup and waitlists wait until 9 AM, except for games that start " +
+    "by 10 AM. The time you have to answer a waitlist offer doesn't run overnight either way.",
 };
 
 const CANT_REACH =

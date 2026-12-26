@@ -158,6 +158,13 @@ update public.sessions set general_open_at = now() - interval '1 minute' where i
 perform private.send_signup_messages();
 perform pg_temp.t('but not reminded', 'postgres', format(told,'reminder'), '2');
 
+-- ---- the overnight setting: quiet hours all day, 1 and 2 have it on ----------------------
+update public.waitlist_settings set quiet_from = '00:00:01', quiet_until = '00:00';
+update public.profiles set waitlist_overnight = true where id in ((u||1)::uuid, (u||2)::uuid);
+update public.sessions set starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '1 day', general_open_at = now() + interval '1 day' where id = a;
+perform private.send_signup_messages();
+perform pg_temp.t('at night: now for who asked, later for 5', 'postgres', 'select string_agg(right(m.profile_id::text,1) || case when m.next_attempt_at <= now() then '' now'' else '' later'' end, '','' order by m.profile_id) from public.discord_messages m join private.signup_notices n on n.message_id = m.id where n.session_id = '''||a||''' and m.state = ''pending'' and n.game_date = (select (starts_at at time zone ''America/Chicago'')::date from public.sessions where id = n.session_id)', '1 now,2 now,5 later');
+
 -- ---- own seats and waitlist offers ------------------------------------------------------
 perform pg_temp.t('a waitlist message is queued', 'postgres', format('select (private.queue_waitlist_message(%L, ''waitlist_offer'', ''x'', now() + interval ''2 days'', ''America/Chicago'') is not null)::text', u||2), 'true');
 perform pg_temp.t('2 turns those off', u||2, 'update public.profiles set notify_seats = false where id = auth.uid() returning ''ok''', 'ok');
