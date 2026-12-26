@@ -13,7 +13,8 @@ declare
   c1 uuid := '94000000-0000-4000-8000-0000000000c1';
   c2 uuid := '94000000-0000-4000-8000-0000000000c2';
   e1 uuid := '94000000-0000-4000-8000-0000000000e1';
-  claim text; joins text; cancel text; opens text; seats text; offers text;
+  z1 uuid := '94000000-0000-4000-8000-0000000000f1';
+  times text; adds text; claim text; joins text; cancel text; opens text; seats text; offers text;
 begin
   execute $cf$create temp table r(n serial, name text, expect text, got text, ok boolean)$cf$;
   execute $cf$create function pg_temp.t(p_name text, p_who text, p_sql text, p_expect text) returns void language plpgsql as $f$
@@ -125,11 +126,38 @@ perform pg_temp.t('the DM opens it: 3 gets an offer at once', 'postgres', format
 perform pg_temp.t('the DM sets 2 of 4 for this session', u||1, 'update public.sessions set regular_n = 2, regular_m = 4 where id = '''||c2||''' returning ''ok''', 'ok');
 perform pg_temp.t('4 is a regular there now', u||4, format(opens,'c2'), 'regular priority');
 perform pg_temp.t('5 still is not', u||5, format(claim,'c2',h||5), 'ERR: SIGNUPS_NOT_OPEN_YET');
-update public.sessions set priority_open_at = null where id = c2;
-perform pg_temp.t('no priority time: regulars wait too', u||2, format(claim,'c2',h||2), 'ERR: SIGNUPS_NOT_OPEN_YET');
-perform pg_temp.t('no priority time: nothing for the card', u||2, format(opens,'c2'), '<null>');
-update public.sessions set priority_open_at = now() + interval '1 hour', general_open_at = null where id = c2;
-perform pg_temp.t('no general time: open to everyone', u||5, format(claim,'c2',h||5), 'confirmed');
+
+-- ---- times nobody set: session, then campaign, then 3 days before / same day at 10:01
+-- z1 is a Sunday, 5 PM. Times below are Chicago time.
+times := 'select to_char(priority_open_at at time zone ''America/Chicago'', ''MM-DD HH24:MI'')||'' / ''||to_char(general_open_at at time zone ''America/Chicago'', ''MM-DD HH24:MI'') from public.sessions where id = '''||z1||'''';
+adds := 'insert into public.sessions(id, campaign_id, venue_id, table_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at) values ('''||z1||''', ''92000000-0000-4000-8000-0000000000c1'', ''90000000-0000-4000-8000-0000000000c1'', ''91000000-0000-4000-8000-0000000000c1'', ''2031-06-08 %s America/Chicago'', ''2031-06-08 21:00 America/Chicago'', 4, ''%s'', %L, %L) returning ''ok''';
+perform pg_temp.t('new session, no times anywhere', u||1, format(adds,'17:00','published',null,null), 'ok');
+perform pg_temp.t('3 days before and the same day, 10:01', 'postgres', times, '06-05 10:01 / 06-08 10:01');
+perform pg_temp.t('the DM sets both', u||1, 'update public.sessions set priority_open_at = ''2031-06-01 08:00 America/Chicago'', general_open_at = ''2031-06-02 08:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('the DM''s times stand', 'postgres', times, '06-01 08:00 / 06-02 08:00');
+perform pg_temp.t('emptied again', u||1, 'update public.sessions set priority_open_at = null, general_open_at = null where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('back to the default', 'postgres', times, '06-05 10:01 / 06-08 10:01');
+perform pg_temp.t('everyone set earlier than the regulars'' default', u||1, 'update public.sessions set priority_open_at = null, general_open_at = ''2031-06-02 08:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('no window then', 'postgres', times, '06-02 08:00 / 06-02 08:00');
+perform pg_temp.t('regulars set later than everyone''s default', u||1, 'update public.sessions set priority_open_at = ''2031-06-08 12:00 America/Chicago'', general_open_at = null where id = '''||z1||''' returning ''ok''', 'ERR: PRIORITY_AFTER_GENERAL');
+delete from public.sessions where id = z1;
+update public.campaigns set priority_open_days_before = 5, priority_open_time = '09:00' where id = '92000000-0000-4000-8000-0000000000c1';
+perform pg_temp.t('the campaign sets only the regulars'' time', u||1, format(adds,'17:00','draft',null,null), 'ok');
+perform pg_temp.t('campaign first, default for the rest', 'postgres', times, '06-03 09:00 / 06-08 10:01');
+delete from public.sessions where id = z1;
+perform pg_temp.t('a 9 AM game needs its own times', u||1, format(adds,'09:00','draft',null,null), 'ERR: OPEN_TIME_AFTER_START');
+perform pg_temp.t('and can have them', u||1, format(adds,'09:00','draft','2031-06-05 10:01 America/Chicago','2031-06-07 10:01 America/Chicago'), 'ok');
+
+-- sessions from before this rule, with empty times
+alter table public.sessions disable trigger session_defaults_on_update;
+update public.sessions set priority_open_at = null, general_open_at = null where id in (c2, z1);
+alter table public.sessions enable trigger session_defaults_on_update;
+perform pg_temp.t('already published: still open to everyone', u||5, format(claim,'c2',h||5), 'confirmed');
+perform pg_temp.t('already published: nothing for the card', u||2, format(opens,'c2'), '<null>');
+perform pg_temp.t('the DM saves it unchanged', u||1, 'update public.sessions set priority_open_at = null, general_open_at = null, starts_at = starts_at, status = ''published'' where id = '''||c2||''' returning ''ok''', 'ok');
+perform pg_temp.t('and it stays open', 'postgres', 'select (general_open_at is null)::text from public.sessions where id = '''||c2||'''', 'true');
+perform pg_temp.t('an old draft gets the times when published', u||1, 'update public.sessions set status = ''published'', starts_at = ''2031-06-08 17:00 America/Chicago'' where id = '''||z1||''' returning ''ok''', 'ok');
+perform pg_temp.t('from the campaign and the default', 'postgres', times, '06-03 09:00 / 06-08 10:01');
 
 -- ---- after the general opening
 update public.sessions set priority_open_at = now() - interval '2 days', general_open_at = now() - interval '1 minute' where id = c1;

@@ -7,6 +7,7 @@
 // campaign's own DMs (or an admin) change it, and only the columns used here.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { DEFAULT_OPEN } from "@/lib/manage/open-times";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { MANAGE } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,13 @@ function text(formData: FormData, key: string): string {
 
 type OpenDefault = { days: number | null; time: string | null; minutes: number | null };
 
-// One "signups open N days before, at HH:MM" pair. Both empty = no default.
+// Minutes relative to midnight of the session's day; earlier = smaller.
+function openMinutes(days: number, time: string): number {
+  const [hh, mm] = time.split(":").map(Number);
+  return -days * 1440 + hh * 60 + mm;
+}
+
+// One "signups open N days before, at HH:MM" pair. Both empty = the default.
 function parseOpen(formData: FormData, prefix: string, label: string): OpenDefault | string {
   const daysRaw = text(formData, `${prefix}_days`);
   const timeRaw = text(formData, `${prefix}_time`);
@@ -42,10 +49,8 @@ function parseOpen(formData: FormData, prefix: string, label: string): OpenDefau
   const m = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/.exec(timeRaw);
   if (!m) return MANAGE.badTime;
   const days = Number(daysRaw);
-  const hh = Number(m[1]);
-  const mm = Number(m[2]);
-  // Minutes relative to midnight of the session's day; earlier = smaller.
-  return { days, time: `${m[1]}:${m[2]}`, minutes: -days * 1440 + hh * 60 + mm };
+  const time = `${m[1]}:${m[2]}`;
+  return { days, time, minutes: openMinutes(days, time) };
 }
 
 type CampaignFields = {
@@ -86,7 +91,10 @@ function parseCampaign(formData: FormData): CampaignFields | string {
   if (typeof general === "string") return general;
   // Sessions require priority_open_at <= general_open_at, so catch a bad pair
   // of defaults here rather than when a DM later creates a session.
-  if (priority.minutes !== null && general.minutes !== null && priority.minutes > general.minutes) {
+  // An empty general time counts as its default; an empty priority time never
+  // clashes, because the database moves it to the general one if it's later.
+  const generalMinutes = general.minutes ?? openMinutes(DEFAULT_OPEN.general.days, DEFAULT_OPEN.general.time);
+  if (priority.minutes !== null && priority.minutes > generalMinutes) {
     return MANAGE.priorityAfterGeneral;
   }
 

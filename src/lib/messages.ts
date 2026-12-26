@@ -262,8 +262,11 @@ export const DB_SESSION: Record<string, string> = {
     "players to cancel first.",
   DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
   OPEN_TIME_AFTER_START:
-    "The campaign's default signup time falls after this session starts. Set the signup " +
-    "open time for this session yourself.",
+    "The usual signup time falls after this session starts. Set the signup open times for " +
+    "this session yourself.",
+  PRIORITY_AFTER_GENERAL:
+    "Regulars would be able to sign up later than everyone else. Set a time for everyone too, " +
+    "or an earlier one for regulars.",
 };
 
 export const SESSION_FORM = {

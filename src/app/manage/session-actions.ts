@@ -236,8 +236,8 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
   }
 
   // RLS: zero rows updated means this user doesn't manage the session.
-  // Empty open times mean "no restriction" here: the campaign defaults are
-  // only applied when a session is created.
+  // Empty open times: the database fills in the campaign's or the default
+  // ones (private.session_defaults), as on create.
   const { data, error } = await supabase
     .from("sessions")
     .update({

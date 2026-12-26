@@ -16,8 +16,11 @@
 -- The check is in the database, in the one function every signup, switch and
 -- waitlist entry goes through: private.lock_and_check_signup().
 --
--- A session with no general_open_at is open to everyone as soon as it is
--- published, as before; a priority time on its own does nothing.
+-- Opening times nobody set (owner decision, 2026-12-26): the session's own
+-- times, else the campaign's, else 3 days before for regulars and the day of
+-- the session for everyone, both at 10:01 AM venue time. So an empty time no
+-- longer means "open as soon as it is published". Sessions already published
+-- with empty times stay open; nothing is rewritten.
 -- Seats already taken are never touched when a time or someone's attendance
 -- changes.
 --
@@ -387,3 +390,76 @@ create trigger advance_waitlist
         (new.seat_cap, new.status, new.starts_at, new.priority_open_at, new.general_open_at,
          new.venue_id, new.regular_n, new.regular_m))
   execute function private.session_changed_waitlist();
+
+-- ---- 5. Opening times nobody set --------------------------------------------------------------
+-- Changed: 3 days before / same day at 10:01 when the campaign has no times
+-- either, and also when a DM empties the times of an existing session or saves
+-- a draft without them.
+-- Error code added: PRIORITY_AFTER_GENERAL.
+create or replace function private.session_defaults()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  c  public.campaigns;
+  tz text;
+  local_date date;
+  v_default_priority boolean := false;
+begin
+  -- Published (or cancelled) with an empty time from before this rule: leave it.
+  if tg_op = 'UPDATE' and old.status <> 'draft'
+     and (new.priority_open_at is not null or old.priority_open_at is null)
+     and (new.general_open_at is not null or old.general_open_at is null) then
+    return new;
+  end if;
+
+  select * into c from public.campaigns where id = new.campaign_id;
+  select timezone into tz from public.venues where id = new.venue_id;
+
+  if new.title is null or btrim(new.title) = '' then
+    new.title := c.name;
+  end if;
+
+  local_date := (new.starts_at at time zone tz)::date;
+
+  if new.priority_open_at is null then
+    v_default_priority := true;
+    new.priority_open_at :=
+      ((local_date - coalesce(c.priority_open_days_before, 3))
+       + coalesce(c.priority_open_time, time '10:01')) at time zone tz;
+  end if;
+
+  if new.general_open_at is null then
+    new.general_open_at :=
+      ((local_date - coalesce(c.general_open_days_before, 0))
+       + coalesce(c.general_open_time, time '10:01')) at time zone tz;
+  end if;
+
+  -- Everyone's time was set earlier than the default for regulars: no window.
+  if v_default_priority and new.priority_open_at > new.general_open_at then
+    new.priority_open_at := new.general_open_at;
+  end if;
+
+  -- A default can land at or after the start (10:01 for a morning game). Say so
+  -- clearly instead of failing a check constraint.
+  if new.general_open_at >= new.starts_at then
+    raise exception 'OPEN_TIME_AFTER_START'
+      using detail = format('signups would open at %s, after the session starts at %s',
+                            new.general_open_at, new.starts_at),
+            hint = 'Set general_open_at (and priority_open_at) explicitly for this session.';
+  end if;
+  if new.priority_open_at > new.general_open_at then
+    raise exception 'PRIORITY_AFTER_GENERAL'
+      using detail = format('regulars at %s, everyone at %s', new.priority_open_at, new.general_open_at);
+  end if;
+
+  return new;
+end;
+$$;
+
+create trigger session_defaults_on_update
+  before update of priority_open_at, general_open_at, status, starts_at on public.sessions
+  for each row
+  when (new.priority_open_at is null or new.general_open_at is null)
+  execute function private.session_defaults();

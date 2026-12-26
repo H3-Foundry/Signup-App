@@ -203,14 +203,14 @@ export function CampaignForm({
       <OpenDefault
         prefix="general"
         legend="Signups open (default for new sessions)"
-        hint="Counted from the session's date at the venue. Example: 0 days before at 10:01 opens signups at 10:01 on game day. Leave both empty to open signups as soon as a session is published."
+        hint="Counted from the session's date at the venue. Leave both empty for 10:01 AM on the day of the session (0 days before)."
         days={campaign?.general_open_days_before ?? null}
         time={campaign?.general_open_time ?? null}
       />
       <OpenDefault
         prefix="priority"
         legend="Priority signups open (optional)"
-        hint="When regulars can sign up. Works only with a time above, and must be no later than it. Leave both empty for no early signup."
+        hint="When regulars can sign up. Leave both empty for 10:01 AM, 3 days before. For no early signup, use the same days and time as above."
         days={campaign?.priority_open_days_before ?? null}
         time={campaign?.priority_open_time ?? null}
       />
