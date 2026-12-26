@@ -111,6 +111,7 @@ export function AttendanceForm({ sessionId, people }: { sessionId: string; peopl
           </select>
         </>
       )}
+      <p className="muted hint">{ATTENDANCE.newPlayer}</p>
       {left > 0 && <p className="muted hint">{ATTENDANCE.left(left)}</p>}
       <p>
         <button
