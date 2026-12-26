@@ -4,7 +4,7 @@
 -- entry in TEST_RESULTS should have "ok": true.
 -- It runs the timer's own function, so real sessions are looked at too; what
 -- that would queue is rolled back with the rest.
--- Needs migrations up to 20261226220000_signup_message_changes.
+-- Needs migrations up to 20261226230000_signup_messages_overnight.
 do $do$
 declare
   u text := '00000000-0000-4000-8000-0000000009d';  -- + 1..7: accounts

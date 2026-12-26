@@ -3,18 +3,26 @@
 
 export type QueuedMessage = { id: string; discord_id: string; body: string; attempt: number };
 
+// A post in the group's channel. With discord_message_id it is edited in place.
+export type ChannelPost = {
+  id: string;
+  channel_id: string;
+  discord_message_id: string | null;
+  body: string;
+  attempt: number;
+};
+
 export type Outcome =
-  | { outcome: "sent" }
+  | { outcome: "sent"; messageId?: string }
   | { outcome: "failed"; error: string }
   // stop: the problem affects every message (rate limit, bad token), so leave
   // the rest of the batch for later instead of repeating the same refusal.
   | { outcome: "retry"; error: string; retryAfterSeconds?: number; stop: boolean };
 
-export type Deps = {
-  fetch: typeof fetch;
-  botToken: string;
-  claim: () => Promise<QueuedMessage[]>;
-  finish: (message: QueuedMessage, result: Outcome) => Promise<void>;
+type Discord = { fetch: typeof fetch; botToken: string };
+export type Deps<T = QueuedMessage> = Discord & {
+  claim: () => Promise<T[]>;
+  finish: (item: T, result: Outcome) => Promise<void>;
 };
 
 const API = "https://discord.com/api/v10";
@@ -26,6 +34,9 @@ const SUPPRESS_EMBEDS = 1 << 2; // no link preview box under the message
 // 50278 no server in common.
 const UNREACHABLE = new Set([10013, 50007, 50278]);
 const OPENING_DMS_TOO_FAST = 40003;
+// 50001 no access to the channel, 50013 missing permission: somebody may fix
+// that in the server's settings, so try again later.
+const FIXABLE = new Set([50001, 50013]);
 
 async function readProblem(res: Response): Promise<Outcome> {
   const data = (await res.json().catch(() => ({}))) as { code?: number; retry_after?: number };
@@ -42,24 +53,36 @@ async function readProblem(res: Response): Promise<Outcome> {
     };
   }
   if (res.status === 401) return { outcome: "retry", error: "discord_bad_token", stop: true };
+  if (FIXABLE.has(code)) return { outcome: "retry", error: `discord_${code}`, stop: false };
   if (res.status >= 500) return { outcome: "retry", error: `discord_http_${res.status}`, stop: false };
   return { outcome: "failed", error: code ? `discord_${code}` : `discord_http_${res.status}` };
 }
 
-export async function sendOne(message: QueuedMessage, deps: Pick<Deps, "fetch" | "botToken">): Promise<Outcome> {
-  const post = (path: string, body: unknown) =>
-    deps.fetch(`${API}${path}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bot ${deps.botToken}`,
-        "Content-Type": "application/json",
-        // Discord requires this shape: DiscordBot (url, version).
-        "User-Agent": "DiscordBot (https://signup-app-neon.vercel.app, 1)",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+function call(deps: Discord, method: "POST" | "PATCH", path: string, body: unknown): Promise<Response> {
+  return deps.fetch(`${API}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bot ${deps.botToken}`,
+      "Content-Type": "application/json",
+      // Discord requires this shape: DiscordBot (url, version).
+      "User-Agent": "DiscordBot (https://signup-app-neon.vercel.app, 1)",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+}
 
+function noAnswer(e: unknown): Outcome {
+  const timedOut = e instanceof Error && e.name === "TimeoutError";
+  return { outcome: "retry", error: timedOut ? "discord_timeout" : "discord_network", stop: false };
+}
+
+// If a retry repeats a message Discord already took a few minutes ago, it
+// returns that one instead of sending it twice. 25 characters at most.
+const nonce = (id: string) => ({ nonce: id.replaceAll("-", "").slice(0, 25), enforce_nonce: true });
+
+export async function sendOne(message: QueuedMessage, deps: Discord): Promise<Outcome> {
+  const post = (path: string, body: unknown) => call(deps, "POST", path, body);
   try {
     // Opens the conversation, or returns the one that already exists.
     const channelRes = await post("/users/@me/channels", { recipient_id: message.discord_id });
@@ -70,25 +93,39 @@ export async function sendOne(message: QueuedMessage, deps: Pick<Deps, "fetch" |
       content: message.body,
       allowed_mentions: { parse: [] }, // text like @everyone never pings anyone
       flags: SUPPRESS_EMBEDS,
-      // If a retry repeats a message Discord already took a few minutes ago,
-      // it returns that one instead of sending it twice. 25 characters at most.
-      nonce: message.id.replaceAll("-", "").slice(0, 25),
-      enforce_nonce: true,
+      ...nonce(message.id),
     });
     if (!sendRes.ok) return await readProblem(sendRes);
     return { outcome: "sent" };
   } catch (e) {
-    const timedOut = e instanceof Error && e.name === "TimeoutError";
-    return { outcome: "retry", error: timedOut ? "discord_timeout" : "discord_network", stop: false };
+    return noAnswer(e);
   }
 }
 
-export async function runBatch(deps: Deps): Promise<void> {
+export async function sendPost(post: ChannelPost, deps: Discord): Promise<Outcome> {
+  const path = `/channels/${post.channel_id}/messages`;
+  const content = { content: post.body, allowed_mentions: { parse: [] } }; // never pings
+  try {
+    const res = post.discord_message_id
+      ? await call(deps, "PATCH", `${path}/${post.discord_message_id}`, content)
+      : await call(deps, "POST", path, { ...content, flags: SUPPRESS_EMBEDS, ...nonce(post.id) });
+    if (!res.ok) return await readProblem(res);
+    const { id } = (await res.json()) as { id: string };
+    return { outcome: "sent", messageId: id };
+  } catch (e) {
+    return noAnswer(e);
+  }
+}
+
+export const runBatch = (deps: Deps) => run(deps, sendOne);
+export const runPosts = (deps: Deps<ChannelPost>) => run(deps, sendPost);
+
+async function run<T>(deps: Deps<T>, send: (item: T, deps: Discord) => Promise<Outcome>): Promise<void> {
   const messages = await deps.claim();
   let stopped: Extract<Outcome, { outcome: "retry" }> | null = null;
   for (const message of messages) {
     // One at a time on purpose: it keeps well under Discord's limits.
-    const result: Outcome = stopped ?? (await sendOne(message, deps));
+    const result: Outcome = stopped ?? (await send(message, deps));
     await deps.finish(message, result);
     if (result.outcome === "retry" && result.stop) stopped = result;
   }

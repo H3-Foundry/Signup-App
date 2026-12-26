@@ -2,7 +2,7 @@
 // Uses a fake Discord; nothing is sent.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Outcome, type QueuedMessage, runBatch, sendOne } from "./sender.ts";
+import { type ChannelPost, type Outcome, type QueuedMessage, runBatch, sendOne, sendPost } from "./sender.ts";
 
 const msg = (n: number): QueuedMessage => ({
   id: `0000000${n}-1111-4222-8333-444444444444`,
@@ -11,11 +11,11 @@ const msg = (n: number): QueuedMessage => ({
   attempt: 1,
 });
 
-type Call = { url: string; body: Record<string, unknown>; headers: Record<string, string> };
+type Call = { url: string; method: string; body: Record<string, unknown>; headers: Record<string, string> };
 function fakeDiscord(replies: (Response | Error)[]) {
   const calls: Call[] = [];
   const fetchFn = (async (url: string, init: RequestInit) => {
-    calls.push({ url, body: JSON.parse(init.body as string), headers: init.headers as Record<string, string> });
+    calls.push({ url, method: init.method as string, body: JSON.parse(init.body as string), headers: init.headers as Record<string, string> });
     const reply = replies.shift();
     if (!reply) throw new Error("unexpected call");
     if (reply instanceof Error) throw reply;
@@ -72,4 +72,33 @@ test("a bad token stops the batch after one call, and every message is retried l
   await runBatch({ ...d, claim: async () => [msg(1), msg(2), msg(3)], finish: async (_m, r) => void results.push(r) });
   assert.equal(d.calls.length, 1);
   assert.deepEqual(results.map((r) => r.outcome), ["retry", "retry", "retry"]);
+});
+
+const post = (messageId: string | null): ChannelPost => ({
+  id: "00000009-1111-4222-8333-444444444444", channel_id: "77", discord_message_id: messageId,
+  body: "Signup is open @everyone", attempt: 1,
+});
+
+test("a new channel post: one call, no ping, and it returns the post's id", async () => {
+  const d = fakeDiscord([json(200, { id: "555" })]);
+  assert.deepEqual(await sendPost(post(null), d), { outcome: "sent", messageId: "555" });
+  assert.equal(d.calls[0].method, "POST");
+  assert.match(d.calls[0].url, /\/channels\/77\/messages$/);
+  assert.deepEqual(d.calls[0].body.allowed_mentions, { parse: [] });
+  assert.equal(d.calls[0].body.enforce_nonce, true);
+});
+
+test("a changed post is edited in place, still without a ping", async () => {
+  const d = fakeDiscord([json(200, { id: "555" })]);
+  assert.deepEqual(await sendPost(post("555"), d), { outcome: "sent", messageId: "555" });
+  assert.equal(d.calls[0].method, "PATCH");
+  assert.match(d.calls[0].url, /\/channels\/77\/messages\/555$/);
+  assert.deepEqual(d.calls[0].body, { content: "Signup is open @everyone", allowed_mentions: { parse: [] } });
+});
+
+test("missing permission is tried again; a deleted post is not", async () => {
+  const denied = fakeDiscord([json(403, { code: 50013 })]);
+  assert.deepEqual(await sendPost(post(null), denied), { outcome: "retry", error: "discord_50013", stop: false });
+  const gone = fakeDiscord([json(404, { code: 10008 })]);
+  assert.deepEqual(await sendPost(post("555"), gone), { outcome: "failed", error: "discord_10008" });
 });
