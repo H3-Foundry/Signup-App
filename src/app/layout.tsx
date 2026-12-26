@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { SiteNav, SiteNavFallback } from "./SiteNav";
+import { TEST_SITE } from "@/lib/messages";
+import { isTestSite } from "@/lib/supabase/env";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,6 +23,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        {isTestSite() && <p className="test-banner">{TEST_SITE}</p>}
         <nav className="site-nav" aria-label="Main">
           <Suspense fallback={<SiteNavFallback />}>
             <SiteNav />

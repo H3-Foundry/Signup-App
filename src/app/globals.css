@@ -788,3 +788,13 @@ a {
   align-items: center;
   gap: 0 1.5rem;
 }
+
+/* "Test site" strip above the navigation, everywhere but production. */
+.test-banner {
+  padding: 0.4rem 1.25rem;
+  background: #ffd54f;
+  color: #171717;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
