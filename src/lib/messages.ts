@@ -287,6 +287,37 @@ export const SESSION_FORM = {
   saved: "Saved.",
 };
 
+// ---- DM/admin pages: attendance and the regulars rule ------------------------------
+
+// save_attendance()
+export const DB_ATTENDANCE: Record<string, string> = {
+  NOT_ALLOWED: "You don't manage this session, so you can't change it.",
+  SESSION_NOT_FOUND: "This session no longer exists.",
+  SESSION_NOT_PUBLISHED: "Only a published session has attendance. This one is a draft or was cancelled.",
+  SESSION_NOT_STARTED: "You can enter attendance once the session has started.",
+  ATTENDANCE_INCOMPLETE: "Mark everyone who had a seat before saving.",
+  ATTENDANCE_CONFLICT: "Someone is marked both ways. Reload the page and try again.",
+  ATTENDANCE_NOT_IN_CAMPAIGN: "Someone you added has no character in this campaign.",
+};
+
+export const ATTENDANCE = {
+  hint:
+    "Signing up doesn't count as coming, so mark each person. If someone left early, you decide " +
+    "whether it counts. You can correct this later. It isn't shown on the public pages.",
+  nobodyListed: "Nobody had a seat.",
+  left: (n: number) => `${n} still to mark.`,
+  saveFailed: "Couldn't save attendance",
+  saved: "Attendance saved.",
+  savedNobody: "Attendance saved with nobody there. A day nobody came to doesn't count toward who is a regular.",
+};
+
+export const REGULARS = {
+  pair: "For regulars, fill in both numbers or leave both empty.",
+  range: (max: number) => `The numbers for regulars must be whole numbers from 1 to ${max}.`,
+  order: "For regulars, the first number can't be higher than the second.",
+  notYet: "Early signup for regulars isn't switched on yet.",
+};
+
 // ---- DM/admin pages: recaps ------------------------------------------------------
 
 export const RECAP = {

@@ -2,6 +2,7 @@
 // row-level security decides what they can see and change; the role checks
 // here only decide what to show. The database refuses anything else.
 import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
+import { regularsAvailable, type RegularRule } from "./regulars";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Role = "player" | "dm" | "admin";
@@ -37,9 +38,10 @@ export type CampaignDetail = {
   start_min_level: number | null;
   start_max_level: number | null;
   description: string | null;
-};
+} & RegularRule;
 
 export type FormOptions = {
+  regulars: boolean; // the database has the regulars rule
   types: Option[];
   statuses: (Option & { description: string | null; allows_signups: boolean })[];
   tables: Option[]; // "Venue · Table 1"
@@ -117,7 +119,7 @@ export async function loadCampaignDetail(
     .select(
       "id, name, type_id, usual_table_id, status_id, priority_open_days_before, " +
         "priority_open_time, general_open_days_before, general_open_time, " +
-        "start_min_level, start_max_level, description",
+        "start_min_level, start_max_level, description, regular_n, regular_m",
     )
     .eq("id", id)
     .maybeSingle<CampaignDetail>();
@@ -138,7 +140,8 @@ type StatusRow = {
 };
 
 export async function loadFormOptions(supabase: SupabaseClient): Promise<FormOptions> {
-  const [types, statuses, tables] = await Promise.all([
+  const [regulars, types, statuses, tables] = await Promise.all([
+    regularsAvailable(supabase),
     supabase.from("campaign_types").select("id, label").order("sort_order"),
     supabase
       .from("campaign_statuses")
@@ -154,6 +157,7 @@ export async function loadFormOptions(supabase: SupabaseClient): Promise<FormOpt
     if (r.error) throw new Error(`Couldn't load the form options: ${r.error.message}`);
   }
   return {
+    regulars,
     types: (types.data ?? []).map((t) => ({ id: t.id as string, label: t.label as string })),
     statuses: (statuses.data ?? []).map((s) => ({
       id: s.id,

@@ -12,6 +12,7 @@ import {
   loadTableOptions,
   newSessionDefaults,
 } from "@/lib/manage/sessions";
+import { regularsAvailable } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
 import { SessionForm } from "../../../../SessionForm";
 import { managerGate } from "../../../../gate";
@@ -61,10 +62,11 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
     );
   }
 
-  const [sessions, tables, dms] = await Promise.all([
+  const [sessions, tables, dms, regulars] = await Promise.all([
     loadCampaignSessions(supabase, campaign.id),
     loadTableOptions(supabase),
     loadDmOptions(supabase),
+    regularsAvailable(supabase),
   ]);
   const now = new Date();
   const d = newSessionDefaults(sessions, campaign, manager.userId, now);
@@ -92,6 +94,8 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
         dms={dms}
         openDefaultHint={hint}
         timeFormat={manager.timeFormat}
+        rule={regulars ? { regular_n: null, regular_m: null } : null}
+        campaignRule={campaign}
         values={{
           title: "",
           date: "",
