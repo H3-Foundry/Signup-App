@@ -10,14 +10,15 @@ import {
   sendTestMessage,
   setCharacterActive,
   updateDisplayName,
+  updateMessageSettings,
   updateTimeFormat,
   updateWaitlistSettings,
   type FormState,
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
-import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
+import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, MESSAGE_SETTINGS, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
 import { SaveButton } from "../manage/FormButtons";
-import type { CampaignOption, Character, TestMessage, WaitlistSettings } from "@/lib/profile/data";
+import type { CampaignOption, Character, MessageSettings, TestMessage, WaitlistSettings } from "@/lib/profile/data";
 
 // Edit forms submit through onSubmit so React doesn't reset them after each
 // save; that keeps SaveButton's "nothing changed" check accurate. action=
@@ -86,6 +87,41 @@ export function TimeFormatForm({ current }: { current: TimeFormat }) {
           <input type="radio" name="time_format" value="24h" defaultChecked={current === "24h"} />
           24-hour (17:00)
         </label>
+      </fieldset>
+      <p>
+        <SaveButton label="Save" pending={pending} result={state} />
+      </p>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function MessageSettingsForm({ current }: { current: MessageSettings }) {
+  const [state, action, pending] = useActionState(updateMessageSettings, null);
+  return (
+    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+      <fieldset className="choice-group">
+        <legend>What to message you about</legend>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="notify_openings"
+            defaultChecked={current.notify_openings}
+            aria-describedby="openings_hint"
+          />
+          {MESSAGE_SETTINGS.openings}
+        </label>
+        <p className="muted hint" id="openings_hint">{MESSAGE_SETTINGS.openingsHint}</p>
+        <label className="choice">
+          <input
+            type="checkbox"
+            name="notify_seats"
+            defaultChecked={current.notify_seats}
+            aria-describedby="seats_hint"
+          />
+          {MESSAGE_SETTINGS.seats}
+        </label>
+        <p className="muted hint" id="seats_hint">{MESSAGE_SETTINGS.seatsHint}</p>
       </fieldset>
       <p>
         <SaveButton label="Save" pending={pending} result={state} />

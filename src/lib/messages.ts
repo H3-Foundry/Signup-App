@@ -195,6 +195,16 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
   TEST_TOO_SOON: "You just sent a test. Wait a few minutes before sending another.",
 };
 
+// The two switches that turn Discord messages off, on the profile page.
+export const MESSAGE_SETTINGS = {
+  openings: "Tell me when signup opens for games where I'm a regular",
+  openingsHint: "Includes one reminder, when signup opens to everyone, if you haven't signed up.",
+  seats: "Tell me about my seats and waitlist offers",
+  seatsHint:
+    "Careful: a waitlist offer only lasts a few hours. With this off, you could be offered a seat " +
+    "and lose it, or be seated automatically, without a message.",
+};
+
 // The two waitlist settings on the profile page.
 export const WAITLIST_SETTINGS = {
   autoSeat: "Seat me automatically when I'm next in line",

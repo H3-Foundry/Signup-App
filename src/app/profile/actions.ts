@@ -79,6 +79,26 @@ export async function updateTimeFormat(_prev: FormState, formData: FormData): Pr
   return { ok: true, message: PROFILE.saved };
 }
 
+// Which Discord messages to send. An unticked box isn't sent.
+export async function updateMessageSettings(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOT_SIGNED_IN;
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .update({
+      notify_openings: formData.get("notify_openings") === "on",
+      notify_seats: formData.get("notify_seats") === "on",
+    })
+    .eq("id", userId)
+    .select("id");
+  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
+  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
+
+  refresh();
+  return { ok: true, message: PROFILE.saved };
+}
+
 // Seat me automatically / message me overnight. An unticked box isn't sent.
 export async function updateWaitlistSettings(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
