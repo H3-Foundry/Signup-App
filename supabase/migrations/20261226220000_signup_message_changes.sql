@@ -1,9 +1,10 @@
--- No reminder for a regular who already cancelled for that session (owner
--- decision, 2026-12-26). Leaving its waitlist counts as cancelling too.
--- The first message, when signup opens, is unchanged.
+-- Two changes to the messages for regulars (owner decisions, 2026-12-26):
+--   * no reminder for a regular who already cancelled for that session.
+--     Leaving its waitlist counts as cancelling too;
+--   * clearer wording in the first message.
 --
--- Only private.send_signup_messages() changes, by one condition. create or
--- replace keeps its permissions. Needs 20261226210000_signup_messages.
+-- Only private.send_signup_messages() changes. create or replace keeps its
+-- permissions. Needs 20261226210000_signup_messages.
 create or replace function private.send_signup_messages()
 returns void
 language plpgsql
@@ -84,12 +85,18 @@ begin
           || E'The table is full, but you can join the waitlist in case a seat opens.\n'
         else
           'Signup is open for ' || v_title || E'.\n'
+          || case
+               when v_open then ''
+               when v_free > 0 then E'You''re a regular, so you can sign up now, before everyone else!\n'
+               else E'The table is already full, but you''re a regular, so you can join the waitlist now, before everyone else!\n'
+             end
           || case when v_open then ''
-             else 'You''re a regular, so you can sign up before everyone else, who can from '
+             else 'Signup opens for everyone else '
                   || to_char(s.general_open_at at time zone x.tz, 'FMDy, Mon FMDD "at" FMHH12:MI AM')
                   || E'.\n' end
           || case when v_free > 0 then E'No seat is held for you, so sign up to get one.\n'
-             else E'The table is already full, but you can join the waitlist.\n' end
+             when v_open then E'The table is already full, but you can join the waitlist.\n'
+             else '' end
         end
         || private.session_link(s.id, case when v_free > 0 then 'Sign up' else 'Join the waitlist' end)
         || E'\nYou can turn these messages off on your profile.';

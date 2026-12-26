@@ -4,7 +4,7 @@
 -- entry in TEST_RESULTS should have "ok": true.
 -- It runs the timer's own function, so real sessions are looked at too; what
 -- that would queue is rolled back with the rest.
--- Needs migrations up to 20261226220000_no_reminder_after_cancel.
+-- Needs migrations up to 20261226220000_signup_message_changes.
 do $do$
 declare
   u text := '00000000-0000-4000-8000-0000000009d';  -- + 1..7: accounts
@@ -79,7 +79,7 @@ insert into public.signups(session_id, player_id, character_id, status, confirme
 update public.sessions set priority_open_at = now() - interval '1 minute' where id = a;
 perform private.send_signup_messages();
 perform pg_temp.t('regulars are told: not the DM, 4 (off), 6 (in) or 7', 'postgres', format(told,'opening'), '2,3,5');
-perform pg_temp.t('what it says', 'postgres', format(body,2,'opening'), 'Signup is open for "ZZ Main" (%).%You''re a regular%everyone else, who can from%No seat is held for you%Sign up%turn these messages off%');
+perform pg_temp.t('what it says', 'postgres', format(body,2,'opening'), 'Signup is open for "ZZ Main" (%).%You''re a regular, so you can sign up now, before everyone else!'||chr(10)||'Signup opens for everyone else %.%No seat is held for you%Sign up%turn these messages off%');
 perform pg_temp.t('no reminder yet', 'postgres', format(told,'reminder'), '<null>');
 perform private.send_signup_messages();
 perform pg_temp.t('once each', 'postgres', format('select count(*)::text from public.discord_messages where kind = ''signup_opening'' and profile_id::text like %L', u||'_'), '3');
@@ -109,7 +109,7 @@ update public.sessions set seat_cap = 2, starts_at = starts_at + interval '7 day
 perform private.send_signup_messages();
 perform pg_temp.t('moved: told again', 'postgres', format(told,'opening'), '2,5');
 perform pg_temp.t('the old reminder is dropped', 'postgres', format(pend,'reminder'), '<null>');
-perform pg_temp.t('full: offers the waitlist', 'postgres', format('select m.body from public.discord_messages m where m.profile_id = %L and m.kind = ''signup_opening'' and m.state = ''pending''', u||2), '%already full%join the waitlist.%Join the waitlist%');
+perform pg_temp.t('full: offers the waitlist', 'postgres', format('select m.body from public.discord_messages m where m.profile_id = %L and m.kind = ''signup_opening'' and m.state = ''pending''', u||2), '%already full%join the waitlist now%Signup opens for everyone else%Join the waitlist%');
 update public.sessions set general_open_at = now() - interval '1 minute' where id = a;
 perform private.send_signup_messages();
 perform pg_temp.t('full: the reminder goes out', 'postgres', format(told,'reminder'), '2,5');
