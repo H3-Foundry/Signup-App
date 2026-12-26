@@ -11,6 +11,7 @@ import { redirect } from "next/navigation";
 import { ATTENDANCE, DB_ATTENDANCE, DB_SESSION, RECAP, SESSION_FORM, dbMessage } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
+import { toLocalInput } from "@/lib/manage/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -213,12 +214,44 @@ export async function createSession(_prev: FormState, formData: FormData): Promi
   redirect(`/manage/sessions/${data.id}?created=1`);
 }
 
+// Which of the form's two opening times still show the usual time the database
+// filled in (not one a DM set). None on a database without early signup.
+async function untouchedUsualTimes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+  formData: FormData,
+): Promise<("general_open_at" | "priority_open_at")[]> {
+  const { data } = await supabase
+    .from("sessions")
+    .select("general_open_at, priority_open_at, general_open_custom, priority_open_custom, venues(timezone)")
+    .eq("id", sessionId)
+    .maybeSingle<{
+      general_open_at: string | null;
+      priority_open_at: string | null;
+      general_open_custom: boolean;
+      priority_open_custom: boolean;
+      venues: { timezone: string } | null;
+    }>();
+  if (!data?.venues) return [];
+  const tz = data.venues.timezone;
+  const untouched = (key: "general_open_at" | "priority_open_at", custom: boolean) =>
+    !custom && data[key] !== null && text(formData, key) === toLocalInput(data[key], tz);
+  return [
+    ...(untouched("general_open_at", data.general_open_custom) ? (["general_open_at"] as const) : []),
+    ...(untouched("priority_open_at", data.priority_open_custom) ? (["priority_open_at"] as const) : []),
+  ];
+}
+
 export async function updateSession(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
   const sessionId = text(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
+  // A usual opening time the DM didn't touch isn't theirs to validate or save:
+  // the database moves it along if the date changes.
+  const usual = await untouchedUsualTimes(supabase, sessionId, formData);
+  for (const key of usual) formData.delete(key);
   const parsed = parseSession(formData);
   if (typeof parsed === "string") return { ok: false, message: parsed };
   const venue = await tableVenue(supabase, parsed.fields.table_id);
@@ -236,8 +269,8 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
   }
 
   // RLS: zero rows updated means this user doesn't manage the session.
-  // Empty open times mean "no restriction" here: the campaign defaults are
-  // only applied when a session is created.
+  // Empty open times: the database fills in the campaign's or the default
+  // ones (private.session_defaults), as on create.
   const { data, error } = await supabase
     .from("sessions")
     .update({
@@ -245,8 +278,12 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
       venue_id: venue.venueId,
       starts_at: `${parsed.start} ${venue.tz}`,
       ends_at: `${parsed.end} ${venue.tz}`,
-      general_open_at: parsed.generalOpen ? `${parsed.generalOpen} ${venue.tz}` : null,
-      priority_open_at: parsed.priorityOpen ? `${parsed.priorityOpen} ${venue.tz}` : null,
+      ...(!usual.includes("general_open_at") && {
+        general_open_at: parsed.generalOpen ? `${parsed.generalOpen} ${venue.tz}` : null,
+      }),
+      ...(!usual.includes("priority_open_at") && {
+        priority_open_at: parsed.priorityOpen ? `${parsed.priorityOpen} ${venue.tz}` : null,
+      }),
     })
     .eq("id", sessionId)
     .select("id");

@@ -97,7 +97,7 @@ t "DM blocks Brin (expect t, dm id)"; as d "select dm_blocked, dm_blocked_by fro
 t "player deactivates blocked character (expect f|t)"; as 1 "select active, dm_blocked from set_character_active('$C1', false)"
 t "player reactivates blocked character (expect CHARACTER_BLOCKED)"; as 1 "select set_character_active('$C1', true)"
 t "DM reactivates blocked character; block stays (expect t|t)"; as d "select active, dm_blocked from set_character_active('$C1', true)"
-q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000b1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '40 days'), (date_trunc('day', now()) + interval '17 hours' + interval '40 days 4 hours'),3,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000b1'"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000b1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '40 days'), (date_trunc('day', now()) + interval '17 hours' + interval '40 days 4 hours'),3,'published'); update sessions set priority_open_at='2025-01-01', general_open_at='2025-01-01' where id='30000000-0000-0000-0000-0000000000b1'"
 t "blocked character claims (expect CHARACTER_BLOCKED)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000b1','$C1')"
 t "admin lifts block (expect f)"; as a "select dm_blocked from set_character_dm_block('$C1', false)"
 q "delete from sessions where id='30000000-0000-0000-0000-0000000000b1'"
@@ -129,8 +129,9 @@ t "drafts: player 0, DM 2"; as 1 "select count(*) from sessions where status='dr
 echo "=== CLAIMS"
 S1=30000000-0000-0000-0000-000000000001; S2=30000000-0000-0000-0000-000000000002
 C2=$(q "select id from characters where name='Odd'"); C3=$(q "select id from characters where name='Ghosty'")
+q "update sessions set priority_open_at=general_open_at where id='$S1'"  # nobody is a regular yet: everyone could sign up from the priority time
 t "claim before general open (expect SIGNUPS_NOT_OPEN_YET)"; as 1 "select claim_seat('$S1','$C1')"
-q "update sessions set general_open_at=null, priority_open_at=null where id in ('$S1','$S2')"
+q "update sessions set priority_open_at='2025-01-01', general_open_at='2025-01-01' where id in ('$S1','$S2')"
 t "someone else's character (expect CHARACTER_INVALID)"; as 1 "select claim_seat('$S1','$C2')"
 t "direct insert (expect permission denied)"; as 1 "insert into signups(session_id,player_id,character_id,status) values ('$S1',auth.uid(),'$C1','confirmed')"
 t "anon claim (expect permission denied)"; as anon "select claim_seat('$S1','$C1')"
@@ -150,7 +151,7 @@ t "p2 cancels p1's signup (SIGNUP_NOT_FOUND)"; as 2 "select cancel_signup('$SU1'
 t "p1 cancels; p3 claims; p1 re-claims (cancelled, confirmed, SESSION_FULL)"; as 1 "select status from cancel_signup('$SU1')"; as 3 "select status from claim_seat('$S1','$C3')"; as 1 "select claim_seat('$S1','$C1')"
 t "p1 takes S2 now (confirmed)"; as 1 "select status from claim_seat('$S2','$C1')"
 t "cancel after start (expect SESSION_STARTED, row still confirmed)"
-q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000f9','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),3,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000f9'"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000f9','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),3,'published'); update sessions set priority_open_at='2025-01-01', general_open_at='2025-01-01' where id='30000000-0000-0000-0000-0000000000f9'"
 as 2 "select status from claim_seat('30000000-0000-0000-0000-0000000000f9','$C2')"
 q "update sessions set starts_at=now() - interval '1 hour', ends_at=now() + interval '3 hours' where id='30000000-0000-0000-0000-0000000000f9'"
 SUC=$(q "select id from signups where session_id='30000000-0000-0000-0000-0000000000f9'")
@@ -170,7 +171,7 @@ t "player adds character with no campaign (expect RLS error)"; as 1 "insert into
 t "player adds character in Fresh (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$FRESH') returning name"
 t "player adds same name in Curse (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$CID') returning name"
 t "player moves a character to another campaign (expect permission denied)"; as 1 "update characters set campaign_id='$FRESH' where name='Nomad' and campaign_id='$CID' returning 1"
-q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000e1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),4,'published'); update sessions set general_open_at=null, priority_open_at=null where id='30000000-0000-0000-0000-0000000000e1'"
+q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_cap,status) values ('30000000-0000-0000-0000-0000000000e1','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '50 days'), (date_trunc('day', now()) + interval '17 hours' + interval '50 days 4 hours'),4,'published'); update sessions set priority_open_at='2025-01-01', general_open_at='2025-01-01' where id='30000000-0000-0000-0000-0000000000e1'"
 t "Fresh character claims a Curse session (expect CHARACTER_WRONG_CAMPAIGN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000e1',(select id from characters where name='Nomad' and campaign_id='$FRESH'))"
 t "DM pauses Curse (expect paused)"; as d "update campaigns set status_id=(select id from campaign_statuses where key='paused') where id='$CID' returning (select key from campaign_statuses where id=status_id)"
 t "claim in a paused campaign (expect CAMPAIGN_NOT_OPEN)"; as 1 "select claim_seat('30000000-0000-0000-0000-0000000000e1',(select id from characters where name='Nomad' and campaign_id='$CID'))"
@@ -184,7 +185,7 @@ q "insert into sessions(id,campaign_id,venue_id,table_id,starts_at,ends_at,seat_
 ('30000000-0000-0000-0000-000000000004','$CID','$V','$T1', (date_trunc('day', now()) + interval '17 hours' + interval '20 days'), (date_trunc('day', now()) + interval '17 hours' + interval '20 days 4 hours'),5,'published'),
 ('30000000-0000-0000-0000-000000000005','$CID','$V','$T2', (date_trunc('day', now()) + interval '17 hours' + interval '20 days 2 hours'), (date_trunc('day', now()) + interval '17 hours' + interval '20 days 6 hours'),5,'published'),
 ('30000000-0000-0000-0000-000000000006','$CID','$V','$T1', (date_trunc('day', now()) + interval '17 hours' + interval '30 days'), (date_trunc('day', now()) + interval '17 hours' + interval '30 days 4 hours'),6,'published');
-update sessions set general_open_at=null, priority_open_at=null;"
+update sessions set priority_open_at='2025-01-01', general_open_at='2025-01-01';"
 tx() { echo "begin; set local role authenticated; set local request.jwt.claim.sub='${U}$1'; select 'claimed', status from claim_seat('$2','$3'); select pg_sleep($4); commit;" | $P 2>&1 | grep -E 'claimed|ERROR' | sed "s/^/   [$1] /"; }
 t "last-seat race: p2 holds lock 3s, p3 tries (expect p2 claimed, p3 SESSION_FULL)"
 tx 2 30000000-0000-0000-0000-000000000003 $C2 3 & sleep 1; tx 3 30000000-0000-0000-0000-000000000003 $C3 0; wait

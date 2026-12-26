@@ -203,14 +203,14 @@ export function CampaignForm({
       <OpenDefault
         prefix="general"
         legend="Signups open (default for new sessions)"
-        hint="Counted from the session's date at the venue. Example: 0 days before at 10:01 opens signups at 10:01 on game day. Leave both empty to open signups as soon as a session is published."
+        hint="Counted from the session's date at the venue. Leave both empty for 10:01 AM on the day of the session (0 days before)."
         days={campaign?.general_open_days_before ?? null}
         time={campaign?.general_open_time ?? null}
       />
       <OpenDefault
         prefix="priority"
         legend="Priority signups open (optional)"
-        hint="For regulars, once early signup is switched on. Must be no later than the time above. Leave both empty for none."
+        hint="When regulars can sign up. Leave both empty for 10:01 AM, 3 days before. For no early signup, use the same days and time as above."
         days={campaign?.priority_open_days_before ?? null}
         time={campaign?.priority_open_time ?? null}
       />
@@ -220,7 +220,7 @@ export function CampaignForm({
       {options.regulars && (
         <RegularsFields
           rule={{ regular_n: campaign?.regular_n ?? null, regular_m: campaign?.regular_m ?? null }}
-          hint={`Leave both empty for ${DEFAULT_RULE.n} of the last ${DEFAULT_RULE.m}. Only sessions whose attendance you've entered count. ${REGULARS.notYet}`}
+          hint={`Leave both empty for ${DEFAULT_RULE.n} of the last ${DEFAULT_RULE.m}. Only sessions whose attendance you've entered count. ${REGULARS.who}`}
         />
       )}
 

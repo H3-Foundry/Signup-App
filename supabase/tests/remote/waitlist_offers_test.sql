@@ -58,9 +58,9 @@ insert into public.characters(id, owner_id, name, campaign_id) values
  ('93000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-0000000009a4','OF4','92000000-0000-4000-8000-00000000000a');
 -- O1: one seat, years away. O2 overlaps it. The timer job itself never sees
 -- these rows, because nothing here is committed.
-insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status) values
- ('94000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-00000000000a','ZZ O1','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001','2031-09-07 17:00 America/Chicago','2031-09-07 21:00 America/Chicago',1,'published'),
- ('94000000-0000-4000-8000-000000000002','92000000-0000-4000-8000-00000000000a','ZZ O2','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','2031-09-07 17:00 America/Chicago','2031-09-07 21:00 America/Chicago',1,'published');
+insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at) values
+ ('94000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-00000000000a','ZZ O1','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001','2031-09-07 17:00 America/Chicago','2031-09-07 21:00 America/Chicago',1,'published','2025-01-01','2025-01-01'),
+ ('94000000-0000-4000-8000-000000000002','92000000-0000-4000-8000-00000000000a','ZZ O2','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','2031-09-07 17:00 America/Chicago','2031-09-07 21:00 America/Chicago',1,'published','2025-01-01','2025-01-01');
 
 
 perform pg_temp.p('both settings start off', $$select bool_or(waitlist_auto_seat or waitlist_overnight)::text from public.profiles where id::text like '00000000-0000-4000-8000-0000000009a_'$$, 'false');
@@ -188,8 +188,8 @@ perform pg_temp.p('...and drops its unsent message', $$select count(*)||'/'||cou
 
 -- ---- automatic seating, and the only person waiting -------------------------------
 update public.profiles set waitlist_auto_seat = true where id = '00000000-0000-4000-8000-0000000009a2';
-insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status) values
- ('94000000-0000-4000-8000-000000000003','92000000-0000-4000-8000-00000000000a','ZZ O3','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','2031-09-14 17:00 America/Chicago','2031-09-14 21:00 America/Chicago',1,'published');
+insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at) values
+ ('94000000-0000-4000-8000-000000000003','92000000-0000-4000-8000-00000000000a','ZZ O3','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','2031-09-14 17:00 America/Chicago','2031-09-14 21:00 America/Chicago',1,'published','2025-01-01','2025-01-01');
 perform pg_temp.t('p1 takes O3', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000003','93000000-0000-4000-8000-000000000001')$$, 'confirmed');
 perform pg_temp.t('p2 waits, alone', '00000000-0000-4000-8000-0000000009a2', $$select status::text from public.join_waitlist('94000000-0000-4000-8000-000000000003','93000000-0000-4000-8000-000000000002')$$, 'waitlist');
 perform pg_temp.t('p1 cancels O3', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '94000000-0000-4000-8000-000000000003' and status <> 'cancelled'))$$, 'cancelled');
@@ -256,8 +256,8 @@ insert into public.venues(id, name, timezone)
   select '90000000-0000-4000-8000-000000000002', 'ZZ Noon Venue', 'Etc/GMT' || case when h >= 0 then '+' else '' end || h
   from (select extract(hour from now() at time zone 'UTC')::int - 12 as h) x;
 insert into public.game_tables(id, venue_id, name) values ('91000000-0000-4000-8000-000000000003','90000000-0000-4000-8000-000000000002','ZZ T3');
-insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status) values
- ('94000000-0000-4000-8000-000000000004','92000000-0000-4000-8000-00000000000a','ZZ O4','90000000-0000-4000-8000-000000000002','91000000-0000-4000-8000-000000000003',now()+interval '4 hours',now()+interval '8 hours',1,'published');
+insert into public.sessions(id, campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at) values
+ ('94000000-0000-4000-8000-000000000004','92000000-0000-4000-8000-00000000000a','ZZ O4','90000000-0000-4000-8000-000000000002','91000000-0000-4000-8000-000000000003',now()+interval '4 hours',now()+interval '8 hours',1,'published','2025-01-01','2025-01-01');
 perform pg_temp.t('p1 takes O4, today', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000001')$$, 'confirmed');
 perform pg_temp.t('p2 waits for O4, alone', '00000000-0000-4000-8000-0000000009a2', $$select status::text from public.join_waitlist('94000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000002')$$, 'waitlist');
 perform pg_temp.t('p1 cancels O4', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '94000000-0000-4000-8000-000000000004' and status <> 'cancelled'))$$, 'cancelled');

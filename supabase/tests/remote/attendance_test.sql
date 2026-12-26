@@ -176,8 +176,8 @@ perform pg_temp.t('its DM can', '00000000-0000-4000-8000-0000000009a4', $$select
 perform pg_temp.t('a sheet needs a session or a date', 'postgres', $$insert into public.attendance_sheets(campaign_id) values ('92000000-0000-4000-8000-00000000000b') returning 1$$, 'ERR: %attendance_sheets_session_or_date%');
 perform pg_temp.t('a sheet cannot name another campaign than its session', 'postgres', $$insert into public.attendance_sheets(campaign_id, session_id) values ('92000000-0000-4000-8000-00000000000b','94000000-0000-4000-8000-000000000020') returning 1$$, 'ERR: %foreign key%');
 
--- ---- nothing about signing up changed
-perform pg_temp.t('P2, a regular, still waits for the general opening', '00000000-0000-4000-8000-0000000009a6', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000020','93000000-0000-4000-8000-000000000002')$$, 'ERR: SIGNUPS_NOT_OPEN_YET');
+-- ---- signing up early (more in early_signup_test.sql; needs its migration)
+perform pg_temp.t('P2, a regular, can sign up before the general opening', '00000000-0000-4000-8000-0000000009a6', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000020','93000000-0000-4000-8000-000000000002')$$, 'confirmed');
 
   raise exception 'TEST_RESULTS %', (select json_agg(json_build_object('n',n,'ok',ok,'name',name,'got',got) order by n) from r);
 end

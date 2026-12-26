@@ -17,7 +17,7 @@ export const DB_CLAIM: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
   SESSION_NOT_FOUND: "This session isn't open for signups.",
   SESSION_NOT_OPEN: "This session isn't open for signups.",
-  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened yet.",
+  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened for you yet.",
   SESSION_STARTED: "This session has already started.",
   CHARACTER_INVALID: "That character isn't one of your active characters.",
   CHARACTER_BLOCKED: "A DM blocked that character, so it can't sign up. Contact the DM.",
@@ -109,6 +109,9 @@ export const BOARD_NOTICE = {
   started: "This session has started.",
   campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
   opensAt: (when: string) => `Signups open ${when}.`,
+  // A session with a priority window: regulars, and everyone else.
+  opensForRegular: (when: string) => `You're a regular, so signups open for you ${when}.`,
+  opensAfterRegulars: (when: string) => `Signups open for you ${when}. Regulars can sign up sooner.`,
   full: "This session is full.",
   // Above "Join the waitlist".
   waitlistIntro: (held: boolean) =>
@@ -259,8 +262,11 @@ export const DB_SESSION: Record<string, string> = {
     "players to cancel first.",
   DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
   OPEN_TIME_AFTER_START:
-    "The campaign's default signup time falls after this session starts. Set the signup " +
-    "open time for this session yourself.",
+    "The usual signup time falls after this session starts. Set the signup open times for " +
+    "this session yourself.",
+  PRIORITY_AFTER_GENERAL:
+    "Regulars would be able to sign up later than everyone else. Set a time for everyone too, " +
+    "or an earlier one for regulars.",
 };
 
 export const SESSION_FORM = {
@@ -320,7 +326,7 @@ export const REGULARS = {
   pair: "For regulars, fill in both numbers or leave both empty.",
   range: (max: number) => `The numbers for regulars must be whole numbers from 1 to ${max}.`,
   order: "For regulars, the first number can't be higher than the second.",
-  notYet: "Early signup for regulars isn't switched on yet.",
+  who: "Regulars can sign up from the priority time. If nobody qualifies yet, everyone can.",
 };
 
 // ---- DM/admin pages: recaps ------------------------------------------------------

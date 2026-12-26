@@ -105,7 +105,7 @@ export function SessionForm({
   sessionId?: string | null;
   // A fill-in DM can edit the session but not hand it to someone else.
   canChangeDm?: boolean;
-  // Create only: what the campaign default will fill in when left empty.
+  // What the database fills in when the opening times are left empty.
   openDefaultHint?: string | null;
   // The DM's 12h/24h setting, for the time dropdown labels.
   timeFormat: TimeFormat;
@@ -253,14 +253,18 @@ export function SessionForm({
         </p>
         <label htmlFor="general_open_at">Everyone</label>
         <input
+          key={`general ${values.general_open_at}`} // shows a time the database filled in
           id="general_open_at"
           name="general_open_at"
           type="datetime-local"
           defaultValue={values.general_open_at}
           aria-describedby="open_hint"
         />
-        <label htmlFor="priority_open_at">Regulars (not switched on yet)</label>
+        <label htmlFor="priority_open_at">
+          {rule ? "Regulars" : "Regulars (not switched on yet)"}
+        </label>
         <input
+          key={`priority ${values.priority_open_at}`}
           id="priority_open_at"
           name="priority_open_at"
           type="datetime-local"
@@ -271,7 +275,7 @@ export function SessionForm({
       {rule && (
         <RegularsFields
           rule={rule}
-          hint={`For this session only. Leave both empty for the campaign's rule: ${campaignRule.regular_n ?? DEFAULT_RULE.n} of the last ${campaignRule.regular_m ?? DEFAULT_RULE.m}. ${REGULARS.notYet}`}
+          hint={`For this session only. Leave both empty for the campaign's rule: ${campaignRule.regular_n ?? DEFAULT_RULE.n} of the last ${campaignRule.regular_m ?? DEFAULT_RULE.m}. ${REGULARS.who}`}
         />
       )}
 

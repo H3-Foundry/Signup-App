@@ -1,6 +1,5 @@
 // Create a session in one campaign. Its DMs and admins only (the database
 // refuses anyone else). Pre-filled from the campaign's previous session.
-import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +11,7 @@ import {
   loadTableOptions,
   newSessionDefaults,
 } from "@/lib/manage/sessions";
+import { emptyTimesHint } from "@/lib/manage/open-times";
 import { regularsAvailable } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
 import { SessionForm } from "../../../../SessionForm";
@@ -29,13 +29,6 @@ export default function NewSessionPage({ params }: Props) {
       </Suspense>
     </main>
   );
-}
-
-// "0 days before at 10:01" -> "the session's day at 10:01".
-function openDefault(days: number | null, time: string | null, tf: TimeFormat): string | null {
-  if (days == null || !time) return null;
-  const at = formatClock(time, tf);
-  return days === 0 ? `the session's day at ${at}` : `${days} day${days === 1 ? "" : "s"} before, at ${at}`;
 }
 
 async function NewSessionContent({ params }: { params: Props["params"] }) {
@@ -73,10 +66,10 @@ async function NewSessionContent({ params }: { params: Props["params"] }) {
   // Don't pre-pick someone who is no longer a DM: the database would refuse.
   const dmId = d.dm_id && dms.some((x) => x.id === d.dm_id) ? d.dm_id : "";
 
-  const general = openDefault(campaign.general_open_days_before, campaign.general_open_time, manager.timeFormat);
-  const hint = general
-    ? `Leave empty to use the campaign default: ${general}. Times are the venue's local time.`
-    : "Empty means players can sign up as soon as the session is published.";
+  // A database without the regulars rule doesn't fill in empty times either.
+  const hint = regulars
+    ? emptyTimesHint(campaign, manager.timeFormat)
+    : "Empty uses the campaign's time. If it has none, players can sign up as soon as the session is published.";
 
   return (
     <>

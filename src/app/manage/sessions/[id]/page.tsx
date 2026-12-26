@@ -13,6 +13,7 @@ import {
   toLocalParts,
 } from "@/lib/manage/sessions";
 import { loadAttendance } from "@/lib/manage/attendance";
+import { emptyTimesHint } from "@/lib/manage/open-times";
 import { loadSessionRule } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
 import { AttendanceForm } from "../../AttendanceForm";
@@ -122,6 +123,12 @@ async function EditSessionContent({ params, searchParams }: Props) {
           tables={tables}
           dms={dms}
           canChangeDm={runsCampaign}
+          // Published before empty times had a default: it stays open.
+          openDefaultHint={
+            !rule || (session.status !== "draft" && !session.general_open_at)
+              ? null
+              : emptyTimesHint(campaign, manager.timeFormat)
+          }
           timeFormat={manager.timeFormat}
           rule={rule}
           campaignRule={campaign}
