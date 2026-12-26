@@ -1,10 +1,43 @@
--- Two changes to the messages for regulars (owner decisions, 2026-12-26):
+-- Changes to the signup messages (owner decisions, 2026-12-26):
 --   * no reminder for a regular who already cancelled for that session.
 --     Leaving its waitlist counts as cancelling too;
---   * clearer wording in the first message.
+--   * clearer wording in the first message;
+--   * whoever runs the session is told when its signup opens, and how soon
+--     the game is. The session's own DM, or the campaign's DMs if it has none.
+--     Once per game date, also when nobody has a head start. The switch
+--     notify_openings turns it off, like the messages to regulars.
 --
--- Only private.send_signup_messages() changes. create or replace keeps its
--- permissions. Needs 20261226210000_signup_messages.
+-- Sessions already open to everyone when this is applied send nothing.
+-- create or replace keeps the functions' permissions.
+-- Needs 20261226210000_signup_messages.
+alter table private.signup_notices
+  drop constraint signup_notices_kind_check,
+  add constraint signup_notices_kind_check
+    check (kind in ('signup_opening', 'signup_reminder', 'signup_dm'));
+
+insert into private.signup_notice_rounds (session_id, game_date, done)
+select s.id, (s.starts_at at time zone v.timezone)::date, true
+from public.sessions s join public.venues v on v.id = s.venue_id
+where s.status = 'published' and s.starts_at > now()
+  and (s.general_open_at is null or s.general_open_at <= now())
+on conflict do nothing;
+
+create or replace function private.drop_unwanted_messages()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.discord_messages
+  set state = 'expired'
+  where profile_id = new.id and state = 'pending'
+    and ((not new.notify_openings and kind in ('signup_opening', 'signup_reminder', 'signup_dm'))
+         or (not new.notify_seats and kind like 'waitlist%'));
+  return null;
+end;
+$$;
+
 create or replace function private.send_signup_messages()
 returns void
 language plpgsql
@@ -39,6 +72,56 @@ begin
          or exists (select 1 from public.signups su
                     where su.session_id = s.id and su.player_id = n.profile_id
                       and su.status in ('confirmed', 'waitlist')));
+
+  -- Whoever runs it, once its signup is open to anyone. Before the regulars'
+  -- part, which marks a session as done.
+  for x in
+    select s.id, s.starts_at, s.general_open_at, s.title, v.timezone as tz,
+           (s.starts_at at time zone v.timezone)::date as game_date,
+           pr.id as dm,
+           s.priority_open_at < s.general_open_at and now() < s.general_open_at as early,
+           (select r.nobody_qualifies from private.regular_status(s.id, pr.id) r) as nobody
+    from public.sessions s
+    join public.venues v on v.id = s.venue_id
+    join public.campaigns c on c.id = s.campaign_id
+    join public.campaign_statuses cs on cs.id = c.status_id
+    join public.profiles pr on pr.notify_openings
+      and (pr.id = s.dm_id
+           or (s.dm_id is null and exists (
+                 select 1 from public.campaign_staff st
+                 where st.campaign_id = s.campaign_id and st.profile_id = pr.id)))
+    where s.status = 'published' and s.starts_at > now() and cs.allows_signups
+      and s.general_open_at is not null
+      and least(s.priority_open_at, s.general_open_at) <= now()
+      and not exists (select 1 from private.signup_notice_rounds r
+                      where r.session_id = s.id and r.done
+                        and r.game_date = (s.starts_at at time zone v.timezone)::date)
+      and not exists (select 1 from private.signup_notices n
+                      where n.session_id = s.id and n.profile_id = pr.id and n.kind = 'signup_dm'
+                        and n.game_date = (s.starts_at at time zone v.timezone)::date)
+  loop
+    v_free := x.game_date - (now() at time zone x.tz)::date;  -- days to go
+    v_body := 'Signup is now open for your session "' || x.title || '" ('
+      || to_char(x.starts_at at time zone x.tz, 'FMDy, Mon FMDD, FMHH12:MI AM') || E').\n'
+      || case
+           when x.early and not x.nobody then
+             'Regulars can sign up now, and everyone else from '
+             || to_char(x.general_open_at at time zone x.tz, 'FMDy, Mon FMDD "at" FMHH12:MI AM') || E'.\n'
+           when x.early then E'Nobody counts as a regular yet, so everyone can sign up now.\n'
+           else E'Everyone can sign up now.\n'
+         end
+      || 'Reminder: you''re running it '
+      || case v_free when 0 then 'today' when 1 then 'tomorrow' else 'in ' || v_free || ' days' end
+      || E'.\n'
+      || private.session_link(x.id, 'See who has signed up')
+      || E'\nYou can turn these messages off on your profile.';
+    v_id := private.queue_discord_message(x.dm, 'signup_dm', v_body, x.starts_at);
+    update public.discord_messages
+    set next_attempt_at = private.waitlist_send_time(now(), x.starts_at, x.tz)
+    where id = v_id;
+    insert into private.signup_notices (session_id, profile_id, game_date, kind, message_id)
+    values (x.id, x.dm, x.game_date, 'signup_dm', v_id);
+  end loop;
 
   for x in
     select s.id, v.timezone as tz, (s.starts_at at time zone v.timezone)::date as game_date

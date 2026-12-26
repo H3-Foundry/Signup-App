@@ -80,6 +80,8 @@ update public.sessions set priority_open_at = now() - interval '1 minute' where 
 perform private.send_signup_messages();
 perform pg_temp.t('regulars are told: not the DM, 4 (off), 6 (in) or 7', 'postgres', format(told,'opening'), '2,3,5');
 perform pg_temp.t('what it says', 'postgres', format(body,2,'opening'), 'Signup is open for "ZZ Main" (%).%You''re a regular, so you can sign up now, before everyone else!'||chr(10)||'Signup opens for everyone else %.%No seat is held for you%Sign up%turn these messages off%');
+perform pg_temp.t('the DM is told too', 'postgres', format(told,'dm'), '1');
+perform pg_temp.t('and what that says', 'postgres', format(body,1,'dm'), 'Signup is now open for your session "ZZ Main" (%).'||chr(10)||'Regulars can sign up now, and everyone else from %.'||chr(10)||'Reminder: you''re running it in 4 days.%See who has signed up%');
 perform pg_temp.t('no reminder yet', 'postgres', format(told,'reminder'), '<null>');
 perform private.send_signup_messages();
 perform pg_temp.t('once each', 'postgres', format('select count(*)::text from public.discord_messages where kind = ''signup_opening'' and profile_id::text like %L', u||'_'), '3');
@@ -100,6 +102,7 @@ perform pg_temp.t('reminded: 2; not 3 (waiting), 5 (other table), 6 (in)', 'post
 perform pg_temp.t('with the seats left', 'postgres', format(body,2,'reminder'), 'Reminder: you haven''t signed up for "ZZ Main"%open to everyone, and 1 seat is left.%Sign up%');
 perform pg_temp.t('it replaces a first message still waiting', 'postgres', format(pend,'opening'), '5');
 perform private.send_signup_messages();
+perform pg_temp.t('one message to the DM', 'postgres', format('select count(*)::text from public.discord_messages where kind = ''signup_dm'' and profile_id::text like %L', u||'_'), '1');
 perform pg_temp.t('one reminder only', 'postgres', format('select count(*)::text from public.discord_messages where kind = ''signup_reminder'' and profile_id::text like %L', u||'_'), '1');
 
 -- ---- moved to another date: announced again, table full -----------------------------
@@ -122,15 +125,29 @@ perform pg_temp.t('cancelled: nothing goes out', 'postgres', format(pend,'remind
 update public.sessions set status = 'published', starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '2 days', general_open_at = now() - interval '1 minute' where id = a;
 perform private.send_signup_messages();
 perform pg_temp.t('published after it opened to all: the first message', 'postgres', format(told,'opening'), '2,5');
+perform pg_temp.t('and the DM''s', 'postgres', format('select m.body from public.discord_messages m where m.profile_id = %L and m.kind = ''signup_dm'' and m.state = ''pending''', u||1), '%Everyone can sign up now.%');
 perform pg_temp.t('without a head start in it', 'postgres', format('select (m.body like ''%%everyone else%%'')::text from public.discord_messages m where m.profile_id = %L and m.kind = ''signup_opening'' and m.state = ''pending''', u||2), 'false');
 perform private.send_signup_messages();
 perform pg_temp.t('and no reminder on top', 'postgres', format(told,'reminder'), '<null>');
 update public.sessions set starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '1 minute', general_open_at = now() - interval '1 minute' where id = a;
 perform private.send_signup_messages();
-perform pg_temp.t('same time for everyone: nothing', 'postgres', format(told,'opening'), '<null>');
+perform pg_temp.t('same time for everyone: nothing to regulars', 'postgres', format(told,'opening'), '<null>');
+perform pg_temp.t('but the DM is told', 'postgres', format(told,'dm'), '1');
+delete from private.signup_notices where session_id = a and kind = 'signup_dm';
+update public.discord_messages set state = 'expired' where kind = 'signup_dm' and profile_id = (u||1)::uuid;
 update public.sessions set general_open_at = now() + interval '1 day', regular_n = 4, regular_m = 4 where id = a;
 perform private.send_signup_messages();
-perform pg_temp.t('nobody qualifies: nothing', 'postgres', format(told,'opening'), '<null>');
+perform pg_temp.t('nobody qualifies: nothing to regulars', 'postgres', format(told,'opening'), '<null>');
+perform pg_temp.t('the DM hears that it''s open to all', 'postgres', format('select m.body from public.discord_messages m where m.profile_id = %L and m.kind = ''signup_dm'' and m.state = ''pending''', u||1), '%Nobody counts as a regular yet, so everyone can sign up now.%');
+perform pg_temp.t('the DM turns them off', u||1, 'update public.profiles set notify_openings = false where id = auth.uid() returning ''ok''', 'ok');
+perform pg_temp.t('the waiting one is dropped', 'postgres', format(pend,'dm'), '<null>');
+update public.profiles set notify_openings = true where id = (u||1)::uuid;
+-- a fill-in DM runs it: they are told, the campaign's DM isn't
+update public.profiles set role = 'dm' where id = (u||7)::uuid;
+update public.sessions set dm_id = (u||7)::uuid, starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '1 minute', general_open_at = now() + interval '1 day' where id = a;
+perform private.send_signup_messages();
+perform pg_temp.t('a fill-in DM gets it instead', 'postgres', format(told,'dm'), '7');
+update public.sessions set dm_id = null where id = a;
 
 -- ---- cancelled earlier: the first message, but no reminder -----------------------------
 update public.sessions set seat_cap = 9, regular_n = null, regular_m = null, starts_at = starts_at + interval '7 days', ends_at = ends_at + interval '7 days', priority_open_at = now() - interval '1 day', general_open_at = now() + interval '1 day' where id = a;
