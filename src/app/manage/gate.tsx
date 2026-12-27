@@ -13,7 +13,10 @@ export type Gate =
   | { ok: true; supabase: SupabaseClient; manager: Manager }
   | { ok: false; node: React.ReactNode };
 
-export async function managerGate(next: string): Promise<Gate> {
+export async function managerGate(
+  next: string,
+  signInText = "Sign in to manage campaigns.",
+): Promise<Gate> {
   // Per request: who is signed in decides everything on these pages.
   await connection();
 
@@ -37,7 +40,7 @@ export async function managerGate(next: string): Promise<Gate> {
       ok: false,
       node: (
         <>
-          <p>Sign in to manage campaigns.</p>
+          <p>{signInText}</p>
           <p>
             <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn">
               Sign in with Discord

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
+import { countNotes } from "@/lib/manage/notes";
 import { NavLinks } from "./NavLinks";
 
 // Shown while the login is being read, and as the prerendered shell: only the
@@ -35,5 +36,6 @@ export async function SiteNav() {
     .eq("id", userId)
     .maybeSingle<{ role: string }>();
   const showManage = profile?.role === "dm" || profile?.role === "admin";
-  return <NavLinks signedIn showManage={showManage} />;
+  const messages = showManage ? await countNotes(supabase) : null;
+  return <NavLinks signedIn showManage={showManage} messages={messages} />;
 }

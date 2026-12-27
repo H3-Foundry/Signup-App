@@ -434,3 +434,18 @@ export const VENUES = {
   saved: "Saved.",
   deleted: "Deleted.",
 };
+
+// ---- Messages: signup notes, for DMs and admins -----------------------------------
+
+export const NOTES = {
+  empty: "No messages. When a player adds a note to their signup, it shows up here.",
+  emptyArchive: "Nothing archived.",
+  unavailable: "Messages aren't available on this site yet.",
+  signedOut: "You're signed out. Sign in again.",
+  notFound: "You can no longer read this message.",
+  saveFailed: "Couldn't move the message",
+};
+
+export const DB_NOTES: Record<string, string> = {
+  NOTE_NOT_FOUND: NOTES.notFound,
+};

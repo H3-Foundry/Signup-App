@@ -219,7 +219,7 @@ export function SignupPanel({
               name="note_to_dm"
               maxLength={1000}
               rows={3}
-              placeholder="Only the DM sees this."
+              placeholder="Only the campaign's DMs and admins see this."
             />
           </details>
           {wait ? (

@@ -803,3 +803,32 @@ a {
   font-weight: 600;
   text-align: center;
 }
+
+/* Messages: the number on the tab is bold only when something is unread. */
+.nav-count {
+  margin-left: 0.3em;
+  font-weight: 400;
+}
+
+.nav-count.has-unread {
+  font-weight: 800;
+}
+
+.note-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.note-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.note-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
