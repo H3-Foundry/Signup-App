@@ -473,6 +473,11 @@ a {
   border-radius: 0.5rem;
 }
 
+.moves-list {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
 /* ---- Past sessions and recaps (board "Recent sessions", campaign pages) ---- */
 .recent-sessions {
   display: flex;

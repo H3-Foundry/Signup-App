@@ -4,17 +4,33 @@
 // messages; the database is the real guard: row-level security only lets a
 // campaign's DMs (or an admin) create its sessions, and only its DMs, the
 // session's own DM or an admin edit one. Triggers refuse a seat cap below the
-// confirmed count (CAP_BELOW_CONFIRMED) and a non-DM as the session's DM
+// confirmed count (CAP_BELOW_CONFIRMED; lower_seat_cap() is the way to do that) and a non-DM as the session's DM
 // (DM_NOT_ELIGIBLE); a constraint refuses two sessions on one table at once.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { ATTENDANCE, DB_ATTENDANCE, DB_SESSION, RECAP, SESSION_FORM, dbMessage } from "@/lib/messages";
+import {
+  ATTENDANCE,
+  DB_ATTENDANCE,
+  DB_LOWER_CAP,
+  DB_SESSION,
+  LOWER_CAP,
+  RECAP,
+  SESSION_FORM,
+  dbMessage,
+} from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { toLocalInput } from "@/lib/manage/sessions";
 import { createClient } from "@/lib/supabase/server";
 
-export type FormState = { ok: boolean; message: string } | null;
+// Players who'd lose their seat under a lower cap, in their new waitlist order.
+export type SeatMoves = {
+  cap: number;
+  restSaved?: boolean; // the rest of the form is already saved
+  players: { signupId: string; name: string; character: string }[];
+};
+// moves: the DM has to confirm these before anything is saved.
+export type FormState = { ok: boolean; message: string; moves?: SeatMoves } | null;
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 4000;
@@ -242,6 +258,30 @@ async function untouchedUsualTimes(
   ];
 }
 
+// Who would lose their seat at this cap. Empty when everyone fits, and on a
+// database without lower_seat_cap(): there, saving is refused as before.
+async function seatMoves(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+  cap: number,
+): Promise<SeatMoves["players"] | string> {
+  const { count, error: countError } = await supabase
+    .from("signups")
+    .select("id", { count: "exact", head: true })
+    .eq("session_id", sessionId)
+    .eq("status", "confirmed");
+  if (countError) return `${LOWER_CAP.previewFailed}: ${countError.message}`;
+  if ((count ?? 0) <= cap) return [];
+  const { data, error } = await supabase.rpc("preview_lower_seat_cap", {
+    p_session_id: sessionId,
+    p_cap: cap,
+  });
+  if (error?.code === "PGRST202") return [];
+  if (error) return dbMessage(DB_LOWER_CAP, error.message, LOWER_CAP.previewFailed);
+  const rows = (data ?? []) as { signup_id: string; player_name: string; character_name: string }[];
+  return rows.map((r) => ({ signupId: r.signup_id, name: r.player_name, character: r.character_name }));
+}
+
 export async function updateSession(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
@@ -257,7 +297,22 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
   const venue = await tableVenue(supabase, parsed.fields.table_id);
   if (!venue) return { ok: false, message: SESSION_FORM.badOption };
 
+  // A cap below the signups: show the DM who would move, and save nothing
+  // until they confirm that same list. Only a published session has a waitlist;
+  // for any other the database refuses the cap.
+  const cap = parsed.fields.seat_cap;
+  const players =
+    parsed.fields.status === "published" ? await seatMoves(supabase, sessionId, cap) : [];
+  if (typeof players === "string") return { ok: false, message: players };
+  const moving = players.map((p) => p.signupId);
+  const confirmed = text(formData, "confirm_moves");
+  if (moving.length > 0 && confirmed !== moving.join(",")) {
+    return { ok: false, message: confirmed ? LOWER_CAP.changed : "", moves: { cap, players } };
+  }
+
   const fields: Record<string, unknown> = { ...parsed.fields };
+  // Lowered last, together with the moves.
+  if (moving.length > 0) delete fields.seat_cap;
   if (fields.title === null) {
     // The title can't be empty: fall back to the campaign name, as on create.
     const { data } = await supabase
@@ -289,6 +344,27 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
     .select("id");
   if (error) return { ok: false, message: dbError(error, SESSION_FORM.saveFailed) };
   if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+
+  if (moving.length > 0) {
+    const { error: capError } = await supabase.rpc("lower_seat_cap", {
+      p_session_id: sessionId,
+      p_cap: cap,
+      p_signup_ids: moving,
+    });
+    if (capError?.message.includes("MOVES_CHANGED")) {
+      const now = await seatMoves(supabase, sessionId, cap);
+      refresh();
+      if (typeof now === "string") return { ok: false, message: now };
+      if (now.length === 0) return { ok: false, message: LOWER_CAP.changedFits };
+      return { ok: false, message: LOWER_CAP.changed, moves: { cap, players: now, restSaved: true } };
+    }
+    refresh();
+    if (capError) {
+      const why = dbMessage(DB_LOWER_CAP, capError.message, SESSION_FORM.saveFailed);
+      return { ok: false, message: `${LOWER_CAP.failed}. ${why}` };
+    }
+    return { ok: true, message: LOWER_CAP.done(moving.length) };
+  }
 
   refresh();
   return { ok: true, message: SESSION_FORM.saved };
