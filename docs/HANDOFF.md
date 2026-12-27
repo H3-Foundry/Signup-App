@@ -254,7 +254,7 @@ Added 2026-12-20 at the owner's request. **Planned for the polish phase, when th
 - Whether a returning player can bump a confirmed newer player (the current DM's app allows it until the Friday before). To be discussed with the DMs.
 - Whether priority means early access only (the owner's view) or a seat held until a deadline (the current DM's view).
 - Default open times. The owner proposes priority Thursday and general Sunday 10:01; the DMs may differ.
-- What happens when a DM lowers a cap below the signups (the owner is asking the DMs, 2026-12-23).
+- Until when a DM may lower a cap below the signups (the rest was decided 2026-12-26, see PROGRESS.md).
 - The system default N and M for regulars.
 - One name for "regulars" across the app.
 - The current DM's developer access to GitHub and Vercel (they'll be a site admin either way).

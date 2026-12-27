@@ -5,12 +5,12 @@
 // decides who may save what.
 import { LimitedTextarea } from "./LimitedTextarea";
 import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { SaveButton } from "./FormButtons";
 import { RegularsFields } from "./RegularsFields";
 import { DEFAULT_RULE, type RegularRule } from "@/lib/manage/regulars";
-import { REGULARS } from "@/lib/messages";
-import { createSession, updateSession, type FormState } from "./session-actions";
+import { LOWER_CAP, REGULARS } from "@/lib/messages";
+import { createSession, updateSession, type FormState, type SeatMoves } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
 
 export type SessionFormValues = {
@@ -30,11 +30,56 @@ export type SessionFormValues = {
 };
 
 function Result({ state }: { state: FormState }) {
-  if (!state) return null;
+  if (!state?.message) return null;
   return (
     <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
       {state.message}
     </p>
+  );
+}
+
+// The new seat cap is below the signups: who loses their seat, and a button
+// that sends exactly this list back as the DM's OK.
+function ConfirmMoves({
+  moves,
+  pending,
+  onCancel,
+}: {
+  moves: SeatMoves;
+  pending: boolean;
+  onCancel: () => void;
+}) {
+  const n = moves.players.length;
+  return (
+    <div className="confirm-row return-note" role="group" aria-labelledby="moves-title">
+      <p id="moves-title" role="status">
+        <strong>{LOWER_CAP.title(moves.cap, n)}</strong>
+      </p>
+      <ol className="moves-list">
+        {moves.players.map((p) => (
+          <li key={p.signupId}>
+            {p.name} ({p.character})
+          </li>
+        ))}
+      </ol>
+      <p>
+        {LOWER_CAP.explain(n)} {moves.restSaved ? LOWER_CAP.restSaved : LOWER_CAP.nothingYet}
+      </p>
+      <div className="button-row">
+        <button
+          type="submit"
+          className="btn btn-danger"
+          name="confirm_moves"
+          value={moves.players.map((p) => p.signupId).join(",")}
+          disabled={pending}
+        >
+          {pending ? "Saving…" : LOWER_CAP.confirm(n)}
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={pending} onClick={onCancel}>
+          {LOWER_CAP.keep}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -116,6 +161,9 @@ export function SessionForm({
   campaignRule: RegularRule;
 }) {
   const [state, action, pending] = useActionState(sessionId ? updateSession : createSession, null);
+  // The answer the DM went back from, so its question stays closed.
+  const [dismissed, setDismissed] = useState<FormState>(null);
+  const moves = state !== dismissed && state?.moves?.players.length ? state.moves : null;
   const currentDm = dms.find((d) => d.id === values.dm_id);
 
   return (
@@ -127,6 +175,9 @@ export function SessionForm({
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
+        // Which button was pressed isn't part of the form's own data.
+        const button = (e.nativeEvent as SubmitEvent).submitter;
+        if (button instanceof HTMLButtonElement && button.name) data.set(button.name, button.value);
         startTransition(() => action(data));
       }}
     >
@@ -279,8 +330,11 @@ export function SessionForm({
         />
       )}
 
+      {/* Hidden, not removed, while the DM confirms: it remembers what was saved.
+          It also stays the form's first submit button, so pressing Enter in a
+          field asks again instead of confirming. */}
       {sessionId ? (
-        <div>
+        <div hidden={moves !== null}>
           <SaveButton label="Save changes" pending={pending} result={state} />
         </div>
       ) : (
@@ -288,7 +342,8 @@ export function SessionForm({
           {pending ? "Saving…" : "Create session"}
         </button>
       )}
-      <Result state={state} />
+      {moves && <ConfirmMoves moves={moves} pending={pending} onCancel={() => setDismissed(state)} />}
+      {state !== dismissed && <Result state={state} />}
     </form>
   );
 }

@@ -202,7 +202,8 @@ export const MESSAGE_SETTINGS = {
   seats: "Tell me about my seats and waitlist offers",
   seatsHint:
     "Careful: a waitlist offer only lasts a few hours. With this off, you could be offered a seat " +
-    "and lose it, or be seated automatically, without a message.",
+    "and lose it, or be seated automatically, without a message. You're still told if the DM " +
+    "lowers the number of seats and you lose yours.",
 };
 
 // The two waitlist settings on the profile page.
@@ -277,6 +278,34 @@ export const DB_SESSION: Record<string, string> = {
   PRIORITY_AFTER_GENERAL:
     "Regulars would be able to sign up later than everyone else. Set a time for everyone too, " +
     "or an earlier one for regulars.",
+};
+
+// Lowering the seat cap below the signups (preview_lower_seat_cap(), lower_seat_cap()).
+export const DB_LOWER_CAP: Record<string, string> = {
+  NOT_ALLOWED: "You don't manage this session, so you can't change it.",
+  SESSION_NOT_FOUND: "This session no longer exists.",
+  SESSION_NOT_OPEN: "Players can only be moved to the waitlist while the session is published.",
+  SESSION_STARTED: "The session has started, so players can't be moved to the waitlist any more.",
+  CAP_INVALID: "The seat cap has changed. Reload the page and try again.",
+};
+
+export const LOWER_CAP = {
+  title: (cap: number, moving: number) =>
+    `With ${cap} ${cap === 1 ? "seat" : "seats"}, ${moving === 1 ? "1 player loses their" : `${moving} players lose their`} seat`,
+  explain: (n: number) =>
+    n === 1
+      ? "They move to the front of the waitlist and get a Discord message about it."
+      : "They move to the front of the waitlist, in this order, and get a Discord message about it.",
+  nothingYet: "Nothing has been saved yet.",
+  restSaved: "Your other changes are saved.",
+  confirm: (n: number) => (n === 1 ? "Save and move this player" : `Save and move these ${n} players`),
+  keep: "Go back",
+  changed: "The signups changed in the meantime, so nobody was moved. Check the new list.",
+  changedFits: "The signups changed in the meantime, and everyone fits now. Save again to lower the seat cap.",
+  done: (n: number) => `Saved. ${n === 1 ? "1 player was" : `${n} players were`} moved to the waitlist.`,
+  previewFailed: "Couldn't check who would lose their seat",
+  // The rest of the form is saved before the cap.
+  failed: "Your other changes were saved, but the seat cap wasn't",
 };
 
 export const SESSION_FORM = {
