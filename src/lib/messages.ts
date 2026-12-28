@@ -290,6 +290,9 @@ export const DB_LOWER_CAP: Record<string, string> = {
   SESSION_NOT_FOUND: "This session no longer exists.",
   SESSION_NOT_OPEN: "Players can only be moved to the waitlist while the session is published.",
   SESSION_STARTED: "The session has started, so players can't be moved to the waitlist any more.",
+  CAP_TOO_LATE:
+    "More players are signed up than that seat cap allows. In the last hour before the session, " +
+    "players can't be moved to the waitlist any more.",
   CAP_INVALID: "The seat cap has changed. Reload the page and try again.",
 };
 
