@@ -90,6 +90,8 @@ export const SIGNUP = {
   pickCharacter: "Pick a character.",
   missingSignup: "Missing signup.",
   noteTooLong: (max: number) => `The note to the DM can be at most ${max} characters.`,
+  oldNoteUnavailable:
+    "Notes to the DM you're leaving aren't available on this site yet. Clear that box to switch.",
   claimFailed: "Couldn't sign up",
   cancelFailed: "Couldn't cancel",
   claimed: "You're in. Your seat is confirmed.",

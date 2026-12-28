@@ -62,6 +62,28 @@ function Result({ state }: { state: SignupState }) {
   );
 }
 
+const NOTE_READERS = "Only the campaign's DMs and admins see this.";
+
+// Keeps its text when the action is refused: React resets a form after its
+// action, which would clear a plain textarea.
+function NoteBox({ id, name, label }: { id: string; name: string; label: string }) {
+  const [text, setText] = useState("");
+  return (
+    <>
+      <label htmlFor={id}>{label}</label>
+      <textarea
+        id={id}
+        name={name}
+        maxLength={1000}
+        rows={2}
+        placeholder={NOTE_READERS}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+    </>
+  );
+}
+
 export function SignupPanel({
   sessionId,
   mode,
@@ -209,19 +231,26 @@ export function SignupPanel({
               </select>
             </>
           )}
-          <details className="note-field">
-            <summary>Add a note for the DM (optional)</summary>
-            <label htmlFor={`note_${sessionId}`} className="visually-hidden">
-              Note for the DM
-            </label>
-            <textarea
-              id={`note_${sessionId}`}
-              name="note_to_dm"
-              maxLength={1000}
-              rows={3}
-              placeholder="Only the campaign's DMs and admins see this."
-            />
-          </details>
+          {from ? (
+            <>
+              <NoteBox id={`old_note_${sessionId}`} name="note_to_old_dm" label="Note to the DM you're leaving (optional)" />
+              <NoteBox id={`note_${sessionId}`} name="note_to_dm" label="Note to the DM you're joining (optional)" />
+            </>
+          ) : (
+            <details className="note-field">
+              <summary>Add a note for the DM (optional)</summary>
+              <label htmlFor={`note_${sessionId}`} className="visually-hidden">
+                Note for the DM
+              </label>
+              <textarea
+                id={`note_${sessionId}`}
+                name="note_to_dm"
+                maxLength={1000}
+                rows={3}
+                placeholder={NOTE_READERS}
+              />
+            </details>
+          )}
           {wait ? (
             <button type="submit" className="btn" disabled={joining}>
               {joining ? "Joining…" : "Join the waitlist"}
