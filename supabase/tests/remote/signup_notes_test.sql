@@ -4,7 +4,7 @@
 -- block rolls back. Nothing is left behind.
 -- The "error" you get back starts with TEST_RESULTS and holds a JSON array:
 -- every entry should have "ok": true.
--- Needs migrations up to 20261227220000_signup_note_messages.
+-- Needs migrations up to 20261228210000_switch_seat_notes.
 --
 -- Cast (ids end in ...9aN):
 --   A  admin                      D1 dm, staff of the campaign
@@ -105,6 +105,27 @@ perform pg_temp.t('Q gives up S2', '00000000-0000-4000-8000-0000000009a6', $$sel
 perform pg_temp.t('Q takes the S1 seat with a new note', '00000000-0000-4000-8000-0000000009a6', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000002','zz-q2')$$, 'confirmed');
 perform pg_temp.t('D1 has all three notes', '00000000-0000-4000-8000-0000000009a2', $$select coalesce(string_agg(body, ',' order by body), 'none') from public.list_signup_notes(false) where campaign_name = 'ZZ Notes Campaign'$$, 'zz-p1,zz-q1,zz-q2');
 perform pg_temp.t('only the new one is unread', '00000000-0000-4000-8000-0000000009a2', $$select total || '/' || unread from public.count_signup_notes()$$, '3/1');
+-- ---- switching: a note to each DM --------------------------------------------------
+-- S3 (DM F) and S4 (DM D2) are at the same time; S5 too, but full.
+insert into public.game_tables(id, venue_id, name) values
+ ('91000000-0000-4000-8000-000000000002', '90000000-0000-4000-8000-000000000001', 'ZZ NT2'),
+ ('91000000-0000-4000-8000-000000000003', '90000000-0000-4000-8000-000000000001', 'ZZ NT3');
+insert into public.sessions(id, campaign_id, title, venue_id, table_id, dm_id, starts_at, ends_at, seat_cap, status) values
+ ('94000000-0000-4000-8000-000000000003','92000000-0000-4000-8000-000000000001','ZZ NS3','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-0000000009a4','2031-08-17 17:00 America/Chicago','2031-08-17 21:00 America/Chicago',4,'published'),
+ ('94000000-0000-4000-8000-000000000004','92000000-0000-4000-8000-000000000001','ZZ NS4','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-0000000009a3','2031-08-17 17:00 America/Chicago','2031-08-17 21:00 America/Chicago',4,'published'),
+ ('94000000-0000-4000-8000-000000000005','92000000-0000-4000-8000-000000000001','ZZ NS5','90000000-0000-4000-8000-000000000001','91000000-0000-4000-8000-000000000003',null,'2031-08-17 17:00 America/Chicago','2031-08-17 21:00 America/Chicago',1,'published');
+update public.sessions set general_open_at = now() - interval '1 day', priority_open_at = null where id in ('94000000-0000-4000-8000-000000000003','94000000-0000-4000-8000-000000000004','94000000-0000-4000-8000-000000000005');
+perform pg_temp.t('P signs up for S3', '00000000-0000-4000-8000-0000000009a5', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000003','93000000-0000-4000-8000-000000000001')$$, 'confirmed');
+perform pg_temp.t('Q fills S5', '00000000-0000-4000-8000-0000000009a6', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000005','93000000-0000-4000-8000-000000000002')$$, 'confirmed');
+perform pg_temp.t('a refused switch', '00000000-0000-4000-8000-0000000009a5', $$select status::text from public.switch_seat_with_notes((select id from public.signups where session_id = '94000000-0000-4000-8000-000000000003' and player_id = auth.uid() and status = 'confirmed'),'94000000-0000-4000-8000-000000000005','93000000-0000-4000-8000-000000000001','zz-s-x','zz-s-y')$$, 'ERR: SESSION_FULL');
+perform pg_temp.t('saves no note', '00000000-0000-4000-8000-0000000009a1', $$select coalesce(string_agg(body || ':' || signup_status, ',' order by body), 'none') from public.list_signup_notes() where body like 'zz-s%'$$, 'none');
+perform pg_temp.t('someone else cannot use P seat', '00000000-0000-4000-8000-0000000009a6', $$select status::text from public.switch_seat_with_notes((select signup_id from public.session_roster where session_id = '94000000-0000-4000-8000-000000000003'),'94000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000002',null,'zz-s-z')$$, 'ERR: SWITCH_FROM_INVALID');
+perform pg_temp.t('anon cannot switch', 'anon', $$select status::text from public.switch_seat_with_notes(gen_random_uuid(),'94000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000001')$$, 'ERR: permission denied%');
+perform pg_temp.t('P switches S3 to S4 with both notes', '00000000-0000-4000-8000-0000000009a5', $$select status::text from public.switch_seat_with_notes((select id from public.signups where session_id = '94000000-0000-4000-8000-000000000003' and player_id = auth.uid() and status = 'confirmed'),'94000000-0000-4000-8000-000000000004','93000000-0000-4000-8000-000000000001','zz-s-join','  zz-s-leave ')$$, 'confirmed');
+perform pg_temp.t('the DM they left reads only the leaving note', '00000000-0000-4000-8000-0000000009a4', $$select coalesce(string_agg(body || ':' || signup_status, ',' order by body), 'none') from public.list_signup_notes() where body like 'zz-s%'$$, 'zz-s-leave:cancelled');
+perform pg_temp.t('the DM they joined reads only the joining note', '00000000-0000-4000-8000-0000000009a3', $$select coalesce(string_agg(body || ':' || signup_status, ',' order by body), 'none') from public.list_signup_notes() where body like 'zz-s%'$$, 'zz-s-join:confirmed');
+perform pg_temp.t('P switches back without notes', '00000000-0000-4000-8000-0000000009a5', $$select status::text from public.switch_seat_with_notes((select id from public.signups where session_id = '94000000-0000-4000-8000-000000000004' and player_id = auth.uid() and status = 'confirmed'),'94000000-0000-4000-8000-000000000003','93000000-0000-4000-8000-000000000001',null,'  ')$$, 'confirmed');
+perform pg_temp.t('no note added', '00000000-0000-4000-8000-0000000009a1', $$select coalesce(string_agg(body || ':' || signup_status, ',' order by body), 'none') from public.list_signup_notes() where body like 'zz-s%'$$, 'zz-s-join:cancelled,zz-s-leave:cancelled');
 -- ---- losing the role ---------------------------------------------------------------
 update public.profiles set role = 'player' where id = '00000000-0000-4000-8000-0000000009a2';
 perform pg_temp.t('a former DM reads none', '00000000-0000-4000-8000-0000000009a2', $$select coalesce(string_agg(body, ',' order by body), 'none') from public.list_signup_notes(false) where campaign_name = 'ZZ Notes Campaign'$$, 'none');
