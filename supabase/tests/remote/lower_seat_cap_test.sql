@@ -1,7 +1,7 @@
 -- Lowering a seat cap below the signups: test for a hosted Supabase project (dev only).
 -- Same shape as early_signup_test.sql: everything rolls back, and the "error"
 -- starts with TEST_RESULTS. Every entry should have "ok": true.
--- Needs migrations up to 20261227060000_lower_seat_cap.
+-- Needs migrations up to 20261228230000_lower_cap_cutoff.
 -- Cast: 1 the DM; 2 and 3 regulars (came 3 of 4 days); 4 to 8 not; 9 a DM elsewhere.
 -- Session c1, six seats. Seats taken in the order 4, 5, 2, 6, 7, 3; 8 waits.
 do $do$
@@ -138,12 +138,17 @@ perform pg_temp.t('the cap goes up again', u||1, 'update public.sessions set sea
 perform pg_temp.t('3 is offered the seat, although an old offer ran out', 'postgres', 'select count(*)::text from public.waitlist_offers where outcome = ''open'' and signup_id = '''||g1||3||'''', '1');
 perform pg_temp.t('3 takes it', u||3, 'select (public.claim_seat('''||c1||''', '''||h||3||''')).status::text', 'confirmed');
 
--- ---- the last hour, and when it's too late
-update public.sessions set starts_at = now() + interval '50 minutes', ends_at = now() + interval '4 hours' where id = c1;
-perform pg_temp.t('50 minutes before', u||1, format(low, 1, quote_literal(g1||3)), '1');
+-- ---- shortly before, and when it's too late
+update public.sessions set starts_at = now() + interval '61 minutes', ends_at = now() + interval '4 hours' where id = c1;
+perform pg_temp.t('61 minutes before', u||1, format(low, 1, quote_literal(g1||3)), '1');
 perform pg_temp.t('the message says first come, first served', 'postgres', 'select body from public.discord_messages where kind = ''seat_moved'' and state = ''pending'' and profile_id = '''||u||3||'''', '%now number 1 in line.'||chr(10)||'If a seat opens, it''s first come, first served. %');
 update public.sessions set seat_cap = 2 where id = c1;
 update public.signups set status = 'confirmed', confirmed_at = now(), waitlist_rank = null where id = (g1||3)::uuid;
+update public.sessions set starts_at = now() + interval '60 minutes' where id = c1;
+perform pg_temp.t('an hour before: no list', u||1, format(prev, 1), 'ERR: CAP_TOO_LATE');
+perform pg_temp.t('an hour before: nobody is moved', u||1, format(low, 1, quote_literal(g1||3)), 'ERR: CAP_TOO_LATE');
+perform pg_temp.t('raising the cap still works', u||1, 'update public.sessions set seat_cap = 4 where id = '''||c1||''' returning ''ok''', 'ok');
+perform pg_temp.t('and lowering it to the seats taken', u||1, 'update public.sessions set seat_cap = 2 where id = '''||c1||''' returning ''ok''', 'ok');
 update public.sessions set starts_at = now() - interval '1 minute' where id = c1;
 perform pg_temp.t('started: refused', u||1, format(low, 1, quote_literal(g1||3)), 'ERR: SESSION_STARTED');
 update public.sessions set status = 'cancelled' where id = c1;

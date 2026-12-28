@@ -20,3 +20,23 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
 
 Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
+
+## Production rollout
+
+Checked 2026-12-27: prod has the migrations up to `20261222220000`, except `20261222210000`. Everything else in `migrations/` is on dev only. Needs the owner's go-ahead at the time.
+
+Before:
+
+1. The group's server owner has agreed, and the **production** bot (its own Discord app, not dev's) is in the group's server.
+2. The owner has set `DISCORD_BOT_TOKEN` in the prod project to that bot's token.
+3. `main` is deployed to the live site, so the pages the messages link to exist.
+
+Then, in this order:
+
+1. List prod's applied migrations again, and apply every missing file **in file order**, starting with `20261222210000`. Order matters: later files replace functions from earlier ones. After each one, set its version in `supabase_migrations.schema_migrations` to the number in the file name. Right after the first one, add `site_url` (the live site's address) to `private.settings`, as above, so no message is written without its link.
+2. Deploy the Edge Function `send-discord-messages` (JWT checks off).
+3. Add `project_url` to `private.settings`: from then on, messages go out. Leave `discord_channel_id` out until channel posts should start.
+4. Compare the functions and permissions with dev. The files in `tests/remote/` are for dev; don't run them against real player data without the owner's OK.
+5. The owner sends themselves a test message from their profile on the live site.
+
+Past attendance and characters were loaded on dev only. Prod's import will be curated by the owner, not copied from dev.
