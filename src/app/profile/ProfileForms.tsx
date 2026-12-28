@@ -137,6 +137,21 @@ export function MessageSettingsForm({ current }: { current: MessageSettings }) {
             <p className="muted hint" id="reminders_hint">{MESSAGE_SETTINGS.remindersHint}</p>
           </>
         )}
+        {current.notify_new_users !== null && (
+          <>
+            <input type="hidden" name="has_new_users" value="1" />
+            <label className="choice">
+              <input
+                type="checkbox"
+                name="notify_new_users"
+                defaultChecked={current.notify_new_users}
+                aria-describedby="new_users_hint"
+              />
+              {MESSAGE_SETTINGS.newUsers}
+            </label>
+            <p className="muted hint" id="new_users_hint">{MESSAGE_SETTINGS.newUsersHint}</p>
+          </>
+        )}
       </fieldset>
       <p>
         <SaveButton label="Save" pending={pending} result={state} />

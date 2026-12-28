@@ -5,10 +5,13 @@
 import { startTransition, useEffect } from "react";
 import { markNotesRead } from "./actions";
 
-export function MarkRead({ ids }: { ids: string[] }) {
-  const key = ids.join(",");
+export function MarkRead({ noteIds, newUserIds }: { noteIds: string[]; newUserIds: string[] }) {
+  const notes = noteIds.join(",");
+  const newUsers = newUserIds.join(",");
   useEffect(() => {
-    if (key) startTransition(() => markNotesRead(key.split(",")));
-  }, [key]);
+    if (!notes && !newUsers) return;
+    const ids = (key: string) => (key ? key.split(",") : []);
+    startTransition(() => markNotesRead(ids(notes), ids(newUsers)));
+  }, [notes, newUsers]);
   return null;
 }

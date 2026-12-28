@@ -212,6 +212,8 @@ export const MESSAGE_SETTINGS = {
   remindersHint:
     "After that, you also get a message each time a player takes or gives up a seat, until the " +
     "session starts. These are sent at any hour.",
+  newUsers: "Tell me when someone new joins the app",
+  newUsersHint: "New users are listed under Messages either way.",
 };
 
 // The two waitlist settings on the profile page.
@@ -456,4 +458,5 @@ export const NOTES = {
 
 export const DB_NOTES: Record<string, string> = {
   NOTE_NOT_FOUND: NOTES.notFound,
+  NOTICE_NOT_FOUND: NOTES.notFound,
 };

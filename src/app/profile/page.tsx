@@ -9,7 +9,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
-import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMessageSettings, loadProfile, loadReminderSetting, loadWaitlistSettings } from "@/lib/profile/data";
+import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMessageSettings, loadDmSwitch, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
 import { signOut } from "./actions";
 import { loadTimeFormat } from "@/lib/time/format-pref";
 import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
@@ -53,7 +53,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings, reminders] = await Promise.all([
+  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings, reminders, newUsers] = await Promise.all([
     loadProfile(supabase, userId),
     loadCharacters(supabase, userId),
     loadCampaignOptions(supabase),
@@ -61,7 +61,8 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     loadLatestTestMessage(supabase, userId),
     loadWaitlistSettings(supabase, userId),
     loadMessageSettings(supabase, userId),
-    loadReminderSetting(supabase, userId),
+    loadDmSwitch(supabase, userId, "notify_reminders"),
+    loadDmSwitch(supabase, userId, "notify_new_users"),
   ]);
 
   if (!profile) {
@@ -137,6 +138,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
               current={{
                 ...messageSettings,
                 notify_reminders: profile.role === "player" ? null : reminders,
+                notify_new_users: profile.role === "admin" ? newUsers : null,
               }}
             />
           )}

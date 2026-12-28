@@ -89,9 +89,12 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
     .update({
       notify_openings: formData.get("notify_openings") === "on",
       notify_seats: formData.get("notify_seats") === "on",
-      // Only when the form showed this switch (DMs and admins).
+      // Only when the form showed these switches (it depends on the role).
       ...(formData.has("has_reminders") && {
         notify_reminders: formData.get("notify_reminders") === "on",
+      }),
+      ...(formData.has("has_new_users") && {
+        notify_new_users: formData.get("notify_new_users") === "on",
       }),
     })
     .eq("id", userId)
