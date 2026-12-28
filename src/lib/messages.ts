@@ -90,6 +90,10 @@ export const SIGNUP = {
   pickCharacter: "Pick a character.",
   missingSignup: "Missing signup.",
   noteTooLong: (max: number) => `The note to the DM can be at most ${max} characters.`,
+  oldNoteUnavailable:
+    "Notes to the DM you're leaving aren't available on this site yet. Clear that box to switch.",
+  cancelNoteUnavailable:
+    "Notes to the DM when cancelling aren't available on this site yet. Clear the box to cancel.",
   claimFailed: "Couldn't sign up",
   cancelFailed: "Couldn't cancel",
   claimed: "You're in. Your seat is confirmed.",
@@ -433,4 +437,19 @@ export const VENUES = {
   tableAdded: "Table added.",
   saved: "Saved.",
   deleted: "Deleted.",
+};
+
+// ---- Messages: signup notes, for DMs and admins -----------------------------------
+
+export const NOTES = {
+  empty: "No messages. When a player adds a note to their signup, it shows up here.",
+  emptyArchive: "Nothing archived.",
+  unavailable: "Messages aren't available on this site yet.",
+  signedOut: "You're signed out. Sign in again.",
+  notFound: "You can no longer read this message.",
+  saveFailed: "Couldn't move the message",
+};
+
+export const DB_NOTES: Record<string, string> = {
+  NOTE_NOT_FOUND: NOTES.notFound,
 };

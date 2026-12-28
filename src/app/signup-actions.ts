@@ -77,18 +77,25 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
   if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
   const noteRaw = formData.get("note_to_dm");
   const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
-  if (note.length > NOTE_MAX) {
+  const oldNoteRaw = formData.get("note_to_old_dm");
+  const oldNote = typeof oldNoteRaw === "string" ? oldNoteRaw.trim() : "";
+  if (note.length > NOTE_MAX || oldNote.length > NOTE_MAX) {
     return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
   }
   const fromTitle = formData.get("from_title");
 
-  const { error } = await supabase.rpc("switch_seat", {
+  const seat = {
     p_from_signup_id: fromId,
     p_session_id: sessionId,
     p_character_id: characterId,
     p_note_to_dm: note || null,
-  });
+  };
+  const { error } = oldNote
+    ? await supabase.rpc("switch_seat_with_notes", { ...seat, p_note_to_old_dm: oldNote })
+    : await supabase.rpc("switch_seat", seat);
   if (error) {
+    // A database without the migration (20261228210000). Nothing was switched.
+    if (oldNote && error.code === "PGRST202") return { ok: false, message: SIGNUP.oldNoteUnavailable };
     if (SEAT_GONE.includes(error.message)) refresh();
     return { ok: false, message: dbMessage(DB_SWITCH, error.message, SIGNUP.switchFailed) };
   }
@@ -107,8 +114,18 @@ export async function cancelSignup(_prev: SignupState, formData: FormData): Prom
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
 
-  const { error } = await supabase.rpc("cancel_signup", { p_signup_id: signupId });
+  const noteRaw = formData.get("note_to_dm");
+  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  if (note.length > NOTE_MAX) {
+    return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
+  }
+
+  const { error } = note
+    ? await supabase.rpc("cancel_signup_with_note", { p_signup_id: signupId, p_note_to_dm: note })
+    : await supabase.rpc("cancel_signup", { p_signup_id: signupId });
   if (error) {
+    // A database without the migration (20261228220000). Nothing was cancelled.
+    if (note && error.code === "PGRST202") return { ok: false, message: SIGNUP.cancelNoteUnavailable };
     return { ok: false, message: dbMessage(DB_CANCEL, error.message, SIGNUP.cancelFailed) };
   }
 
