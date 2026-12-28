@@ -33,9 +33,9 @@ Before:
 
 Then, in this order:
 
-1. List prod's applied migrations again, and apply every missing file **in file order**, starting with `20261222210000`. Order matters: later files replace functions from earlier ones. After each one, set its version in `supabase_migrations.schema_migrations` to the number in the file name.
+1. List prod's applied migrations again, and apply every missing file **in file order**, starting with `20261222210000`. Order matters: later files replace functions from earlier ones. After each one, set its version in `supabase_migrations.schema_migrations` to the number in the file name. Right after the first one, add `site_url` (the live site's address) to `private.settings`, as above, so no message is written without its link.
 2. Deploy the Edge Function `send-discord-messages` (JWT checks off).
-3. Add `project_url` and `site_url` (the live site's address) to `private.settings`, as above. Leave `discord_channel_id` out until channel posts should start.
+3. Add `project_url` to `private.settings`: from then on, messages go out. Leave `discord_channel_id` out until channel posts should start.
 4. Compare the functions and permissions with dev. The files in `tests/remote/` are for dev; don't run them against real player data without the owner's OK.
 5. The owner sends themselves a test message from their profile on the live site.
 
