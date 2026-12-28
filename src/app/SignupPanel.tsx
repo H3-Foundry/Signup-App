@@ -76,6 +76,7 @@ function NoteBox({ id, name, label }: { id: string; name: string; label: string 
         name={name}
         maxLength={1000}
         rows={2}
+        className="note-box"
         placeholder={NOTE_READERS}
         value={text}
         onChange={(e) => setText(e.target.value)}

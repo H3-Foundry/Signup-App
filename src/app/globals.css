@@ -832,3 +832,8 @@ a {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+/* Two of these sit on the switch form, so keep them short; they can be dragged taller. */
+.page textarea.note-box {
+  min-height: 0;
+}
