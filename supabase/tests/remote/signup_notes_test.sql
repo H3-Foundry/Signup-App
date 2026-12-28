@@ -4,7 +4,7 @@
 -- block rolls back. Nothing is left behind.
 -- The "error" you get back starts with TEST_RESULTS and holds a JSON array:
 -- every entry should have "ok": true.
--- Needs migrations up to 20261228210000_switch_seat_notes.
+-- Needs migrations up to 20261228220000_cancel_signup_note.
 --
 -- Cast (ids end in ...9aN):
 --   A  admin                      D1 dm, staff of the campaign
