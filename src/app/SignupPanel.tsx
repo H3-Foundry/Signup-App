@@ -142,6 +142,8 @@ export function SignupPanel({
   // The question stays open while switching and after a refusal, so the notes
   // aren't lost. Once there is nothing to switch from, close it for next time.
   if (confirmingSwitch && !from) setConfirmingSwitch(false);
+  // The same for cancelling.
+  if (confirming && !(mode.kind === "signed-up" && mode.canCancel)) setConfirming(false);
   // Pre-pick the character they're waiting with, if it's still usable.
   const defaultCharacter = form?.characters.some((c) => c.id === form.defaultCharacterId)
     ? form.defaultCharacterId
@@ -337,19 +339,22 @@ export function SignupPanel({
             (confirming ? (
               <form
                 action={cancelAction}
-                onSubmit={() => {
-                  setLast("cancel");
-                  setConfirming(false);
-                }}
+                onSubmit={() => setLast("cancel")}
                 className="confirm-row"
               >
                 <input type="hidden" name="signup_id" value={mode.signupId} />
                 <p>Give up your seat? Someone else may take it.</p>
+                <NoteBox id={`cancel_note_${sessionId}`} name="note_to_dm" label="Note to the DM (optional)" />
                 <div className="button-row">
                   <button type="submit" className="btn btn-danger" disabled={cancelling}>
-                    Yes, cancel
+                    {cancelling ? "Cancelling…" : "Yes, cancel"}
                   </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={cancelling}
+                    onClick={() => setConfirming(false)}
+                  >
                     Keep my seat
                   </button>
                 </div>
@@ -358,10 +363,9 @@ export function SignupPanel({
               <button
                 type="button"
                 className="btn btn-secondary"
-                disabled={cancelling}
                 onClick={() => setConfirming(true)}
               >
-                {cancelling ? "Cancelling…" : "Cancel my signup"}
+                Cancel my signup
               </button>
             ))}
         </div>

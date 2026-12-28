@@ -92,6 +92,8 @@ export const SIGNUP = {
   noteTooLong: (max: number) => `The note to the DM can be at most ${max} characters.`,
   oldNoteUnavailable:
     "Notes to the DM you're leaving aren't available on this site yet. Clear that box to switch.",
+  cancelNoteUnavailable:
+    "Notes to the DM when cancelling aren't available on this site yet. Clear the box to cancel.",
   claimFailed: "Couldn't sign up",
   cancelFailed: "Couldn't cancel",
   claimed: "You're in. Your seat is confirmed.",

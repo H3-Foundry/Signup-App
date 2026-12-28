@@ -114,8 +114,18 @@ export async function cancelSignup(_prev: SignupState, formData: FormData): Prom
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
 
-  const { error } = await supabase.rpc("cancel_signup", { p_signup_id: signupId });
+  const noteRaw = formData.get("note_to_dm");
+  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  if (note.length > NOTE_MAX) {
+    return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
+  }
+
+  const { error } = note
+    ? await supabase.rpc("cancel_signup_with_note", { p_signup_id: signupId, p_note_to_dm: note })
+    : await supabase.rpc("cancel_signup", { p_signup_id: signupId });
   if (error) {
+    // A database without the migration (20261228220000). Nothing was cancelled.
+    if (note && error.code === "PGRST202") return { ok: false, message: SIGNUP.cancelNoteUnavailable };
     return { ok: false, message: dbMessage(DB_CANCEL, error.message, SIGNUP.cancelFailed) };
   }
 
