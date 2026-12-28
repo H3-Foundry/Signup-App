@@ -95,23 +95,46 @@ export async function loadWaitlistSettings(
   return data;
 }
 
-export type MessageSettings = { notify_openings: boolean; notify_seats: boolean };
+export type MessageSettings = {
+  notify_openings: boolean;
+  notify_seats: boolean;
+  // Only for DMs and admins; null = don't show the switch.
+  notify_reminders: boolean | null;
+};
 
 // Null when this database doesn't have the switches yet, like the above.
 export async function loadMessageSettings(
   supabase: SupabaseClient,
   userId: string,
-): Promise<MessageSettings | null> {
+): Promise<Omit<MessageSettings, "notify_reminders"> | null> {
   const { data, error } = await supabase
     .from("profiles")
     .select("notify_openings, notify_seats")
     .eq("id", userId)
-    .maybeSingle<MessageSettings>();
+    .maybeSingle<Omit<MessageSettings, "notify_reminders">>();
   if (error) {
     console.error("message settings:", error.message);
     return null;
   }
   return data;
+}
+
+// The switch for the message before a session you run. Read on its own, so a
+// database without it still shows the other two. Null = not there yet.
+export async function loadReminderSetting(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("notify_reminders")
+    .eq("id", userId)
+    .maybeSingle<{ notify_reminders: boolean }>();
+  if (error) {
+    console.error("reminder setting:", error.message);
+    return null;
+  }
+  return data?.notify_reminders ?? null;
 }
 
 export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };

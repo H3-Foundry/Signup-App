@@ -89,6 +89,10 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
     .update({
       notify_openings: formData.get("notify_openings") === "on",
       notify_seats: formData.get("notify_seats") === "on",
+      // Only when the form showed this switch (DMs and admins).
+      ...(formData.has("has_reminders") && {
+        notify_reminders: formData.get("notify_reminders") === "on",
+      }),
     })
     .eq("id", userId)
     .select("id");
