@@ -66,11 +66,23 @@ const NOTE_READERS = "Only the campaign's DMs and admins see this.";
 
 // Keeps its text when the action is refused: React resets a form after its
 // action, which would clear a plain textarea.
-function NoteBox({ id, name, label }: { id: string; name: string; label: string }) {
+function NoteBox({
+  id,
+  name,
+  label,
+  hideLabel = false,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  hideLabel?: boolean; // when the line that opens the box already says it
+}) {
   const [text, setText] = useState("");
   return (
     <>
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={hideLabel ? "visually-hidden" : undefined}>
+        {label}
+      </label>
       <textarea
         id={id}
         name={name}
@@ -240,16 +252,7 @@ export function SignupPanel({
           ) : (
             <details className="note-field">
               <summary>Add a note for the DM (optional)</summary>
-              <label htmlFor={`note_${sessionId}`} className="visually-hidden">
-                Note for the DM
-              </label>
-              <textarea
-                id={`note_${sessionId}`}
-                name="note_to_dm"
-                maxLength={1000}
-                rows={3}
-                placeholder={NOTE_READERS}
-              />
+              <NoteBox id={`note_${sessionId}`} name="note_to_dm" label="Note for the DM" hideLabel />
             </details>
           )}
           {wait ? (

@@ -427,7 +427,22 @@ a {
   min-height: 44px;
   display: flex;
   align-items: center;
+  gap: 0.4rem;
   cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* display: flex hides the browser's own arrow, so draw one that turns when open. */
+.note-field summary::before {
+  content: "";
+  border: 0.35em solid transparent;
+  border-left: 0.5em solid currentColor;
+  border-right: 0;
+}
+
+.note-field[open] summary::before {
+  transform: rotate(90deg);
 }
 
 .page textarea {
@@ -833,7 +848,7 @@ a {
   overflow-wrap: anywhere;
 }
 
-/* Two of these sit on the switch form, so keep them short; they can be dragged taller. */
+/* Notes to the DM: short, but they can be dragged taller. */
 .page textarea.note-box {
   min-height: 0;
 }
