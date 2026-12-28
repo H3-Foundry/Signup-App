@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatOpenTime, formatSessionDate } from "@/lib/board/format";
-import { loadNotes, type SignupNote } from "@/lib/manage/notes";
+import { loadNewUsers, loadNotes, type NewUserNotice, type SignupNote } from "@/lib/manage/notes";
 import { NOTES } from "@/lib/messages";
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { managerGate } from "../manage/gate";
@@ -26,8 +26,18 @@ export function MessagesPage({ archived }: { archived: boolean }) {
 async function MessagesContent({ archived }: { archived: boolean }) {
   const gate = await managerGate(archived ? "/messages/archived" : "/messages", "Sign in to read messages.");
   if (!gate.ok) return gate.node;
-  const notes = await loadNotes(gate.supabase, archived);
+  const [notes, newUsers] = await Promise.all([
+    loadNotes(gate.supabase, archived),
+    loadNewUsers(gate.supabase, archived),
+  ]);
   if (!notes) return <p className="muted">{NOTES.unavailable}</p>;
+
+  // One list, newest first.
+  const props = { archived, timeFormat: gate.manager.timeFormat };
+  const items = [
+    ...notes.map((n) => ({ at: n.sent_at, node: <NoteItem key={n.id} note={n} {...props} /> })),
+    ...newUsers.map((n) => ({ at: n.joined_at, node: <NewUserItem key={n.id} notice={n} {...props} /> })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   return (
     <>
@@ -43,16 +53,15 @@ async function MessagesContent({ archived }: { archived: boolean }) {
           </Link>
         </li>
       </ul>
-      {notes.length === 0 ? (
+      {items.length === 0 ? (
         <p className="muted">{archived ? NOTES.emptyArchive : NOTES.empty}</p>
       ) : (
-        <ul className="note-list">
-          {notes.map((n) => (
-            <NoteItem key={n.id} note={n} archived={archived} timeFormat={gate.manager.timeFormat} />
-          ))}
-        </ul>
+        <ul className="note-list">{items.map((i) => i.node)}</ul>
       )}
-      <MarkRead ids={notes.filter((n) => n.unread).map((n) => n.id)} />
+      <MarkRead
+        noteIds={notes.filter((n) => n.unread).map((n) => n.id)}
+        newUserIds={newUsers.filter((n) => n.unread).map((n) => n.id)}
+      />
     </>
   );
 }
@@ -74,7 +83,22 @@ function NoteItem({ note: n, archived, timeFormat }: { note: SignupNote; archive
       <p className="muted hint">
         Sent <time dateTime={new Date(n.sent_at).toISOString()}>{formatOpenTime(n.sent_at, n.venue_timezone, timeFormat)}</time>
       </p>
-      <ArchiveButton id={n.id} archived={archived} from={n.player_name} />
+      <ArchiveButton kind="note" id={n.id} archived={archived} about={`message from ${n.player_name}`} />
+    </li>
+  );
+}
+
+function NewUserItem({ notice: n, archived, timeFormat }: { notice: NewUserNotice; archived: boolean; timeFormat: TimeFormat }) {
+  return (
+    <li>
+      <p>
+        <strong>{n.player_name}</strong> has joined the app <NewTag unread={n.unread} />
+      </p>
+      <p className="muted hint">Discord name: {n.discord_username ?? "unknown"}</p>
+      <p className="muted hint">
+        Joined <time dateTime={new Date(n.joined_at).toISOString()}>{formatOpenTime(n.joined_at, n.timezone, timeFormat)}</time>
+      </p>
+      <ArchiveButton kind="new_user" id={n.id} archived={archived} about={`${n.player_name} has joined`} />
     </li>
   );
 }

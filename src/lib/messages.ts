@@ -208,6 +208,12 @@ export const MESSAGE_SETTINGS = {
     "Careful: a waitlist offer only lasts a few hours. With this off, you could be offered a seat " +
     "and lose it, or be seated automatically, without a message. You're still told if the DM " +
     "lowers the number of seats and you lose yours.",
+  reminders: "Tell me who has signed up, 90 minutes before a session I run",
+  remindersHint:
+    "After that, you also get a message each time a player takes or gives up a seat, until the " +
+    "session starts. These are sent at any hour.",
+  newUsers: "Tell me when someone new joins the app",
+  newUsersHint: "New users are listed under Messages either way.",
 };
 
 // The two waitlist settings on the profile page.
@@ -455,4 +461,5 @@ export const NOTES = {
 
 export const DB_NOTES: Record<string, string> = {
   NOTE_NOT_FOUND: NOTES.notFound,
+  NOTICE_NOT_FOUND: NOTES.notFound,
 };

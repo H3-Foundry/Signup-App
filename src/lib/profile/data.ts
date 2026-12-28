@@ -95,23 +95,49 @@ export async function loadWaitlistSettings(
   return data;
 }
 
-export type MessageSettings = { notify_openings: boolean; notify_seats: boolean };
+export type MessageSettings = {
+  notify_openings: boolean;
+  notify_seats: boolean;
+  // Null = don't show the switch.
+  notify_reminders: boolean | null; // DMs and admins
+  notify_new_users: boolean | null; // admins
+};
+type DmSwitch = "notify_reminders" | "notify_new_users";
 
 // Null when this database doesn't have the switches yet, like the above.
 export async function loadMessageSettings(
   supabase: SupabaseClient,
   userId: string,
-): Promise<MessageSettings | null> {
+): Promise<Omit<MessageSettings, DmSwitch> | null> {
   const { data, error } = await supabase
     .from("profiles")
     .select("notify_openings, notify_seats")
     .eq("id", userId)
-    .maybeSingle<MessageSettings>();
+    .maybeSingle<Omit<MessageSettings, DmSwitch>>();
   if (error) {
     console.error("message settings:", error.message);
     return null;
   }
   return data;
+}
+
+// The switches only some roles have. Each is read on its own, so a database
+// without it still shows the others. Null = not there yet.
+export async function loadDmSwitch(
+  supabase: SupabaseClient,
+  userId: string,
+  column: DmSwitch,
+): Promise<boolean | null> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select(column)
+    .eq("id", userId)
+    .maybeSingle<{ [key in DmSwitch]?: boolean }>();
+  if (error) {
+    console.error(`${column}:`, error.message);
+    return null;
+  }
+  return data?.[column] ?? null;
 }
 
 export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };
