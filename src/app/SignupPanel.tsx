@@ -139,6 +139,9 @@ export function SignupPanel({
     mode.kind === "form" ? mode : mode.kind === "waitlisted" ? mode.seat : undefined;
   const from = form?.switchFrom;
   const wait = form?.waitlist;
+  // The question stays open while switching and after a refusal, so the notes
+  // aren't lost. Once there is nothing to switch from, close it for next time.
+  if (confirmingSwitch && !from) setConfirmingSwitch(false);
   // Pre-pick the character they're waiting with, if it's still usable.
   const defaultCharacter = form?.characters.some((c) => c.id === form.defaultCharacterId)
     ? form.defaultCharacterId
@@ -204,7 +207,6 @@ export function SignupPanel({
           action={wait ? joinAction : from ? switchAction : claimAction}
           onSubmit={() => {
             setLast(wait ? "join" : from ? "switch" : "claim");
-            setConfirmingSwitch(false);
           }}
           className="stack-form"
         >
@@ -244,12 +246,7 @@ export function SignupPanel({
               </select>
             </>
           )}
-          {from ? (
-            <>
-              <NoteBox id={`old_note_${sessionId}`} name="note_to_old_dm" label="Note to the DM you're leaving (optional)" />
-              <NoteBox id={`note_${sessionId}`} name="note_to_dm" label="Note to the DM you're joining (optional)" />
-            </>
-          ) : (
+          {!from && (
             <details className="note-field">
               <summary>Add a note for the DM (optional)</summary>
               <NoteBox id={`note_${sessionId}`} name="note_to_dm" label="Note for the DM" hideLabel />
@@ -266,11 +263,18 @@ export function SignupPanel({
           ) : confirmingSwitch ? (
             <div className="confirm-row">
               <p>{BOARD_NOTICE.switchConfirm(from.title)}</p>
+              <NoteBox id={`old_note_${sessionId}`} name="note_to_old_dm" label="Note to the DM you're leaving (optional)" />
+              <NoteBox id={`note_${sessionId}`} name="note_to_dm" label="Note to the DM you're joining (optional)" />
               <div className="button-row">
                 <button type="submit" className="btn" disabled={switching}>
-                  Yes, switch
+                  {switching ? "Switching…" : "Yes, switch"}
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={() => setConfirmingSwitch(false)}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={switching}
+                  onClick={() => setConfirmingSwitch(false)}
+                >
                   Keep my current seat
                 </button>
               </div>
@@ -279,13 +283,12 @@ export function SignupPanel({
             <button
               type="button"
               className="btn"
-              disabled={switching}
               onClick={(e) => {
                 // Let the browser check the character pick before asking.
                 if (e.currentTarget.form?.reportValidity()) setConfirmingSwitch(true);
               }}
             >
-              {switching ? "Switching…" : "Switch to this session"}
+              Switch to this session
             </button>
           )}
         </form>
