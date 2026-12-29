@@ -882,3 +882,7 @@ a {
 .page textarea.note-box {
   min-height: 0;
 }
+
+.pre-line {
+  white-space: pre-line;
+}

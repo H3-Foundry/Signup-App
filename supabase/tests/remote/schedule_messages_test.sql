@@ -91,6 +91,19 @@ perform pg_temp.t('...from the time they know', 'postgres', format(body, 2), '%O
 update public.sessions set starts_at = '2031-09-07 17:00 America/Chicago' where id = (s||'a')::uuid;
 perform pg_temp.t('moved back: nothing to say', 'postgres', msgs, 'none');
 
+-- ---- another table or venue
+insert into public.venues(id, name, address, timezone) values ('e0000000-0000-4000-8000-0000000000c2', 'ZZ Sc Library', '1 Main St', 'America/Chicago');
+insert into public.game_tables(id, venue_id, name) values ('e1000000-0000-4000-8000-0000000000c9', 'e0000000-0000-4000-8000-0000000000c2', 'ZZ L1'), ('e1000000-0000-4000-8000-0000000000c8', ve, 'ZZ T8');
+update public.sessions set table_id = 'e1000000-0000-4000-8000-0000000000c8' where id = (s||'a')::uuid;
+perform pg_temp.t('another table: no message', 'postgres', msgs, 'none');
+update public.sessions set venue_id = 'e0000000-0000-4000-8000-0000000000c2', table_id = 'e1000000-0000-4000-8000-0000000000c9' where id = (s||'a')::uuid;
+perform pg_temp.t('another venue: everyone', 'postgres', msgs, '1:moved 2:moved 3:moved');
+perform pg_temp.t('what 1 reads about it', 'postgres', format(body, 1), '"ZZ \\*A\\*" has moved to another venue.'||E'\n'||'**When:** Sun, Sep 7, 5:00 PM to 9:00 PM (no change)'||E'\n'||'**Old venue:** ZZ Sc Venue'||E'\n'||'**New venue:** ZZ Sc Library, 1 Main St'||E'\n'||'You still have your seat. If this venue doesn''t work for you, please give up your seat%');
+update public.sessions set starts_at = '2031-09-07 16:00 America/Chicago' where id = (s||'a')::uuid;
+perform pg_temp.t('and another time: one message with both', 'postgres', format(body, 2), '%has been rescheduled.%Old time:** Sun, Sep 7, 5:00 PM%New time:** Sun, Sep 7, 4:00 PM%Old venue:** ZZ Sc Venue%New venue:** ZZ Sc Library%');
+update public.sessions set starts_at = '2031-09-07 17:00 America/Chicago', venue_id = ve, table_id = 'e1000000-0000-4000-8000-0000000000c1' where id = (s||'a')::uuid;
+perform pg_temp.t('all put back: nothing to say', 'postgres', msgs, 'none');
+
 -- ---- two games at once
 update public.sessions set starts_at = '2031-09-08 18:00 America/Chicago', ends_at = '2031-09-08 22:00 America/Chicago' where id = (s||'a')::uuid;
 perform pg_temp.t('1 is told to choose', 'postgres', format(body, 1), '%You still have your seat.%**You''re now signed up for two games at once.** Please review them and cancel one:%"ZZ \\*A\\*", Mon, Sep 8, 6:00 PM to 10:00 PM.%"ZZ B", Mon, Sep 8, 5:00 PM to 9:00 PM.%');

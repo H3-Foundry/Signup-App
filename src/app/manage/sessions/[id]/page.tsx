@@ -9,9 +9,9 @@ import {
   loadDmOptions,
   loadSession,
   loadTableOptions,
-  managesSession,
   playersAreTold,
   recapVersion,
+  sessionAccess,
   sessionVersion,
   toLocalInput,
   toLocalParts,
@@ -25,6 +25,7 @@ import { AttendanceForm } from "../../AttendanceForm";
 import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
+import { ReadOnlySession } from "./ReadOnlySession";
 import { CreatedNote } from "../../CreatedNote";
 import { PageMain } from "../../../PageMain";
 
@@ -57,7 +58,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
   if (!campaign) notFound();
 
   const runsCampaign = canEditCampaign(manager, campaign.id);
-  const isSessionDm = !runsCampaign && (await managesSession(supabase, session, manager.userId));
+  const access = runsCampaign ? "edit" : await sessionAccess(supabase, session, manager.userId);
   const back = (
     <p>
       {runsCampaign ? (
@@ -67,7 +68,15 @@ async function EditSessionContent({ params, searchParams }: Props) {
       )}
     </p>
   );
-  if (!runsCampaign && !isSessionDm) {
+  if (access === "read") {
+    return (
+      <>
+        {back}
+        <ReadOnlySession session={session} supabase={supabase} timeFormat={manager.timeFormat} />
+      </>
+    );
+  }
+  if (!access) {
     return (
       <>
         {back}

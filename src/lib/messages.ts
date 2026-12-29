@@ -390,6 +390,14 @@ export const CLASH = {
   previewFailed: "Couldn't check for overlapping sessions",
 };
 
+// A session someone ran before leaving the campaign.
+export const PAST_SESSION = {
+  readOnly: "You ran this session, but you're no longer a DM of this campaign, so you can read it but not change it.",
+  noPlayers: "Nobody had a seat.",
+  noNotes: "No notes.",
+  noRecap: "No recap was written.",
+};
+
 export const SESSION_FORM = {
   signedOut: "You're signed out. Sign in again.",
   notYours: "You don't manage this session, so you can't change it.",
@@ -421,7 +429,7 @@ export const SESSION_FORM = {
     "see how it is now.",
   // On a session's page when players have a seat.
   playersTold: (n: number) =>
-    `${n} player${n === 1 ? " is" : "s are"} signed up. If you change the time or cancel, everyone with a ` +
+    `${n} player${n === 1 ? " is" : "s are"} signed up. If you change the time or venue, or cancel, everyone with a ` +
     "seat or a waitlist place automatically gets a Discord message.",
   // The same on a database without those messages (20261230030000).
   playersNotTold: (n: number) =>
@@ -583,8 +591,8 @@ export const CO_DM = {
   added: "DM added.",
   removed: "DM removed.",
   removeQuestion: (label: string) =>
-    `Remove ${label} as a DM of this campaign? Their name comes off its upcoming sessions, and they lose ` +
-    "access to its drafts, signups and notes.",
+    `Remove ${label} as a DM of this campaign? Their name comes off its upcoming sessions. They can still ` +
+    "read the past sessions they ran, with the players' notes, but not change anything.",
   // Someone set back to player has no DM powers here any more.
   staffName: (name: string | null, role: string) =>
     name === null ? "Someone who no longer has the DM role" : role === "player" ? `${name} (player)` : name,
@@ -605,7 +613,7 @@ export const HAND_OVER = {
   pickFrom: "Pick the DM who's handing over.",
   pickTo: "Pick the new DM.",
   confirm: (from: string, to: string) => `Hand over from ${from} to ${to}?`,
-  leaves: (from: string) => `${from} will no longer be a DM of this campaign.`,
+  leaves: (from: string) => `${from} will no longer be a DM of this campaign. They can still read the past sessions they ran, but not change them.`,
   moves: (to: string) => `${to} becomes the DM of these sessions:`,
   movesNone: (from: string) => `${from} has no upcoming sessions here to pass on.`,
   statusNote: { draft: "draft", cancelled: "cancelled" } as Record<string, string>,

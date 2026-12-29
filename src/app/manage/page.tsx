@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { loadManagedCampaigns, loadMovableCharacters } from "@/lib/manage/data";
-import { loadDmSessions } from "@/lib/manage/sessions";
+import { loadDmSessions, type ManagedSession } from "@/lib/manage/sessions";
 import { MoveCharacterForm } from "./MoveCharacterForm";
 import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
@@ -35,16 +35,18 @@ async function ManageContent() {
   const { supabase, manager } = gate;
 
   const now = new Date();
-  const [campaigns, dmSessions, unplaced] = await Promise.all([
+  const [campaigns, dmSessions, pastDmSessions, unplaced] = await Promise.all([
     loadManagedCampaigns(supabase, manager),
     loadDmSessions(supabase, manager.userId, now),
+    loadDmSessions(supabase, manager.userId, now, true),
     manager.role === "admin" ? loadMovableCharacters(supabase, null) : null,
   ]);
   // Upcoming sessions where they're the named DM in someone else's campaign
   // (their own campaigns' sessions are on each campaign's page).
-  const fillIns = dmSessions.filter(
-    (s) => manager.role !== "admin" && !manager.staffOf.has(s.campaign_id),
-  );
+  const elsewhere = (s: ManagedSession) => manager.role !== "admin" && !manager.staffOf.has(s.campaign_id);
+  const fillIns = dmSessions.filter(elsewhere);
+  // Ones they ran as a fill-in, or before they left the campaign.
+  const pastElsewhere = pastDmSessions.filter(elsewhere);
 
   return (
     <>
@@ -79,6 +81,12 @@ async function ManageContent() {
         <section className="profile-section">
           <h2>Sessions you&apos;re filling in for</h2>
           <SessionList sessions={fillIns} now={now} timeFormat={manager.timeFormat} />
+        </section>
+      )}
+      {pastElsewhere.length > 0 && (
+        <section className="profile-section">
+          <h2>Past sessions you ran in other campaigns</h2>
+          <SessionList sessions={pastElsewhere} now={now} timeFormat={manager.timeFormat} />
         </section>
       )}
       {/* Admins only. The campaigns list holds every campaign for them. */}

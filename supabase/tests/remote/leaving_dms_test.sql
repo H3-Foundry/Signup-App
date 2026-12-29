@@ -65,7 +65,7 @@ insert into public.signups(session_id, player_id, character_id, status, confirme
   values ((s||'a5')::uuid, (u||4)::uuid, 'c3000000-0000-4000-8000-0000000000c4', 'confirmed', now(), 'ZZ private');
 
 runs  := 'select string_agg(right(id::text,2)||''=''||coalesce(right(dm_id::text,1),''-''), '' '' order by id) from public.sessions where campaign_id in ('''||k||'a'','''||k||'b'')';
-man   := 'select public.manages_session('''||s||'%s'')::text';
+man   := 'select public.session_access('''||s||'%s'')';
 edit  := 'update public.sessions set description = ''x'' where id = '''||s||'%s'' returning 1';
 rem   := 'select public.remove_campaign_dm('''||k||'%s'', '''||u||'%s'')::text';
 role  := 'select public.set_role('''||u||'%s'', ''%s'')::text';
@@ -74,46 +74,50 @@ pub   := 'update public.sessions set status = ''%s'' where id = '''||s||'%s'' re
 note  := 'select count(*)::text from public.list_signup_notes(false) where body = ''ZZ private''';
 
 -- ---- before
-perform pg_temp.t('2 manages a past session', u||2, format(man, 'a5'), 'true');
+perform pg_temp.t('2 manages a past session', u||2, format(man, 'a5'), 'edit');
 perform pg_temp.t('2 reads its note', u||2, note, '1');
-perform pg_temp.t('a fill-in manages theirs', u||3, format(man, 'a8'), 'true');
-perform pg_temp.t('...and no other', u||3, format(man, 'a5'), 'false');
-perform pg_temp.t('a player manages nothing', u||4, format(man, 'a5'), 'false');
+perform pg_temp.t('a fill-in manages theirs', u||3, format(man, 'a8'), 'edit');
+perform pg_temp.t('...and no other', u||3, format(man, 'a5'), '<null>');
+perform pg_temp.t('a player manages nothing', u||4, format(man, 'a5'), '<null>');
 perform pg_temp.t('anon can''t ask', 'anon', format(man, 'a5'), 'ERR: permission denied%');
 
 -- ---- removing a co-DM
 perform pg_temp.t('a fill-in can''t remove', u||3, format(rem, 'a', 2), 'ERR: NOT_ALLOWED');
 perform pg_temp.t('removing a fill-in changes nothing', u||1, format(rem, 'a', 3), '');
 perform pg_temp.t('...still named', 'postgres', runs, 'a1=2 a2=2 a3=2 a4=2 a5=2 a6=- a7=3 a8=3 b1=- b2=5 b3=-');
-perform pg_temp.t('...and in charge', u||3, format(man, 'a8'), 'true');
+perform pg_temp.t('...and in charge', u||3, format(man, 'a8'), 'edit');
 perform pg_temp.t('1 removes 2', u||1, format(rem, 'a', 2), '');
 perform pg_temp.t('off the upcoming ones only', 'postgres', runs, 'a1=- a2=- a3=- a4=2 a5=2 a6=- a7=3 a8=3 b1=- b2=5 b3=-');
 perform pg_temp.t('nothing else changed', 'postgres', 'select status::text from public.sessions where id = '''||s||'a1''', 'published');
-perform pg_temp.t('no access: upcoming', u||2, format(man, 'a1'), 'false');
-perform pg_temp.t('no access: in progress', u||2, format(man, 'a4'), 'false');
-perform pg_temp.t('no access: past', u||2, format(man, 'a5'), 'false');
+perform pg_temp.t('no access: upcoming', u||2, format(man, 'a1'), '<null>');
+perform pg_temp.t('only reading: in progress', u||2, format(man, 'a4'), 'read');
+perform pg_temp.t('only reading: past', u||2, format(man, 'a5'), 'read');
 perform pg_temp.t('can''t edit a past one', u||2, format(edit, 'a5'), '<null>');
-perform pg_temp.t('can''t read its signups', u||2, 'select count(*)::text from public.signups where session_id = '''||s||'a5''', '0');
-perform pg_temp.t('can''t read its note', u||2, note, '0');
+perform pg_temp.t('reads its signups', u||2, 'select count(*)::text from public.signups where session_id = '''||s||'a5''', '1');
+perform pg_temp.t('reads its note', u||2, note, '1');
 perform pg_temp.t('1 still can', u||1, note, '1');
+perform pg_temp.t('2 can archive it for themselves', u||2, 'select public.archive_signup_note((select id from public.list_signup_notes(false) where body = ''ZZ private''), true)::text', '');
+perform pg_temp.t('...not for 1', u||1, note, '1');
+perform pg_temp.t('2 can''t enter attendance', u||2, 'select public.save_attendance('''||s||'a5'', array['''||u||'4'']::uuid[], array[]::uuid[])::text', 'ERR: NOT_ALLOWED');
+perform pg_temp.t('2 can''t write a recap', u||2, 'update public.sessions set recap = ''x'' where id = '''||s||'a5'' returning 1', '<null>');
 perform pg_temp.t('can''t see a draft', u||2, 'select count(*)::text from public.sessions where id = '''||s||'a2''', '0');
 
 -- ---- coming back
 perform pg_temp.t('2 fills in on a1', u||1, 'update public.sessions set dm_id = '''||u||'2'' where id = '''||s||'a1'' returning 1', '1');
 perform pg_temp.t('access to a1', u||2, format(edit, 'a1'), '1');
-perform pg_temp.t('not to a5', u||2, format(man, 'a5'), 'false');
+perform pg_temp.t('a5 is still only reading', u||2, format(man, 'a5'), 'read');
 update public.sessions set dm_id = null where id = (s||'a5')::uuid;
 update public.sessions set dm_id = (u||2)::uuid where id = (s||'a5')::uuid;
-perform pg_temp.t('named on a5 again: access', u||2, format(man, 'a5'), 'true');
+perform pg_temp.t('named on a5 again: access', u||2, format(man, 'a5'), 'edit');
 perform pg_temp.t('2 rejoins A', u||1, 'select public.add_campaign_dm('''||k||'a'', '''||u||'2'')::text', '');
-perform pg_temp.t('access to all', u||2, format(man, 'a4'), 'true');
+perform pg_temp.t('access to all', u||2, format(man, 'a4'), 'edit');
 perform pg_temp.t('and is removed again', u||1, format(rem, 'a', 2), '');
-perform pg_temp.t('access ends again', u||2, format(man, 'a5'), 'false');
+perform pg_temp.t('only reading again', u||2, format(man, 'a5'), 'read');
 
 -- ---- the last DM
 perform pg_temp.t('1 can''t leave A alone', u||1, format(rem, 'a', 1), 'ERR: LAST_DM');
 perform pg_temp.t('nor can an admin take the last one', u||9, format(rem, 'b', 5), 'ERR: LAST_DM_SESSIONS');
-perform pg_temp.t('5 is still there', u||5, format(man, 'b1'), 'true');
+perform pg_temp.t('5 is still there', u||5, format(man, 'b1'), 'edit');
 
 -- ---- back to player
 perform pg_temp.t('only admins see blockers', u||1, format(block, 5), 'ERR: NOT_ALLOWED');
@@ -144,6 +148,18 @@ update public.sessions set status = 'cancelled' where id in ((s||'a7')::uuid, (s
 update public.profiles set role = 'player' where id = (u||3)::uuid;
 perform pg_temp.t('a past session can be restored, though its DM is a player now', u||1, format(pub, 'published', 'a8'), 'published');
 perform pg_temp.t('an upcoming one can''t', u||1, format(pub, 'published', 'a7'), 'ERR: NO_VALID_DM');
+
+-- ---- handing over
+perform pg_temp.t('9 hands A from 1 to 5', u||9, 'update public.sessions set dm_id = '''||u||'1'' where id = '''||s||'a5'' returning 1', '1');
+update public.profiles set role = 'dm' where id = (u||5)::uuid;
+perform pg_temp.t('...done', u||9, 'select (public.hand_over_campaign('''||k||'a'', '''||u||'1'', '''||u||'5'') >= 0)::text', 'true');
+perform pg_temp.t('1 can read what they ran', u||1, format(man, 'a5'), 'read');
+perform pg_temp.t('...with its note', u||1, note, '1');
+perform pg_temp.t('...but not edit it', u||1, format(edit, 'a5'), '<null>');
+perform pg_temp.t('...nor open one they didn''t run', u||1, format(man, 'a4'), '<null>');
+perform pg_temp.t('5 can edit it', u||5, format(man, 'a5'), 'edit');
+update public.profiles set role = 'player' where id = (u||1)::uuid;
+perform pg_temp.t('a player reads nothing', u||1, format(man, 'a5'), '<null>');
 
   raise exception 'TEST_RESULTS %', (select json_agg(json_build_object('n',n,'ok',ok,'name',name,'got',got) order by n) from r);
 end

@@ -85,14 +85,14 @@ export async function loadCampaignSessions(supabase: SupabaseClient, campaignId:
   return rows.map((r) => toManaged(r, counts));
 }
 
-// Sessions where this user is the named (fill-in) DM, upcoming first.
-export async function loadDmSessions(supabase: SupabaseClient, userId: string, now: Date) {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select(SESSION_COLUMNS)
-    .eq("dm_id", userId)
-    .gt("ends_at", now.toISOString())
-    .order("starts_at", { ascending: true })
+// Sessions where this user is the named DM: those that aren't over yet, soonest
+// first, or the published ones that are, latest first.
+export async function loadDmSessions(supabase: SupabaseClient, userId: string, now: Date, past = false) {
+  const named = supabase.from("sessions").select(SESSION_COLUMNS).eq("dm_id", userId);
+  const { data, error } = await (
+    past ? named.lte("ends_at", now.toISOString()).eq("status", "published") : named.gt("ends_at", now.toISOString())
+  )
+    .order("starts_at", { ascending: !past })
     .overrideTypes<SessionRow[], { merge: false }>();
   if (error) throw new Error(`Couldn't load your sessions: ${error.message}`);
   const rows = data ?? [];
@@ -100,14 +100,18 @@ export async function loadDmSessions(supabase: SupabaseClient, userId: string, n
   return rows.map((r) => toManaged(r, counts));
 }
 
-// May the signed-in user manage this session? A removed co-DM stays named on
-// past sessions but no longer can. On a database without the migration
-// (20261230000000), being named is enough.
-export async function managesSession(supabase: SupabaseClient, session: ManagedSession, userId: string) {
-  const { data, error } = await supabase.rpc("manages_session", { p_session_id: session.id });
-  if (error?.code === "PGRST202") return session.dm_id === userId;
+// What the signed-in user may do with this session. Someone who left the
+// campaign can still read the sessions they ran. On a database without the
+// migration (20261230000000), being named is enough to edit.
+export async function sessionAccess(
+  supabase: SupabaseClient,
+  session: ManagedSession,
+  userId: string,
+): Promise<"edit" | "read" | null> {
+  const { data, error } = await supabase.rpc("session_access", { p_session_id: session.id });
+  if (error?.code === "PGRST202") return session.dm_id === userId ? "edit" : null;
   if (error) throw new Error(`Couldn't check who runs the session: ${error.message}`);
-  return data === true;
+  return data === "edit" || data === "read" ? data : null;
 }
 
 export async function loadSession(supabase: SupabaseClient, id: string) {

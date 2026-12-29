@@ -3,8 +3,8 @@
 --
 --   * Cancelled: everyone with a seat or a waitlist place gets a private message
 --     naming the game and its date.
---   * Start or end time changed: the same people get the old and the new time,
---     are told they still have their place, and get a link to give it up.
+--   * Moved to another start or end time, or to another venue: the same people
+--     get the old and the new time or venue, are told they still have their place, and get a link to give it up.
 --   * Published again after a cancellation: they're told it's back on.
 --   * Someone who now has seats in two games at once is told so in that same
 --     message, with links to both. Nobody is taken out of a game automatically.
@@ -18,7 +18,7 @@
 --   * preview_session_clashes(): the players a new time would give two seats at
 --     once, so the site can ask the DM to confirm first.
 --
--- Not included: a change of table or venue only, and games that have started.
+-- Not included: a change of table only, and games that have started.
 -- New error codes: none.
 -- Needs 20261227060000_lower_seat_cap and 20261229050000_archive_players.
 -- =============================================================================
@@ -30,6 +30,9 @@ create table private.schedule_notices (
   from_status public.session_status not null,
   from_start  timestamptz not null,
   from_end    timestamptz not null,
+  from_venue  uuid not null,          -- only compared, so no foreign key
+  from_place  text not null,          -- that venue's name and time zone then
+  from_tz     text not null,
   message_id  uuid references public.discord_messages(id) on delete set null,
   updated_at  timestamptz not null default now()
 );
@@ -58,13 +61,17 @@ as $$
 declare
   r         record;
   n         private.schedule_notices;
-  v_tz      text;
-  v_old_tz  text;
+  v_new     public.venues;
+  v_old     public.venues;
   v_title   text := '"' || private.discord_plain(new.title) || '"';
   v_unsent  boolean;
   v_status  public.session_status;
   v_start   timestamptz;
   v_end     timestamptz;
+  v_venue   uuid;
+  v_place   text;
+  v_tz      text;      -- before the change
+  v_retimed boolean;
   v_until   timestamptz;
   v_kind    text;
   v_body    text;
@@ -76,8 +83,8 @@ begin
      or (old.starts_at <= now() and new.starts_at <= now()) then
     return null;
   end if;
-  select timezone into strict v_tz from public.venues where id = new.venue_id;
-  select timezone into strict v_old_tz from public.venues where id = old.venue_id;
+  select * into strict v_new from public.venues where id = new.venue_id;
+  select * into strict v_old from public.venues where id = old.venue_id;
 
   for r in
     select su.id, su.player_id, su.status, p.waitlist_overnight
@@ -98,12 +105,16 @@ begin
     v_status := case when v_unsent then n.from_status else old.status end;
     v_start  := case when v_unsent then n.from_start  else old.starts_at end;
     v_end    := case when v_unsent then n.from_end    else old.ends_at end;
+    v_venue  := case when v_unsent then n.from_venue  else old.venue_id end;
+    v_place  := case when v_unsent then n.from_place  else v_old.name end;
+    v_tz     := case when v_unsent then n.from_tz     else v_old.timezone end;
+    v_retimed := (new.starts_at, new.ends_at) is distinct from (v_start, v_end);
 
     v_kind := case
       when new.status = 'cancelled' and v_status = 'cancelled' then null  -- nothing they need to know yet
       when new.status = 'cancelled' then 'session_cancelled'
       when v_status = 'cancelled' then 'session_restored'
-      when (new.starts_at, new.ends_at) is distinct from (v_start, v_end) then 'session_moved'
+      when v_retimed or new.venue_id <> v_venue then 'session_moved'
     end;
     -- A cancelled game that is moved: they still know the old time.
     v_until := case when v_kind = 'session_cancelled' then v_start else new.starts_at end;
@@ -113,22 +124,30 @@ begin
     end if;
 
     if v_kind = 'session_cancelled' then
-      v_body := v_title || ' on ' || private.game_time(v_start, v_end, v_old_tz)
+      v_body := v_title || ' on ' || private.game_time(v_start, v_end, v_tz)
         || E' has been cancelled.\n'
         || case when r.status = 'confirmed' then 'You had a seat in this game. '
                 else 'You were on the waitlist for this game. ' end
         || 'You don''t need to do anything.';
     else
-      v_body := case when v_kind = 'session_restored'
-          then v_title || E' was cancelled, but it''s back on.\n**When:** '
-               || private.game_time(new.starts_at, new.ends_at, v_tz) || E'\n'
-          else v_title || E' has been rescheduled.\n**Old time:** '
-               || private.game_time(v_start, v_end, v_old_tz) || E'\n**New time:** '
-               || private.game_time(new.starts_at, new.ends_at, v_tz) || E'\n' end
+      v_body := case
+          when v_kind = 'session_restored'
+            then v_title || E' was cancelled, but it''s back on.\n**When:** '
+                 || private.game_time(new.starts_at, new.ends_at, v_new.timezone) || E'\n'
+          when v_retimed
+            then v_title || E' has been rescheduled.\n**Old time:** '
+                 || private.game_time(v_start, v_end, v_tz) || E'\n**New time:** '
+                 || private.game_time(new.starts_at, new.ends_at, v_new.timezone) || E'\n'
+          else v_title || E' has moved to another venue.\n**When:** '
+                 || private.game_time(new.starts_at, new.ends_at, v_new.timezone) || E' (no change)\n' end
+        || case when new.venue_id = v_venue then ''
+           else '**Old venue:** ' || private.discord_plain(v_place) || E'\n**New venue:** '
+                || private.discord_plain(v_new.name)
+                || coalesce(', ' || private.discord_plain(nullif(btrim(v_new.address), '')), '') || E'\n' end
         || case when r.status = 'confirmed' then 'You still have your seat. '
                 else 'You''re still on the waitlist. ' end;
       v_clashes := null;
-      if r.status = 'confirmed' then
+      if r.status = 'confirmed' and (v_retimed or v_kind = 'session_restored') then
         select string_agg('• "' || private.discord_plain(o.title) || '", '
                  || private.game_time(o.starts_at, o.ends_at, ov.timezone) || '. '
                  || private.session_link(o.id, 'See or cancel it'), E'\n' order by o.starts_at, o.id)
@@ -142,13 +161,15 @@ begin
       end if;
       if v_clashes is null then
         v_body := v_body || case when r.status = 'confirmed'
-            then E'If this time doesn''t work for you, please give up your seat so someone else can play.\n'
-            else E'If this time doesn''t work for you, you can leave the waitlist.\n' end
+            then 'If this ' || case when v_retimed or v_kind = 'session_restored' then 'time' else 'venue' end
+                 || E' doesn''t work for you, please give up your seat so someone else can play.\n'
+            else 'If this ' || case when v_retimed or v_kind = 'session_restored' then 'time' else 'venue' end
+                 || E' doesn''t work for you, you can leave the waitlist.\n' end
           || private.session_link(new.id, case when r.status = 'confirmed'
                then 'See or cancel your signup' else 'See your place or leave the waitlist' end);
       else
         v_body := v_body || E'\n\n**You''re now signed up for two games at once.** Please review them and cancel one:\n'
-          || '• ' || v_title || ', ' || private.game_time(new.starts_at, new.ends_at, v_tz) || '. '
+          || '• ' || v_title || ', ' || private.game_time(new.starts_at, new.ends_at, v_new.timezone) || '. '
           || private.session_link(new.id, 'See or cancel it') || E'\n' || v_clashes;
       end if;
     end if;
@@ -159,15 +180,16 @@ begin
     v_message := private.queue_discord_message(r.player_id, v_kind, left(v_body, 2000), v_until);
     if not r.waitlist_overnight and least(v_start, new.starts_at) > now() + interval '1 day' then
       update public.discord_messages
-      set next_attempt_at = private.waitlist_send_time(now(), v_until, v_tz)
+      set next_attempt_at = private.waitlist_send_time(now(), v_until, v_new.timezone)
       where id = v_message;
     end if;
 
-    insert into private.schedule_notices (signup_id, from_status, from_start, from_end, message_id)
-    values (r.id, v_status, v_start, v_end, v_message)
+    insert into private.schedule_notices (signup_id, from_status, from_start, from_end, from_venue, from_place, from_tz, message_id)
+    values (r.id, v_status, v_start, v_end, v_venue, v_place, v_tz, v_message)
     on conflict (signup_id) do update
       set from_status = excluded.from_status, from_start = excluded.from_start,
-          from_end = excluded.from_end, message_id = excluded.message_id, updated_at = now();
+          from_end = excluded.from_end, from_venue = excluded.from_venue,
+          from_place = excluded.from_place, from_tz = excluded.from_tz, message_id = excluded.message_id, updated_at = now();
   end loop;
   return null;
 end;
@@ -176,10 +198,10 @@ $$;
 -- Triggers fire in name order: this one comes before "advance_waitlist", so a
 -- player hears about the new time before anything about a seat at that time.
 create trigger a_tell_schedule_change
-  after update of status, starts_at, ends_at on public.sessions
+  after update of status, starts_at, ends_at, venue_id on public.sessions
   for each row
   when (old.status is distinct from new.status or old.starts_at is distinct from new.starts_at
-        or old.ends_at is distinct from new.ends_at)
+        or old.ends_at is distinct from new.ends_at or old.venue_id is distinct from new.venue_id)
   execute function private.tell_schedule_change();
 
 -- Gave up their place before the message went out: they don't need it. Moved to
