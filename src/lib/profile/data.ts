@@ -22,6 +22,7 @@ export type MessageSettings = {
   // Null = don't show the switch.
   notify_reminders: boolean | null; // DMs and admins
   notify_new_users: boolean | null; // admins
+  notify_problems: boolean | null; // admins
 };
 
 export type Character = {
@@ -75,6 +76,7 @@ export async function loadProfile(supabase: SupabaseClient, userId: string): Pro
             notify_seats: p.notify_seats,
             notify_reminders: p.role === "player" ? null : (p.notify_reminders ?? null),
             notify_new_users: p.role === "admin" ? (p.notify_new_users ?? null) : null,
+            notify_problems: p.role === "admin" ? (p.notify_problems ?? null) : null,
           },
   };
 }
