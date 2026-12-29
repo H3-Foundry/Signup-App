@@ -204,6 +204,21 @@ export const SESSION_PAGE = {
   gone: "This session is over, or it was taken off the board.",
 };
 
+// ---- Error pages: a wrong link, or something broke ------------------------------
+
+// The title is the owner's wording. The details never include the technical
+// error: that goes to the server log, under the reference shown to the visitor.
+export const ERROR_PAGE = {
+  title: "Ouch, looks like I took an arrow to the knee!",
+  notFound: "This page doesn't exist. The link may be wrong or out of date.",
+  broken:
+    "Something went wrong. If you were signing up or saving something, check whether it went " +
+    "through before you do it again.",
+  reference: (code: string) => `If it keeps happening, tell an admin and give them this code: ${code}`,
+  retry: "Try again",
+  home: "Back to the sessions",
+};
+
 // ---- Profile: display name and characters -------------------------------------
 
 export const PROFILE = {
