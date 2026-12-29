@@ -5,6 +5,7 @@
 // every rule and makes the change in one transaction. This code only checks the input shape
 // and turns the database's error codes into plain sentences (src/lib/messages.ts).
 import { refresh } from "next/cache";
+import { isUuid, textField } from "@/lib/form-data";
 import {
   DB_CANCEL,
   DB_CLAIM,
@@ -14,36 +15,27 @@ import {
   SIGNUP,
   dbMessage,
 } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 
 export type SignupState = { ok: boolean; message: string } | null;
 
 const NOTE_MAX = 1000; // matches the check on signups.note_to_dm
 // Someone else has the seat: the card needs redrawing.
 const SEAT_GONE = ["SESSION_FULL", "SEAT_HELD", "OFFER_EXPIRED"];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function uuidField(value: FormDataEntryValue | null): string | null {
-  return typeof value === "string" && UUID.test(value) ? value : null;
-}
-
-async function signedInClient() {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  return { supabase, signedIn: typeof data?.claims?.sub === "string" };
+  return isUuid(value) ? value : null;
 }
 
 export async function claimSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: DB_CLAIM.NOT_LOGGED_IN };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: DB_CLAIM.NOT_LOGGED_IN };
 
   const sessionId = uuidField(formData.get("session_id"));
   const characterId = uuidField(formData.get("character_id"));
   if (!sessionId) return { ok: false, message: SIGNUP.missingSession };
   if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
-  const noteRaw = formData.get("note_to_dm");
-  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  const note = textField(formData, "note_to_dm");
   if (note.length > NOTE_MAX) {
     return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
   }
@@ -66,8 +58,8 @@ export async function claimSeat(_prev: SignupState, formData: FormData): Promise
 // Give up a confirmed seat in an overlapping session and take this one, in one
 // database call. If the new seat can't be taken, the old one is kept.
 export async function switchSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: DB_SWITCH.NOT_LOGGED_IN };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: DB_SWITCH.NOT_LOGGED_IN };
 
   const fromId = uuidField(formData.get("from_signup_id"));
   const sessionId = uuidField(formData.get("session_id"));
@@ -75,10 +67,8 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
   if (!fromId) return { ok: false, message: SIGNUP.missingFrom };
   if (!sessionId) return { ok: false, message: SIGNUP.missingSession };
   if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
-  const noteRaw = formData.get("note_to_dm");
-  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
-  const oldNoteRaw = formData.get("note_to_old_dm");
-  const oldNote = typeof oldNoteRaw === "string" ? oldNoteRaw.trim() : "";
+  const note = textField(formData, "note_to_dm");
+  const oldNote = textField(formData, "note_to_old_dm");
   if (note.length > NOTE_MAX || oldNote.length > NOTE_MAX) {
     return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
   }
@@ -108,14 +98,13 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
 }
 
 export async function cancelSignup(_prev: SignupState, formData: FormData): Promise<SignupState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: DB_CANCEL.NOT_LOGGED_IN };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: DB_CANCEL.NOT_LOGGED_IN };
 
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
 
-  const noteRaw = formData.get("note_to_dm");
-  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  const note = textField(formData, "note_to_dm");
   if (note.length > NOTE_MAX) {
     return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
   }
@@ -135,15 +124,14 @@ export async function cancelSignup(_prev: SignupState, formData: FormData): Prom
 
 // Wait for a seat in a full session.
 export async function joinWaitlist(_prev: SignupState, formData: FormData): Promise<SignupState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: DB_JOIN_WAITLIST.NOT_LOGGED_IN };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: DB_JOIN_WAITLIST.NOT_LOGGED_IN };
 
   const sessionId = uuidField(formData.get("session_id"));
   const characterId = uuidField(formData.get("character_id"));
   if (!sessionId) return { ok: false, message: SIGNUP.missingSession };
   if (!characterId) return { ok: false, message: SIGNUP.pickCharacter };
-  const noteRaw = formData.get("note_to_dm");
-  const note = typeof noteRaw === "string" ? noteRaw.trim() : "";
+  const note = textField(formData, "note_to_dm");
   if (note.length > NOTE_MAX) {
     return { ok: false, message: SIGNUP.noteTooLong(NOTE_MAX) };
   }
@@ -164,8 +152,8 @@ export async function joinWaitlist(_prev: SignupState, formData: FormData): Prom
 }
 
 export async function leaveWaitlist(_prev: SignupState, formData: FormData): Promise<SignupState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: DB_LEAVE_WAITLIST.NOT_LOGGED_IN };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: DB_LEAVE_WAITLIST.NOT_LOGGED_IN };
 
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };

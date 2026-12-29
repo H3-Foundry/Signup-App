@@ -3,31 +3,13 @@
 // Forms for the admin roles page and the campaign co-DM list. The database
 // functions behind them decide who may do what; these only show results.
 import Link from "next/link";
-import { startTransition, useActionState } from "react";
+import { useActionState } from "react";
+import { Result, submitWithoutReset } from "../forms";
 import { formatOpenTime } from "@/lib/board/format";
 import { CO_DM, ROLES } from "@/lib/messages";
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { ConfirmDeleteButton, SaveButton } from "./FormButtons";
-import { addCoDm, removeCoDm, setRole, type FormState } from "./role-actions";
-
-function Result({ state }: { state: FormState }) {
-  if (!state) return null;
-  return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-    </p>
-  );
-}
-
-// Runs the action without React's automatic form reset, so a refused change
-// keeps the picked value on screen next to the reason.
-function submitWithoutReset(action: (data: FormData) => void) {
-  return (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    startTransition(() => action(data));
-  };
-}
+import { addCoDm, removeCoDm, setRole } from "./role-actions";
 
 export function RoleForm({
   profileId,

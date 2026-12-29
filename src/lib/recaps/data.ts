@@ -1,6 +1,7 @@
 // Reads past sessions and their recaps. Uses the public session_board view
 // (no login needed; drafts are hidden there) and the campaigns table, which
 // RLS lets anyone read.
+import { isUuid } from "@/lib/form-data";
 import { createClient } from "@/lib/supabase/server";
 
 export type PastSession = {
@@ -39,10 +40,6 @@ export async function loadPastSessions(
   return data;
 }
 
-// Campaign ids are UUIDs. Checking the shape first means a mistyped URL is a
-// plain "not found" instead of a Postgres "invalid input syntax for uuid" error.
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export type PublicCampaign = {
   id: string;
   name: string;
@@ -52,7 +49,8 @@ export type PublicCampaign = {
 };
 
 export async function loadCampaign(id: string): Promise<PublicCampaign | null> {
-  if (!UUID.test(id)) return null;
+  // A mistyped URL is a plain "not found" instead of a Postgres error.
+  if (!isUuid(id)) return null;
   const supabase = await createClient();
   const { data, error } = await supabase.from("campaigns").select("id, name, description, start_min_level, start_max_level")
     .eq("id", id)

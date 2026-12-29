@@ -4,22 +4,14 @@
 // can show the action's result and a pending state; the work happens in
 // ./actions.ts and the database decides who may do it.
 import { LimitedTextarea } from "./LimitedTextarea";
-import { startTransition, useActionState } from "react";
+import { useActionState } from "react";
+import { Result, submitWithoutReset } from "../forms";
 import { SaveButton } from "./FormButtons";
 import { RegularsFields } from "./RegularsFields";
 import { DEFAULT_RULE } from "@/lib/manage/regulars";
 import { REGULARS } from "@/lib/messages";
-import { createCampaign, updateCampaign, type FormState } from "./actions";
+import { createCampaign, updateCampaign } from "./actions";
 import type { CampaignDetail, FormOptions } from "@/lib/manage/data";
-
-function Result({ state }: { state: FormState }) {
-  if (!state) return null;
-  return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-    </p>
-  );
-}
 
 // "10:01:00" -> "10:01" for <input type="time">.
 function hhmm(t: string | null): string {
@@ -92,11 +84,7 @@ export function CampaignForm({
     <form
       action={action}
       className="stack-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        startTransition(() => action(data));
-      }}
+      onSubmit={submitWithoutReset(action)}
     >
       {campaign && <input type="hidden" name="campaign_id" value={campaign.id} />}
 

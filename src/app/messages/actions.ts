@@ -4,7 +4,7 @@
 // may read each note, and only ever change the caller's own list.
 import { refresh } from "next/cache";
 import { DB_NOTES, NOTES } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, signedInClient } from "@/lib/supabase/server";
 
 export async function markNotesRead(noteIds: string[], newUserIds: string[]): Promise<void> {
   const supabase = await createClient();
@@ -20,10 +20,8 @@ export async function markNotesRead(noteIds: string[], newUserIds: string[]): Pr
 
 // Returns an error message, or null when it worked.
 export async function archiveNote(_prev: string | null, formData: FormData): Promise<string | null> {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  if (!data?.claims?.sub) return NOTES.signedOut;
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOTES.signedOut;
 
   const p_archived = formData.get("archive") === "yes";
   const { error } =
