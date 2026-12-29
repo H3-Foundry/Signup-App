@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageMain } from "../../PageMain";
 
 async function Reason({ searchParams }: { searchParams: Promise<{ reason?: string }> }) {
   const { reason } = await searchParams;
@@ -12,7 +13,7 @@ export default function AuthErrorPage({
   searchParams: Promise<{ reason?: string }>;
 }) {
   return (
-    <main className="page">
+    <PageMain>
       <h1>Sign-in didn&apos;t finish</h1>
       <p>Discord sign-in was cancelled or failed. Please try again.</p>
       <Suspense>
@@ -21,6 +22,6 @@ export default function AuthErrorPage({
       <p>
         <Link href="/login">Back to sign in</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }

@@ -10,11 +10,11 @@ import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
 import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMovableCharacters, loadMessageSettings, loadDmSwitch, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
-import { FreshOnReturn } from "../FreshOnReturn";
 import { signOut } from "./actions";
 import { nextCopyName } from "@/lib/profile/copy-name";
 import { loadTimeFormat } from "@/lib/time/format-pref";
 import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
+import { PageMain } from "../PageMain";
 
 export const metadata: Metadata = { title: "Your profile · D&D Session Signup" };
 
@@ -108,21 +108,19 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
         {characters.length === 0 ? (
           <p className="muted">No characters yet. Add one below.</p>
         ) : (
-          <FreshOnReturn>
-            <ul className="character-list">
-              {characters.map((c) => (
-                <CharacterItem
-                  key={c.id}
-                  character={c}
-                  campaign={c.campaign_id ? (campaignsById.get(c.campaign_id) ?? null) : null}
-                  openCampaigns={openCampaigns}
-                  canMove={movable?.has(c.id) ?? false}
-                  copyName={movable && !c.dm_blocked ? nextCopyName(c.name, names) : null}
-                  returnTo={returnTo}
-                />
-              ))}
-            </ul>
-          </FreshOnReturn>
+          <ul className="character-list">
+            {characters.map((c) => (
+              <CharacterItem
+                key={c.id}
+                character={c}
+                campaign={c.campaign_id ? (campaignsById.get(c.campaign_id) ?? null) : null}
+                openCampaigns={openCampaigns}
+                canMove={movable?.has(c.id) ?? false}
+                copyName={movable && !c.dm_blocked ? nextCopyName(c.name, names) : null}
+                returnTo={returnTo}
+              />
+            ))}
+          </ul>
         )}
         <p className="muted hint">
           Characters can&apos;t be deleted. Deactivate one you no longer play. Only active
@@ -166,7 +164,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
 
 export default function ProfilePage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="page">
+    <PageMain>
       <p>
         <Link href="/">← Session board</Link>
       </p>
@@ -177,6 +175,6 @@ export default function ProfilePage({ searchParams }: { searchParams: SearchPara
       <p className="bottom-nav">
         <Link href="/">← Session board</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }

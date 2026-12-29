@@ -7,17 +7,18 @@ import { Suspense } from "react";
 import { loadVenues } from "@/lib/manage/venues";
 import { DeleteTableForm, TableForm } from "../VenueForms";
 import { managerGate } from "../gate";
+import { PageMain } from "../../PageMain";
 
 export const metadata: Metadata = { title: "Tables · D&D Session Signup" };
 
 export default function TablesPage() {
   return (
-    <main className="page">
+    <PageMain>
       <h1>Tables</h1>
       <Suspense fallback={<p className="muted">Loading tables…</p>}>
         <TablesContent />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 

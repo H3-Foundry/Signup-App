@@ -16,19 +16,20 @@ import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { loadTimeFormat } from "@/lib/time/format-pref";
 import { SessionCard } from "../../SessionCard";
+import { PageMain } from "../../PageMain";
 
 export const metadata: Metadata = { title: "Session · D&D Session Signup" };
 
 export default function SessionPage({ params }: PageProps<"/sessions/[id]">) {
   return (
-    <main className="page">
+    <PageMain>
       <Suspense fallback={<p className="muted">Loading session…</p>}>
         <SessionContent params={params} />
       </Suspense>
       <p>
         <Link href="/">← All upcoming sessions</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }
 

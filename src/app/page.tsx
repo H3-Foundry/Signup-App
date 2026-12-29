@@ -14,19 +14,20 @@ import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 import { PastSessionCard } from "./PastSessionCard";
 import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
+import { PageMain } from "./PageMain";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="page">
+    <PageMain>
       <header className="board-header">
         <h1>Upcoming sessions</h1>
       </header>
       <Suspense fallback={<p className="muted">Loading sessions…</p>}>
         <BoardContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 

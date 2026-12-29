@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { loadFormOptions } from "@/lib/manage/data";
 import { CampaignForm } from "../../CampaignForm";
 import { managerGate } from "../../gate";
+import { PageMain } from "../../../PageMain";
 
 export const metadata: Metadata = { title: "New campaign · D&D Session Signup" };
 
 export default function NewCampaignPage() {
   return (
-    <main className="page">
+    <PageMain>
       <p>
         <Link href="/manage">← Manage campaigns</Link>
       </p>
@@ -21,7 +22,7 @@ export default function NewCampaignPage() {
       <p className="bottom-nav">
         <Link href="/manage">← Manage campaigns</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }
 

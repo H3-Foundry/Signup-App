@@ -5,16 +5,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { loadManagedCampaigns, loadMovableCharacters } from "@/lib/manage/data";
 import { loadDmSessions } from "@/lib/manage/sessions";
-import { FreshOnReturn } from "../FreshOnReturn";
 import { MoveCharacterForm } from "./MoveCharacterForm";
 import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
+import { PageMain } from "../PageMain";
 
 export const metadata: Metadata = { title: "Manage campaigns · D&D Session Signup" };
 
 export default function ManagePage() {
   return (
-    <main className="page">
+    <PageMain>
       <p>
         <Link href="/">← Session board</Link>
       </p>
@@ -25,7 +25,7 @@ export default function ManagePage() {
       <p className="bottom-nav">
         <Link href="/">← Session board</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }
 
@@ -85,13 +85,11 @@ async function ManageContent() {
       {unplaced && unplaced.length > 0 && (
         <section className="profile-section">
           <h2>Characters without a campaign</h2>
-          <FreshOnReturn>
-            <MoveCharacterForm
-              characters={unplaced}
-              campaigns={campaigns.filter((c) => c.allows_signups)}
-              canRemove={false}
-            />
-          </FreshOnReturn>
+          <MoveCharacterForm
+            characters={unplaced}
+            campaigns={campaigns.filter((c) => c.allows_signups)}
+            canRemove={false}
+          />
         </section>
       )}
     </>

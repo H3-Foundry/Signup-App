@@ -16,6 +16,7 @@ import { regularsAvailable } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
 import { SessionForm } from "../../../../SessionForm";
 import { managerGate } from "../../../../gate";
+import { PageMain } from "../../../../../PageMain";
 
 export const metadata: Metadata = { title: "New session · D&D Session Signup" };
 
@@ -23,11 +24,11 @@ type Props = PageProps<"/manage/campaigns/[id]/sessions/new">;
 
 export default function NewSessionPage({ params }: Props) {
   return (
-    <main className="page">
+    <PageMain>
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <NewSessionContent params={params} />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 

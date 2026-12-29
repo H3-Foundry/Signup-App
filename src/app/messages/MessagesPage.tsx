@@ -9,17 +9,18 @@ import { managerGate } from "../manage/gate";
 import { ArchiveButton } from "./ArchiveButton";
 import { MarkRead } from "./MarkRead";
 import { NewTag } from "./NewTag";
+import { PageMain } from "../PageMain";
 
 const STATUS_LABEL = { confirmed: null, waitlist: "Waitlist", cancelled: "Cancelled" } as const;
 
 export function MessagesPage({ archived }: { archived: boolean }) {
   return (
-    <main className="page">
+    <PageMain>
       <h1>Messages</h1>
       <Suspense fallback={<p className="muted">Loading messages…</p>}>
         <MessagesContent archived={archived} />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 
