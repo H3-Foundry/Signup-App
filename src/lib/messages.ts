@@ -511,6 +511,34 @@ export const HAND_OVER = {
     (sessions === 0 ? "." : `, including ${sessions === 1 ? "1 session" : `${sessions} sessions`}.`),
 };
 
+// ---- Admin: archiving people -----------------------------------------------------
+
+export const DB_ARCHIVE: Record<string, string> = {
+  NOT_ALLOWED: "Only admins can archive people.",
+  PLAYER_NOT_FOUND: "That person no longer exists. Reload the page.",
+  NOT_A_PLAYER: "Change their role to player first, then archive them.",
+  ALREADY_ARCHIVED: "They're already archived. Reload the page.",
+  STILL_A_DM: "They still have games to run. Reload the page and try again to see which.",
+  NOT_ARCHIVED: "They're not archived any more. Reload the page.",
+};
+
+export const ARCHIVE = {
+  hint: "To archive a DM or admin, change their role to player first.",
+  nobody: "Nobody is archived.",
+  unavailable: "Archiving isn't available on this site yet.",
+  since: (date: string) => `archived ${date}`,
+  blocked: (name: string) => `${name} still has games to run. Find another DM for these first:`,
+  noOtherDm: "has no other DM",
+  confirm: (name: string) => `Archive ${name}?`,
+  losesPlaces: "They lose their place in these games and get a Discord message about it:",
+  losesNothing: "They have no upcoming games to lose.",
+  noMessages: (losesPlaces: boolean) =>
+    `${losesPlaces ? "After that, they" : "They"} get no Discord messages until they're back.`,
+  previewFailed: "Couldn't check their games",
+  archiveFailed: "Couldn't archive them",
+  restoreFailed: "Couldn't restore them",
+};
+
 // ---- Admin: venues and tables ---------------------------------------------------
 
 export const VENUES = {
