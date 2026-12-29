@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { loadManagedCampaigns, loadMovableCharacters } from "@/lib/manage/data";
 import { loadDmSessions } from "@/lib/manage/sessions";
+import { FreshOnReturn } from "../FreshOnReturn";
 import { MoveCharacterForm } from "./MoveCharacterForm";
 import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
@@ -84,11 +85,13 @@ async function ManageContent() {
       {unplaced && unplaced.length > 0 && (
         <section className="profile-section">
           <h2>Characters without a campaign</h2>
-          <MoveCharacterForm
-            characters={unplaced}
-            campaigns={campaigns.filter((c) => c.allows_signups)}
-            canRemove={false}
-          />
+          <FreshOnReturn>
+            <MoveCharacterForm
+              characters={unplaced}
+              campaigns={campaigns.filter((c) => c.allows_signups)}
+              canRemove={false}
+            />
+          </FreshOnReturn>
         </section>
       )}
     </>

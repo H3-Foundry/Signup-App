@@ -16,6 +16,7 @@ import { CO_DM, MANAGE } from "@/lib/messages";
 import { loadCampaignOptions } from "@/lib/profile/data";
 import { CampaignForm } from "../../CampaignForm";
 import { HandOverForm } from "../../HandOverForm";
+import { FreshOnReturn } from "../../../FreshOnReturn";
 import { MoveCharacterForm } from "../../MoveCharacterForm";
 import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
 import { SessionList } from "../../SessionList";
@@ -130,11 +131,13 @@ async function EditCampaignContent({ params, searchParams }: Props) {
       {movable && (
         <section className="profile-section">
           <h2>Move a character</h2>
-          <MoveCharacterForm
-            characters={movable}
-            campaigns={campaigns.filter((c) => c.allows_signups && c.id !== campaign.id)}
-            canRemove={manager.role === "admin"}
-          />
+          <FreshOnReturn>
+            <MoveCharacterForm
+              characters={movable}
+              campaigns={campaigns.filter((c) => c.allows_signups && c.id !== campaign.id)}
+              canRemove={manager.role === "admin"}
+            />
+          </FreshOnReturn>
         </section>
       )}
       <section className="profile-section">

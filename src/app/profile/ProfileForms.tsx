@@ -3,7 +3,7 @@
 // The profile page's forms. Client components only so they can show each
 // action's result and a pending state; the work happens in ./actions.ts.
 import Link from "next/link";
-import { startTransition, useActionState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import {
   addCharacter,
   copyCharacter,
@@ -307,7 +307,18 @@ export function CharacterItem({
   const [activeState, activeAction, toggling] = useActionState(setCharacterActive, null);
   const [moveState, moveAction, moving] = useActionState(moveCharacter, null);
   const [copyState, copyAction, copying] = useActionState(copyCharacter, null);
+  // Only the last action's result is shown, below the buttons.
+  const [last, setLast] = useState<"rename" | "active" | "move" | "copy" | null>(null);
+  const [shown, busy] =
+    last === "rename" ? [renameState, renaming]
+    : last === "active" ? [activeState, toggling]
+    : last === "move" ? [moveState, moving]
+    : last === "copy" ? [copyState, copying]
+    : [null, false];
   const c = character;
+  // One panel open at a time. Each panel's key changes when its action works,
+  // which closes it.
+  const panels = `panels_${c.id}`;
   const fieldId = `rename_${c.id}`;
 
   return (
@@ -340,7 +351,7 @@ export function CharacterItem({
         {/* A blocked character can be deactivated but not reactivated by its
             player; the database enforces this too. */}
         {!(c.dm_blocked && !c.active) && (
-          <form action={activeAction}>
+          <form action={activeAction} onSubmit={() => setLast("active")}>
             <input type="hidden" name="character_id" value={c.id} />
             <input type="hidden" name="active" value={c.active ? "false" : "true"} />
             {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
@@ -349,9 +360,16 @@ export function CharacterItem({
             </button>
           </form>
         )}
-        <details>
+        <details name={panels} key={`rename ${c.name}`}>
           <summary className="btn btn-secondary">Rename</summary>
-          <form action={renameAction} onSubmit={submitWith(renameAction)} className="stack-form">
+          <form
+            action={renameAction}
+            onSubmit={(e) => {
+              setLast("rename");
+              submitWith(renameAction)(e);
+            }}
+            className="stack-form"
+          >
             <input type="hidden" name="character_id" value={c.id} />
             <label htmlFor={fieldId}>New name</label>
             <div className="inline-field">
@@ -368,9 +386,9 @@ export function CharacterItem({
           </form>
         </details>
         {canMove && (
-          <details>
+          <details name={panels} key={`move ${c.campaign_id}`}>
             <summary className="btn btn-secondary">Move</summary>
-            <form action={moveAction} className="stack-form">
+            <form action={moveAction} onSubmit={() => setLast("move")} className="stack-form">
               <input type="hidden" name="character_id" value={c.id} />
               <label htmlFor={`move_${c.id}`}>Move to</label>
               <select id={`move_${c.id}`} name="campaign_id" defaultValue="" required>
@@ -390,14 +408,12 @@ export function CharacterItem({
                 {moving ? "Moving…" : "Move character"}
               </button>
             </form>
-            <Result state={moveState} />
           </details>
         )}
         {copyName !== null && (
-          <details>
+          <details name={panels} key={copyName}>
             <summary className="btn btn-secondary">Copy</summary>
-            {/* key: a new suggested name after each copy. */}
-            <form action={copyAction} className="stack-form" key={copyName}>
+            <form action={copyAction} onSubmit={() => setLast("copy")} className="stack-form">
               <input type="hidden" name="character_id" value={c.id} />
               <label htmlFor={`copy_name_${c.id}`}>Name of the copy</label>
               <input
@@ -421,12 +437,10 @@ export function CharacterItem({
                 {copying ? "Copying…" : "Copy character"}
               </button>
             </form>
-            <Result state={copyState} />
           </details>
         )}
       </div>
-      <Result state={renameState} />
-      <Result state={activeState} boardLink={activeState?.message === PROFILE.activated} />
+      {!busy && <Result state={shown} boardLink={shown?.message === PROFILE.activated} />}
     </li>
   );
 }
