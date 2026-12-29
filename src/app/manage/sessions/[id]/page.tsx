@@ -20,6 +20,8 @@ import { AttendanceForm } from "../../AttendanceForm";
 import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
+import { CreatedNote } from "../../CreatedNote";
+import { PageMain } from "../../../PageMain";
 
 export const metadata: Metadata = { title: "Edit session · D&D Session Signup" };
 
@@ -27,11 +29,11 @@ type Props = PageProps<"/manage/sessions/[id]">;
 
 export default function EditSessionPage({ params, searchParams }: Props) {
   return (
-    <main className="page">
+    <PageMain>
       <Suspense fallback={<p className="muted">Loading session…</p>}>
         <EditSessionContent params={params} searchParams={searchParams} />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 
@@ -88,9 +90,9 @@ async function EditSessionContent({ params, searchParams }: Props) {
       {back}
       <h1>{session.title}</h1>
       {created === "1" && (
-        <p role="status" className="return-note">
+        <CreatedNote>
           Session created as {session.status === "draft" ? "a draft. Only DMs can see it until you publish it." : session.status + "."}
-        </p>
+        </CreatedNote>
       )}
       {session.confirmed > 0 && (
         <p role="note" className="return-note">

@@ -7,17 +7,18 @@ import { Suspense } from "react";
 import { loadCampaign, loadPastSessions } from "@/lib/recaps/data";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { PastSessionCard } from "../../PastSessionCard";
+import { PageMain } from "../../PageMain";
 
 export default function CampaignPage({ params }: PageProps<"/campaigns/[id]">) {
   return (
-    <main className="page">
+    <PageMain>
       <p>
         <Link href="/">← All upcoming sessions</Link>
       </p>
       <Suspense fallback={<p className="muted">Loading campaign…</p>}>
         <CampaignLog params={params} />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 

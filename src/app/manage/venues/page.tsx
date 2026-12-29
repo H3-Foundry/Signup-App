@@ -7,17 +7,18 @@ import { Suspense } from "react";
 import { loadVenues } from "@/lib/manage/venues";
 import { DeleteVenueForm, VenueForm } from "../VenueForms";
 import { managerGate } from "../gate";
+import { PageMain } from "../../PageMain";
 
 export const metadata: Metadata = { title: "Venues · D&D Session Signup" };
 
 export default function VenuesPage() {
   return (
-    <main className="page">
+    <PageMain>
       <h1>Venues</h1>
       <Suspense fallback={<p className="muted">Loading venues…</p>}>
         <VenuesContent />
       </Suspense>
-    </main>
+    </PageMain>
   );
 }
 

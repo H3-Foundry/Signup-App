@@ -16,11 +16,12 @@ import { CO_DM, MANAGE } from "@/lib/messages";
 import { loadCampaignOptions } from "@/lib/profile/data";
 import { CampaignForm } from "../../CampaignForm";
 import { HandOverForm } from "../../HandOverForm";
-import { FreshOnReturn } from "../../../FreshOnReturn";
 import { MoveCharacterForm } from "../../MoveCharacterForm";
 import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
 import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
+import { CreatedNote } from "../../CreatedNote";
+import { PageMain } from "../../../PageMain";
 
 export const metadata: Metadata = { title: "Edit campaign · D&D Session Signup" };
 
@@ -28,7 +29,7 @@ type Props = PageProps<"/manage/campaigns/[id]">;
 
 export default function EditCampaignPage({ params, searchParams }: Props) {
   return (
-    <main className="page">
+    <PageMain>
       <p>
         <Link href="/manage">← Manage campaigns</Link>
       </p>
@@ -38,7 +39,7 @@ export default function EditCampaignPage({ params, searchParams }: Props) {
       <p className="bottom-nav">
         <Link href="/manage">← Manage campaigns</Link>
       </p>
-    </main>
+    </PageMain>
   );
 }
 
@@ -73,9 +74,9 @@ async function EditCampaignContent({ params, searchParams }: Props) {
     <>
       <h1>{campaign.name}</h1>
       {created === "1" && (
-        <p role="status" className="return-note">
+        <CreatedNote>
           Campaign created. You&apos;re its DM.
-        </p>
+        </CreatedNote>
       )}
       <p className="muted">
         <Link href={`/campaigns/${campaign.id}`}>Public page</Link>
@@ -131,13 +132,11 @@ async function EditCampaignContent({ params, searchParams }: Props) {
       {movable && (
         <section className="profile-section">
           <h2>Move a character</h2>
-          <FreshOnReturn>
-            <MoveCharacterForm
-              characters={movable}
-              campaigns={campaigns.filter((c) => c.allows_signups && c.id !== campaign.id)}
-              canRemove={manager.role === "admin"}
-            />
-          </FreshOnReturn>
+          <MoveCharacterForm
+            characters={movable}
+            campaigns={campaigns.filter((c) => c.allows_signups && c.id !== campaign.id)}
+            canRemove={manager.role === "admin"}
+          />
         </section>
       )}
       <section className="profile-section">

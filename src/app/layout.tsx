@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { RefreshOnBack } from "./RefreshOnBack";
 import { SiteNav, SiteNavFallback } from "./SiteNav";
 import { TEST_SITE } from "@/lib/messages";
 import { isTestSite } from "@/lib/supabase/env";
@@ -23,6 +24,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
+        <RefreshOnBack />
         {isTestSite() && <p className="test-banner">{TEST_SITE}</p>}
         <nav className="site-nav" aria-label="Main">
           <Suspense fallback={<SiteNavFallback />}>

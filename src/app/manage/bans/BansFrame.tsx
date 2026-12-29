@@ -1,10 +1,11 @@
 // Shared by the two Bans pages: the heading and the Players / Characters tabs.
 import Link from "next/link";
 import { Suspense } from "react";
+import { PageMain } from "../../PageMain";
 
 export function BansFrame({ tab, children }: { tab: "players" | "characters"; children: React.ReactNode }) {
   return (
-    <main className="page">
+    <PageMain>
       <h1>Bans</h1>
       <ul className="manage-tabs" aria-label="Bans">
         <li>
@@ -19,7 +20,7 @@ export function BansFrame({ tab, children }: { tab: "players" | "characters"; ch
         </li>
       </ul>
       <Suspense fallback={<p className="muted">Loading…</p>}>{children}</Suspense>
-    </main>
+    </PageMain>
   );
 }
 
