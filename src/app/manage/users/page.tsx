@@ -1,6 +1,7 @@
 // Admin users page: everyone who has signed in, with their role (player, DM,
-// admin). Bans and archiving are planned here (phase 2). Only admins can change roles; the database function set_role()
-// enforces that and refuses to remove the last admin.
+// admin). Archiving is planned here (phase 2); bans have their own tab. Only
+// admins can change roles; the database function set_role() enforces
+// that and refuses to remove the last admin.
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { loadRoleRows } from "@/lib/manage/data";
