@@ -9,11 +9,15 @@ import {
   loadCampaignDetail,
   loadCampaignDms,
   loadFormOptions,
+  loadMovableCharacters,
 } from "@/lib/manage/data";
 import { loadCampaignSessions } from "@/lib/manage/sessions";
 import { CO_DM, MANAGE } from "@/lib/messages";
+import { loadCampaignOptions } from "@/lib/profile/data";
 import { CampaignForm } from "../../CampaignForm";
 import { HandOverForm } from "../../HandOverForm";
+import { FreshOnReturn } from "../../../FreshOnReturn";
+import { MoveCharacterForm } from "../../MoveCharacterForm";
 import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
 import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
@@ -57,10 +61,12 @@ async function EditCampaignContent({ params, searchParams }: Props) {
     );
   }
 
-  const [options, dms, sessions] = await Promise.all([
+  const [options, dms, sessions, movable, campaigns] = await Promise.all([
     loadFormOptions(supabase),
     loadCampaignDms(supabase, campaign.id),
     loadCampaignSessions(supabase, campaign.id),
+    loadMovableCharacters(supabase, campaign.id),
+    loadCampaignOptions(supabase),
   ]);
 
   return (
@@ -122,6 +128,18 @@ async function EditCampaignContent({ params, searchParams }: Props) {
           </>
         )}
       </section>
+      {movable && (
+        <section className="profile-section">
+          <h2>Move a character</h2>
+          <FreshOnReturn>
+            <MoveCharacterForm
+              characters={movable}
+              campaigns={campaigns.filter((c) => c.allows_signups && c.id !== campaign.id)}
+              canRemove={manager.role === "admin"}
+            />
+          </FreshOnReturn>
+        </section>
+      )}
       <section className="profile-section">
         <h2>Campaign settings</h2>
         <CampaignForm options={options} campaign={campaign} />

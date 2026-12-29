@@ -167,7 +167,7 @@ t "DM adds a status (expect RLS error)"; as d "insert into campaign_statuses(key
 t "admin adds a status (expect recruiting)"; as a "insert into campaign_statuses(key,label,allows_signups) values ('recruiting','Recruiting',true) returning key"
 t "status in use can't be deleted (expect foreign key error)"; as a "delete from campaign_statuses where key='active'"
 FRESH=$(q "select id from campaigns where name='Fresh'")
-t "player adds character with no campaign (expect RLS error)"; as 1 "insert into characters(name) values ('Nomad') returning 1"
+t "player adds character with no campaign (expect Drifter)"; as 1 "insert into characters(name) values ('Drifter') returning name"
 t "player adds character in Fresh (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$FRESH') returning name"
 t "player adds same name in Curse (expect Nomad)"; as 1 "insert into characters(name,campaign_id) values ('Nomad','$CID') returning name"
 t "player moves a character to another campaign (expect permission denied)"; as 1 "update characters set campaign_id='$FRESH' where name='Nomad' and campaign_id='$CID' returning 1"

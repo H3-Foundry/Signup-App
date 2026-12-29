@@ -3,8 +3,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { loadManagedCampaigns } from "@/lib/manage/data";
+import { loadManagedCampaigns, loadMovableCharacters } from "@/lib/manage/data";
 import { loadDmSessions } from "@/lib/manage/sessions";
+import { FreshOnReturn } from "../FreshOnReturn";
+import { MoveCharacterForm } from "./MoveCharacterForm";
 import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
 
@@ -33,9 +35,10 @@ async function ManageContent() {
   const { supabase, manager } = gate;
 
   const now = new Date();
-  const [campaigns, dmSessions] = await Promise.all([
+  const [campaigns, dmSessions, unplaced] = await Promise.all([
     loadManagedCampaigns(supabase, manager),
     loadDmSessions(supabase, manager.userId, now),
+    manager.role === "admin" ? loadMovableCharacters(supabase, null) : null,
   ]);
   // Upcoming sessions where they're the named DM in someone else's campaign
   // (their own campaigns' sessions are on each campaign's page).
@@ -76,6 +79,19 @@ async function ManageContent() {
         <section className="profile-section">
           <h2>Sessions you&apos;re filling in for</h2>
           <SessionList sessions={fillIns} now={now} timeFormat={manager.timeFormat} />
+        </section>
+      )}
+      {/* Admins only. The campaigns list holds every campaign for them. */}
+      {unplaced && unplaced.length > 0 && (
+        <section className="profile-section">
+          <h2>Characters without a campaign</h2>
+          <FreshOnReturn>
+            <MoveCharacterForm
+              characters={unplaced}
+              campaigns={campaigns.filter((c) => c.allows_signups)}
+              canRemove={false}
+            />
+          </FreshOnReturn>
         </section>
       )}
     </>
