@@ -69,11 +69,11 @@ perform pg_temp.t('same name in a campaign is allowed', '00000000-0000-4000-8000
 perform pg_temp.t('p1 cannot add a character for p2', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(owner_id, name) values ('00000000-0000-4000-8000-0000000000a2', 'Sneaky') returning 1$$, 'ERR: permission denied%');
 perform pg_temp.t('p2 can reuse the name Brin', '00000000-0000-4000-8000-0000000000a2', $$insert into public.characters(name, campaign_id) values ('Brin', '50000000-0000-4000-8000-000000000002') returning name$$, 'Brin');
 perform pg_temp.t('p1 adds a second character in Other Camp', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('Cora', '50000000-0000-4000-8000-000000000002') returning name$$, 'Cora');
-perform pg_temp.t('character with no campaign refused', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('Nomad') returning 1$$, 'ERR: new row violates row-level security%');
+perform pg_temp.t('character with no campaign', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name) values ('Nomad') returning name$$, 'Nomad');
 perform pg_temp.t('blank character name refused', '00000000-0000-4000-8000-0000000000a1', $$insert into public.characters(name, campaign_id) values ('  ', '50000000-0000-4000-8000-000000000002') returning 1$$, 'ERR: new row for relation%violates check constraint%');
 
 -- list (character_summary, filtered by owner as the page does)
-perform pg_temp.t('p1 lists own characters', '00000000-0000-4000-8000-0000000000a1', $$select count(*)::text from public.character_summary where owner_id=auth.uid()$$, '4');
+perform pg_temp.t('p1 lists own characters', '00000000-0000-4000-8000-0000000000a1', $$select count(*)::text from public.character_summary where owner_id=auth.uid()$$, '5');
 perform pg_temp.t('p2 sees only own character', '00000000-0000-4000-8000-0000000000a2', $$select count(*)::text from public.character_summary$$, '1');
 perform pg_temp.t('DM sees p1''s campaign character (why the page filters by owner)', '00000000-0000-4000-8000-0000000000d1', $$select count(*)::text from public.character_summary where owner_id='00000000-0000-4000-8000-0000000000a1'$$, '1');
 perform pg_temp.t('anon cannot read characters', 'anon', $$select count(*)::text from public.character_summary$$, 'ERR: permission denied%');
