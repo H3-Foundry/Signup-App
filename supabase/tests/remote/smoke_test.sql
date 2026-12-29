@@ -37,12 +37,12 @@ end $f$$cf$;
 insert into public.character_import(source_row,campaign_name,character_name,total_level,class1_level,class1,subclass1,class2_level,class2,participation_status,discord_name)
 values (1,'TestCamp','Brin',5,3,'Fighter','Battle Master',2,'Rogue','Regular','zz_test_p1'),
        (2,'TestCamp','Faded',2,2,'Monk',null,null,null,'Inactive','zz_test_p1');
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-00000000000a','zz-admin@example.invalid','{"full_name":"zz_test_admin","provider_id":"9001","custom_claims":{"global_name":"Test Admin"}}'),
- ('00000000-0000-4000-8000-00000000000d','zz-dm@example.invalid','{"full_name":"zz_test_dm","provider_id":"9002"}'),
- ('00000000-0000-4000-8000-000000000001','zz-p1@example.invalid','{"full_name":"zz_test_p1","provider_id":"9003"}'),
- ('00000000-0000-4000-8000-000000000002','zz-p2@example.invalid','{"full_name":"zz_test_p2","provider_id":"9004"}'),
- ('00000000-0000-4000-8000-000000000003','zz-p3@example.invalid',null);
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-00000000000a','zz-admin@example.invalid','{"full_name":"zz_test_admin","provider_id":"9001","custom_claims":{"global_name":"Test Admin"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-00000000000d','zz-dm@example.invalid','{"full_name":"zz_test_dm","provider_id":"9002"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-000000000001','zz-p1@example.invalid','{"full_name":"zz_test_p1","provider_id":"9003"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-000000000002','zz-p2@example.invalid','{"full_name":"zz_test_p2","provider_id":"9004"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-000000000003','zz-p3@example.invalid',null,'{"provider":"discord"}');
 update public.profiles set role='admin' where id='00000000-0000-4000-8000-00000000000a';
 update public.profiles set role='dm' where id='00000000-0000-4000-8000-00000000000d';
 insert into public.venues(id,name,timezone) values ('10000000-0000-4000-8000-000000000001','ZZ Test Venue','America/Chicago');

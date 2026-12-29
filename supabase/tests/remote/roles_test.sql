@@ -34,14 +34,14 @@ end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
 update public.profiles set role = 'dm' where role = 'admin';  -- rolled back
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000008a1','zz-ro-a@example.invalid', '{"full_name":"zz_ro_a","provider_id":"9401","custom_claims":{"global_name":"ZZ Admin"}}'),
- ('00000000-0000-4000-8000-0000000008a2','zz-ro-a2@example.invalid','{"full_name":"zz_ro_a2","provider_id":"9402","custom_claims":{"global_name":"ZZ Admin Two"}}'),
- ('00000000-0000-4000-8000-0000000008a3','zz-ro-d1@example.invalid','{"full_name":"zz_ro_d1","provider_id":"9403","custom_claims":{"global_name":"ZZ DM One"}}'),
- ('00000000-0000-4000-8000-0000000008a4','zz-ro-d2@example.invalid','{"full_name":"zz_ro_d2","provider_id":"9404","custom_claims":{"global_name":"ZZ DM Two"}}'),
- ('00000000-0000-4000-8000-0000000008a5','zz-ro-d3@example.invalid','{"full_name":"zz_ro_d3","provider_id":"9405","custom_claims":{"global_name":"ZZ DM Three"}}'),
- ('00000000-0000-4000-8000-0000000008a6','zz-ro-x@example.invalid', '{"full_name":"zz_ro_x","provider_id":"9406","custom_claims":{"global_name":"ZZ Former DM"}}'),
- ('00000000-0000-4000-8000-0000000008a7','zz-ro-p@example.invalid', '{"full_name":"zz_ro_p","provider_id":"9407","custom_claims":{"global_name":"ZZ Player"}}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000008a1','zz-ro-a@example.invalid', '{"full_name":"zz_ro_a","provider_id":"9401","custom_claims":{"global_name":"ZZ Admin"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a2','zz-ro-a2@example.invalid','{"full_name":"zz_ro_a2","provider_id":"9402","custom_claims":{"global_name":"ZZ Admin Two"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a3','zz-ro-d1@example.invalid','{"full_name":"zz_ro_d1","provider_id":"9403","custom_claims":{"global_name":"ZZ DM One"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a4','zz-ro-d2@example.invalid','{"full_name":"zz_ro_d2","provider_id":"9404","custom_claims":{"global_name":"ZZ DM Two"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a5','zz-ro-d3@example.invalid','{"full_name":"zz_ro_d3","provider_id":"9405","custom_claims":{"global_name":"ZZ DM Three"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a6','zz-ro-x@example.invalid', '{"full_name":"zz_ro_x","provider_id":"9406","custom_claims":{"global_name":"ZZ Former DM"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a7','zz-ro-p@example.invalid', '{"full_name":"zz_ro_p","provider_id":"9407","custom_claims":{"global_name":"ZZ Player"}}','{"provider":"discord"}');
 update public.profiles set role = 'admin'
   where id in ('00000000-0000-4000-8000-0000000008a1','00000000-0000-4000-8000-0000000008a2');
 update public.profiles set role = 'dm'

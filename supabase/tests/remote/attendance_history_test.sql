@@ -31,11 +31,11 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000009b1','zz-hi1@example.invalid','{"full_name":"zz_hi_a","provider_id":"9601"}'),
- ('00000000-0000-4000-8000-0000000009b2','zz-hi2@example.invalid','{"full_name":"zz_hi_d","provider_id":"9602"}'),
- ('00000000-0000-4000-8000-0000000009b3','zz-hi3@example.invalid','{"full_name":"ZZ_hi_p1","provider_id":"9603"}'),
- ('00000000-0000-4000-8000-0000000009b4','zz-hi4@example.invalid','{"full_name":"zz_hi_p2","provider_id":"9604"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000009b1','zz-hi1@example.invalid','{"full_name":"zz_hi_a","provider_id":"9601"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009b2','zz-hi2@example.invalid','{"full_name":"zz_hi_d","provider_id":"9602"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009b3','zz-hi3@example.invalid','{"full_name":"ZZ_hi_p1","provider_id":"9603"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009b4','zz-hi4@example.invalid','{"full_name":"zz_hi_p2","provider_id":"9604"}','{"provider":"discord"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000009b1';
 update public.profiles set role = 'dm' where id = '00000000-0000-4000-8000-0000000009b2';
 insert into public.venues(id, name, timezone) values ('90000000-0000-4000-8000-0000000000b1', 'ZZ History Venue', 'America/Chicago');
@@ -78,7 +78,7 @@ perform pg_temp.t('history is not on the public board', 'anon', $$select count(*
 perform pg_temp.t('matching links P1 only, whatever the capitals', 'postgres', $$select private.match_history_players('00000000-0000-4000-8000-0000000009b3')::text$$, '1');
 perform pg_temp.t('P1 is a regular from history', 'postgres', $$select rule_n||'/'||rule_m||' days '||days_counted||' came '||days_attended||case when is_regular then ' regular' else '' end||case when nobody_qualifies then ' nobody' else '' end from private.regular_status('94000000-0000-4000-8000-0000000000b1','00000000-0000-4000-8000-0000000009b3')$$, '3/4 days 4 came 3 regular');
 perform pg_temp.t('matching again changes nothing', 'postgres', $$select private.match_history_players('00000000-0000-4000-8000-0000000009b3')::text$$, '0');
-insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-4000-8000-0000000009b5','zz-hi5@example.invalid','{"full_name":"zz_hi_p3","provider_id":"9605"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values ('00000000-0000-4000-8000-0000000009b5','zz-hi5@example.invalid','{"full_name":"zz_hi_p3","provider_id":"9605"}','{"provider":"discord"}');
 perform pg_temp.t('P3 is linked at first login', 'postgres', $$select right(profile_id::text,1)||' '||(linked_by is null) from public.history_players where id = '96000000-0000-4000-8000-000000000002'$$, '5 true');
 perform pg_temp.t('and is a regular at once', 'postgres', $$select rule_n||'/'||rule_m||' days '||days_counted||' came '||days_attended||case when is_regular then ' regular' else '' end||case when nobody_qualifies then ' nobody' else '' end from private.regular_status('94000000-0000-4000-8000-0000000000b1','00000000-0000-4000-8000-0000000009b5')$$, '3/4 days 4 came 3 regular');
 

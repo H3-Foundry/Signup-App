@@ -40,8 +40,8 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures: 1 and 2 run the campaign, 3 fills in, 4-6 play ------------------------
-insert into auth.users (id, email, raw_user_meta_data)
-  select (u||g)::uuid, 'zz-dr'||g||'@example.invalid', jsonb_build_object('full_name','zz_dr_'||g,'provider_id','970'||g)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  select (u||g)::uuid, 'zz-dr'||g||'@example.invalid', jsonb_build_object('full_name','zz_dr_'||g,'provider_id','970'||g), '{"provider":"discord"}'::jsonb
   from generate_series(1,6) g;
 update public.profiles set role = 'dm' where id in ((u||1)::uuid, (u||2)::uuid, (u||3)::uuid);
 update public.profiles set display_name = 'ZZ P'||right(id::text,1) where id::text like u||'_';
@@ -122,8 +122,8 @@ perform private.send_dm_reminders();
 perform pg_temp.t('cancelled: a reminder still waiting is dropped', 'postgres', 'select count(*)::text from public.discord_messages where kind = ''dm_reminder'' and state = ''pending'' and profile_id::text like '''||u||'_''', '0');
 
 -- ---- a full big table fits in a Discord message -------------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data)
-  select ('00000000-0000-4000-8000-000000009f'||lpad(g::text,2,'0'))::uuid, 'zz-df'||g||'@example.invalid', jsonb_build_object('full_name','zz_df_'||g,'provider_id','971'||g)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  select ('00000000-0000-4000-8000-000000009f'||lpad(g::text,2,'0'))::uuid, 'zz-df'||g||'@example.invalid', jsonb_build_object('full_name','zz_df_'||g,'provider_id','971'||g), '{"provider":"discord"}'::jsonb
   from generate_series(1,50) g;
 update public.profiles set display_name = repeat('*',64) where id::text like '00000000-0000-4000-8000-000000009f__';
 insert into public.characters(id, owner_id, name, campaign_id)

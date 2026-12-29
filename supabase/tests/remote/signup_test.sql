@@ -31,10 +31,10 @@ end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
 -- Players p1, p2, p3. Campaigns: A (active), B (active), P (paused).
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000005a1','zz-sp1@example.invalid','{"full_name":"zz_sign_p1","provider_id":"9201"}'),
- ('00000000-0000-4000-8000-0000000005a2','zz-sp2@example.invalid','{"full_name":"zz_sign_p2","provider_id":"9202"}'),
- ('00000000-0000-4000-8000-0000000005a3','zz-sp3@example.invalid','{"full_name":"zz_sign_p3","provider_id":"9203"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000005a1','zz-sp1@example.invalid','{"full_name":"zz_sign_p1","provider_id":"9201"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000005a2','zz-sp2@example.invalid','{"full_name":"zz_sign_p2","provider_id":"9202"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000005a3','zz-sp3@example.invalid','{"full_name":"zz_sign_p3","provider_id":"9203"}','{"provider":"discord"}');
 insert into public.venues(id, name, timezone)
   values ('60000000-0000-4000-8000-000000000001', 'ZZ Signup Venue', 'America/Chicago');
 insert into public.game_tables(id, venue_id, name) values

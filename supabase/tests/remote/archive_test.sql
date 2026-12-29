@@ -37,9 +37,9 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
   select (u||g)::uuid, 'zz-ar'||g||'@example.invalid',
-         jsonb_build_object('full_name','zz_ar_'||g,'provider_id','974'||g,'custom_claims',jsonb_build_object('global_name','ZZ Ar '||g))
+         jsonb_build_object('full_name','zz_ar_'||g,'provider_id','974'||g,'custom_claims',jsonb_build_object('global_name','ZZ Ar '||g)), '{"provider":"discord"}'::jsonb
   from unnest(array[1,2,4,5,6,7,8,9]) g;
 update public.profiles set role = 'dm' where id in ((u||1)::uuid, (u||2)::uuid);
 update public.profiles set role = 'admin' where id = (u||9)::uuid;
@@ -133,7 +133,9 @@ perform pg_temp.t('...and is back', 'postgres', format(stat, 7), 'here');
 
 -- ---- DMs
 perform pg_temp.t('a DM must be a player first', u||9, format(arch, 1), 'ERR: NOT_A_PLAYER');
-perform pg_temp.t('1 becomes a player', u||9, 'select public.set_role('''||u||'1'', ''player'')::text', 'player');
+-- set_role() refuses this since 20261230010000; it can still be so from before.
+update public.profiles set role = 'player' where id = (u||1)::uuid;
+perform pg_temp.t('1 is a player with games', 'postgres', 'select role::text from public.profiles where id = '''||u||'1''', 'player');
 perform pg_temp.t('still runs games', u||9, format(block, 1), 'ZZ Ar A, ZZ Ar A/ZZ a1, ZZ Ar A/ZZ a2');
 perform pg_temp.t('so refused', u||9, format(arch, 1), 'ERR: STILL_A_DM');
 update public.sessions set status = 'cancelled' where id = (s||'a1')::uuid;

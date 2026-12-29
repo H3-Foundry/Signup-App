@@ -9,8 +9,13 @@ import {
   loadDmOptions,
   loadSession,
   loadTableOptions,
+  playersAreTold,
+  recapVersion,
+  sessionAccess,
+  sessionVersion,
   toLocalInput,
   toLocalParts,
+  withCurrentDm,
 } from "@/lib/manage/sessions";
 import { loadAttendance } from "@/lib/manage/attendance";
 import { emptyTimesHint } from "@/lib/manage/open-times";
@@ -20,6 +25,7 @@ import { AttendanceForm } from "../../AttendanceForm";
 import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
+import { ReadOnlySession } from "./ReadOnlySession";
 import { CreatedNote } from "../../CreatedNote";
 import { PageMain } from "../../../PageMain";
 
@@ -52,7 +58,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
   if (!campaign) notFound();
 
   const runsCampaign = canEditCampaign(manager, campaign.id);
-  const isSessionDm = session.dm_id === manager.userId; // role already checked by the gate
+  const access = runsCampaign ? "edit" : await sessionAccess(supabase, session, manager.userId);
   const back = (
     <p>
       {runsCampaign ? (
@@ -62,7 +68,15 @@ async function EditSessionContent({ params, searchParams }: Props) {
       )}
     </p>
   );
-  if (!runsCampaign && !isSessionDm) {
+  if (access === "read") {
+    return (
+      <>
+        {back}
+        <ReadOnlySession session={session} supabase={supabase} timeFormat={manager.timeFormat} />
+      </>
+    );
+  }
+  if (!access) {
     return (
       <>
         {back}
@@ -75,11 +89,12 @@ async function EditSessionContent({ params, searchParams }: Props) {
   const now = new Date();
   const ended = new Date(session.ends_at) <= now;
   const started = new Date(session.starts_at) <= now;
-  const [tables, dms, rule, attendance] = await Promise.all([
+  const [tables, dms, rule, attendance, told] = await Promise.all([
     loadTableOptions(supabase),
-    loadDmOptions(supabase),
+    loadDmOptions(supabase).then((all) => withCurrentDm(supabase, all, session)),
     loadSessionRule(supabase, session.id),
     started && session.status === "published" ? loadAttendance(supabase, session.id) : null,
+    playersAreTold(supabase, session),
   ]);
   const tz = session.venue_timezone;
   const start = toLocalParts(session.starts_at, tz);
@@ -94,12 +109,20 @@ async function EditSessionContent({ params, searchParams }: Props) {
           Session created as {session.status === "draft" ? "a draft. Only DMs can see it until you publish it." : session.status + "."}
         </CreatedNote>
       )}
-      {session.confirmed > 0 && (
+      {session.confirmed > 0 && !started && session.status === "published" && (
         <p role="note" className="return-note">
-          {session.confirmed} player{session.confirmed === 1 ? " is" : "s are"} signed up. They
-          aren&apos;t notified of changes yet, so tell them in Discord if you change the time
-          or cancel.
+          {told ? SESSION_FORM.playersTold(session.confirmed) : SESSION_FORM.playersNotTold(session.confirmed)}
         </p>
+      )}
+      {session.status === "cancelled" && runsCampaign && (
+        <div className="return-note">
+          <p>{SESSION_FORM.copyHint}</p>
+          <p>
+            <Link className="btn" href={`/manage/campaigns/${campaign.id}/sessions/new?from=${session.id}`}>
+              {SESSION_FORM.copyButton}
+            </Link>
+          </p>
+        </div>
       )}
       {ended && <p className="muted">This session has ended.</p>}
       {/* Null before the session starts, and on a database without attendance. */}
@@ -114,13 +137,19 @@ async function EditSessionContent({ params, searchParams }: Props) {
       {started && session.status !== "cancelled" && (
         <section className="profile-section" aria-labelledby="recap-heading">
           <h2 id="recap-heading">Recap</h2>
-          <RecapForm sessionId={session.id} campaignId={campaign.id} current={session.recap ?? ""} />
+          <RecapForm
+            sessionId={session.id}
+            campaignId={campaign.id}
+            current={session.recap ?? ""}
+            version={recapVersion(session.recap)}
+          />
         </section>
       )}
       <section className="profile-section" aria-labelledby="details-heading">
         <h2 id="details-heading">Session details</h2>
         <SessionForm
           sessionId={session.id}
+          version={sessionVersion({ ...session, ...rule })}
           campaignName={campaign.name}
           tables={tables}
           dms={dms}

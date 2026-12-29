@@ -10,6 +10,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
 
+// A published game that keeps someone from being set back to player.
+export type RoleBlocker = {
+  campaign_id: string;
+  campaign_name: string;
+  session_id: string;
+  title: string;
+  starts_at: string;
+  venue_timezone: string;
+  named: boolean; // false: it names nobody, and they're the campaign's only DM
+};
+export type RoleState = { ok: boolean; message: string; blockers?: RoleBlocker[] } | null;
+
 const ROLE_VALUES = ["player", "dm", "admin"] as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,7 +38,7 @@ function field(formData: FormData, key: string): string {
   return typeof v === "string" ? v.trim() : "";
 }
 
-export async function setRole(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function setRole(_prev: RoleState, formData: FormData): Promise<RoleState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: ROLES.signedOut };
   const profileId = field(formData, "profile_id");
@@ -36,6 +48,11 @@ export async function setRole(_prev: FormState, formData: FormData): Promise<For
   if (!(ROLE_VALUES as readonly string[]).includes(role)) return { ok: false, message: ROLES.pickRole };
 
   const { error } = await supabase.rpc("set_role", { p_profile_id: profileId, p_role: role });
+  if (error?.message.includes("ROLE_HAS_SESSIONS")) {
+    const { data } = await supabase.rpc("role_blockers", { p_profile_id: profileId });
+    const blockers = (data ?? []) as RoleBlocker[];
+    if (blockers.length > 0) return { ok: false, message: ROLES.blocked(name), blockers };
+  }
   if (error) return { ok: false, message: dbMessage(DB_ROLES, error.message, ROLES.saveFailed) };
   refresh();
   return { ok: true, message: ROLES.saved(name, role) };

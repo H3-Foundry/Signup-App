@@ -2,7 +2,10 @@
 // signed-in user, so row-level security decides which sessions (drafts
 // included) and signups they can see: admins see all, campaign DMs their
 // campaigns', a fill-in DM the sessions they're named on.
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { SESSION_FORM } from "@/lib/messages";
+import type { RegularRule } from "./regulars";
 
 export type SessionStatus = "draft" | "published" | "cancelled";
 
@@ -82,19 +85,33 @@ export async function loadCampaignSessions(supabase: SupabaseClient, campaignId:
   return rows.map((r) => toManaged(r, counts));
 }
 
-// Sessions where this user is the named (fill-in) DM, upcoming first.
-export async function loadDmSessions(supabase: SupabaseClient, userId: string, now: Date) {
-  const { data, error } = await supabase
-    .from("sessions")
-    .select(SESSION_COLUMNS)
-    .eq("dm_id", userId)
-    .gt("ends_at", now.toISOString())
-    .order("starts_at", { ascending: true })
+// Sessions where this user is the named DM: those that aren't over yet, soonest
+// first, or the published ones that are, latest first.
+export async function loadDmSessions(supabase: SupabaseClient, userId: string, now: Date, past = false) {
+  const named = supabase.from("sessions").select(SESSION_COLUMNS).eq("dm_id", userId);
+  const { data, error } = await (
+    past ? named.lte("ends_at", now.toISOString()).eq("status", "published") : named.gt("ends_at", now.toISOString())
+  )
+    .order("starts_at", { ascending: !past })
     .overrideTypes<SessionRow[], { merge: false }>();
   if (error) throw new Error(`Couldn't load your sessions: ${error.message}`);
   const rows = data ?? [];
   const counts = await confirmedCounts(supabase, rows.map((r) => r.id));
   return rows.map((r) => toManaged(r, counts));
+}
+
+// What the signed-in user may do with this session. Someone who left the
+// campaign can still read the sessions they ran. On a database without the
+// migration (20261230000000), being named is enough to edit.
+export async function sessionAccess(
+  supabase: SupabaseClient,
+  session: ManagedSession,
+  userId: string,
+): Promise<"edit" | "read" | null> {
+  const { data, error } = await supabase.rpc("session_access", { p_session_id: session.id });
+  if (error?.code === "PGRST202") return session.dm_id === userId ? "edit" : null;
+  if (error) throw new Error(`Couldn't check who runs the session: ${error.message}`);
+  return data === "edit" || data === "read" ? data : null;
 }
 
 export async function loadSession(supabase: SupabaseClient, id: string) {
@@ -110,6 +127,72 @@ export async function loadSession(supabase: SupabaseClient, id: string) {
   if (!data) return null;
   const counts = await confirmedCounts(supabase, [data.id]);
   return toManaged(data, counts);
+}
+
+// ---- has it changed since the page was opened? -------------------------------
+// The edit form writes every field, so saving an old page would undo what
+// someone else changed since. The form carries a fingerprint of the details it
+// was opened with, and the save is refused if they're different by then. Only
+// the form's own fields count: a recap, attendance or a signup doesn't.
+export type SessionDetails = Pick<
+  ManagedSession,
+  | "title"
+  | "table_id"
+  | "dm_id"
+  | "starts_at"
+  | "ends_at"
+  | "seat_cap"
+  | "min_level"
+  | "max_level"
+  | "description"
+  | "status"
+  | "priority_open_at"
+  | "general_open_at"
+> &
+  Partial<RegularRule>; // missing on a database without the regulars rule
+
+export function sessionVersion(s: SessionDetails): string {
+  const details = [
+    s.title,
+    s.table_id,
+    s.dm_id,
+    Date.parse(s.starts_at),
+    Date.parse(s.ends_at),
+    s.seat_cap,
+    s.min_level,
+    s.max_level,
+    s.description,
+    s.status,
+    s.priority_open_at && Date.parse(s.priority_open_at),
+    s.general_open_at && Date.parse(s.general_open_at),
+    s.regular_n ?? null,
+    s.regular_m ?? null,
+  ];
+  return createHash("sha256").update(JSON.stringify(details)).digest("hex");
+}
+
+// The same for the recap, which has its own form.
+export function recapVersion(recap: string | null): string {
+  return createHash("sha256").update(recap ?? "").digest("hex");
+}
+
+// The opening times a DM set on a session; null for the usual ones, which the
+// database fills in, and on a database without early signup.
+export async function loadOwnOpenTimes(supabase: SupabaseClient, sessionId: string) {
+  const { data } = await supabase
+    .from("sessions")
+    .select("general_open_at, priority_open_at, general_open_custom, priority_open_custom")
+    .eq("id", sessionId)
+    .maybeSingle<{
+      general_open_at: string | null;
+      priority_open_at: string | null;
+      general_open_custom: boolean;
+      priority_open_custom: boolean;
+    }>();
+  return {
+    general: data?.general_open_custom ? data.general_open_at : null,
+    priority: data?.priority_open_custom ? data.priority_open_at : null,
+  };
 }
 
 type TableRow = {
@@ -143,6 +226,30 @@ export async function loadDmOptions(supabase: SupabaseClient): Promise<DmOption[
   const { data, error } = await supabase.rpc("list_dms");
   if (error) throw new Error(`Couldn't load the DM list: ${error.message}`);
   return (data ?? []) as DmOption[];
+}
+
+// Does this database message players when a session is moved or cancelled
+// (20261230030000)? Its overlap check came with it; asking about the
+// session's own time finds nothing.
+export async function playersAreTold(supabase: SupabaseClient, session: ManagedSession): Promise<boolean> {
+  const { error } = await supabase.rpc("preview_session_clashes", {
+    p_session_id: session.id,
+    p_starts_at: session.starts_at,
+    p_ends_at: session.ends_at,
+  });
+  return !error;
+}
+
+// The list to pick from, plus the DM a session already has if they've lost the
+// role: without them, the next save would take their name off.
+export async function withCurrentDm(supabase: SupabaseClient, dms: DmOption[], session: ManagedSession) {
+  if (!session.dm_id || dms.some((d) => d.id === session.dm_id)) return dms;
+  const { data } = await supabase
+    .from("session_board")
+    .select("dm_name")
+    .eq("id", session.id)
+    .maybeSingle<{ dm_name: string | null }>();
+  return [...dms, { id: session.dm_id, display_name: SESSION_FORM.formerDm(data?.dm_name ?? null) }];
 }
 
 // ---- times -----------------------------------------------------------------

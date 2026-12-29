@@ -28,11 +28,11 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000008a1','zz-wl1@example.invalid','{"full_name":"zz_wl_p1","provider_id":"9401"}'),
- ('00000000-0000-4000-8000-0000000008a2','zz-wl2@example.invalid','{"full_name":"zz_wl_p2","provider_id":"9402"}'),
- ('00000000-0000-4000-8000-0000000008a3','zz-wl3@example.invalid','{"full_name":"zz_wl_p3","provider_id":"9403"}'),
- ('00000000-0000-4000-8000-0000000008a4','zz-wl4@example.invalid','{"full_name":"zz_wl_p4","provider_id":"9404"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000008a1','zz-wl1@example.invalid','{"full_name":"zz_wl_p1","provider_id":"9401"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a2','zz-wl2@example.invalid','{"full_name":"zz_wl_p2","provider_id":"9402"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a3','zz-wl3@example.invalid','{"full_name":"zz_wl_p3","provider_id":"9403"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a4','zz-wl4@example.invalid','{"full_name":"zz_wl_p4","provider_id":"9404"}','{"provider":"discord"}');
 insert into public.venues(id, name, timezone) values ('80000000-0000-4000-8000-000000000001', 'ZZ Waitlist Venue', 'America/Chicago');
 insert into public.game_tables(id, venue_id, name) values ('81000000-0000-4000-8000-000000000001','80000000-0000-4000-8000-000000000001','ZZ T1'), ('81000000-0000-4000-8000-000000000002','80000000-0000-4000-8000-000000000001','ZZ T2');
 insert into public.campaigns(id, name, type_id)

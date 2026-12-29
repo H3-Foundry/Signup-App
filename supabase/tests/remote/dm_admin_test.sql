@@ -35,13 +35,13 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000007a1','zz-da-a@example.invalid', '{"full_name":"zz_da_admin","provider_id":"9301","custom_claims":{"global_name":"ZZ Admin"}}'),
- ('00000000-0000-4000-8000-0000000007a2','zz-da-d1@example.invalid','{"full_name":"zz_da_d1","provider_id":"9302","custom_claims":{"global_name":"ZZ DM One"}}'),
- ('00000000-0000-4000-8000-0000000007a3','zz-da-d2@example.invalid','{"full_name":"zz_da_d2","provider_id":"9303","custom_claims":{"global_name":"ZZ DM Two"}}'),
- ('00000000-0000-4000-8000-0000000007a4','zz-da-f@example.invalid', '{"full_name":"zz_da_f","provider_id":"9304","custom_claims":{"global_name":"ZZ Fill-in"}}'),
- ('00000000-0000-4000-8000-0000000007a5','zz-da-x@example.invalid', '{"full_name":"zz_da_x","provider_id":"9305","custom_claims":{"global_name":"ZZ Former DM"}}'),
- ('00000000-0000-4000-8000-0000000007a6','zz-da-p@example.invalid', '{"full_name":"zz_da_p","provider_id":"9306","custom_claims":{"global_name":"ZZ Player"}}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000007a1','zz-da-a@example.invalid', '{"full_name":"zz_da_admin","provider_id":"9301","custom_claims":{"global_name":"ZZ Admin"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a2','zz-da-d1@example.invalid','{"full_name":"zz_da_d1","provider_id":"9302","custom_claims":{"global_name":"ZZ DM One"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a3','zz-da-d2@example.invalid','{"full_name":"zz_da_d2","provider_id":"9303","custom_claims":{"global_name":"ZZ DM Two"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a4','zz-da-f@example.invalid', '{"full_name":"zz_da_f","provider_id":"9304","custom_claims":{"global_name":"ZZ Fill-in"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a5','zz-da-x@example.invalid', '{"full_name":"zz_da_x","provider_id":"9305","custom_claims":{"global_name":"ZZ Former DM"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a6','zz-da-p@example.invalid', '{"full_name":"zz_da_p","provider_id":"9306","custom_claims":{"global_name":"ZZ Player"}}','{"provider":"discord"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000007a1';
 update public.profiles set role = 'dm'
   where id in ('00000000-0000-4000-8000-0000000007a2','00000000-0000-4000-8000-0000000007a3','00000000-0000-4000-8000-0000000007a4');

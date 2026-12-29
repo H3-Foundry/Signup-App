@@ -10,6 +10,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   ATTENDANCE,
+  CLASH,
   DB_ATTENDANCE,
   DB_LOWER_CAP,
   DB_SESSION,
@@ -20,7 +21,7 @@ import {
 } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
-import { toLocalInput } from "@/lib/manage/sessions";
+import { recapVersion, sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 // Players who'd lose their seat under a lower cap, in their new waitlist order.
@@ -29,8 +30,29 @@ export type SeatMoves = {
   restSaved?: boolean; // the rest of the form is already saved
   players: { signupId: string; name: string; character: string }[];
 };
-// moves: the DM has to confirm these before anything is saved.
-export type FormState = { ok: boolean; message: string; moves?: SeatMoves } | null;
+// Another session some of this one's players also have a seat in at the new time.
+export type Clash = {
+  sessionId: string;
+  title: string;
+  campaign: string;
+  startsAt: string;
+  timezone: string;
+  players: string[];
+};
+export type Clashes = { sessions: Clash[]; key: string };
+// moves, clashes: the DM has to confirm these before anything is saved. The
+// confirm button sends confirmKey back, so the OK is for exactly this list.
+// version: the details as last saved from this form (see sessionVersion()).
+// stale: refused because the session changed since the page was opened.
+export type FormState = {
+  ok: boolean;
+  message: string;
+  moves?: SeatMoves;
+  clashes?: Clashes;
+  confirmKey?: string;
+  version?: string;
+  stale?: boolean;
+} | null;
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 4000;
@@ -282,12 +304,80 @@ async function seatMoves(
   return rows.map((r) => ({ signupId: r.signup_id, name: r.player_name, character: r.character_name }));
 }
 
-export async function updateSession(_prev: FormState, formData: FormData): Promise<FormState> {
+// Other sessions this session's players would newly overlap with at this time.
+// None on a database without the check (20261230030000).
+async function findClashes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+  start: string,
+  end: string,
+): Promise<Clashes | string> {
+  const { data, error } = await supabase.rpc("preview_session_clashes", {
+    p_session_id: sessionId,
+    p_starts_at: start,
+    p_ends_at: end,
+  });
+  if (error?.code === "PGRST202") return { sessions: [], key: "" };
+  if (error) return `${CLASH.previewFailed}: ${error.message}`;
+  const rows = (data ?? []) as {
+    signup_id: string;
+    player_name: string;
+    other_session_id: string;
+    other_title: string;
+    other_campaign: string;
+    other_starts_at: string;
+    other_timezone: string;
+  }[];
+  const sessions = new Map<string, Clash>();
+  for (const r of rows) {
+    const found = sessions.get(r.other_session_id);
+    if (found) found.players.push(r.player_name);
+    else {
+      sessions.set(r.other_session_id, {
+        sessionId: r.other_session_id,
+        title: r.other_title,
+        campaign: r.other_campaign,
+        startsAt: r.other_starts_at,
+        timezone: r.other_timezone,
+        players: [r.player_name],
+      });
+    }
+  }
+  const key = rows.map((r) => `${r.other_session_id}:${r.signup_id}`).sort().join(",");
+  return { sessions: [...sessions.values()], key };
+}
+
+export async function updateSession(prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await saveSession(formData);
+  // An attempt that saved nothing keeps the version of the last save.
+  return result && { ...result, version: result.version ?? prev?.version };
+}
+
+async function saveSession(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
   const sessionId = text(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
+
+  // Changed since the page was opened: save nothing.
+  const { data: current, error: readError } = await supabase
+    .from("sessions")
+    .select("*")
+    .eq("id", sessionId)
+    .maybeSingle<SessionDetails & { updated_at: string }>();
+  if (readError) return { ok: false, message: `${SESSION_FORM.saveFailed}: ${readError.message}` };
+  if (!current) return { ok: false, message: SESSION_FORM.notYours };
+  if (text(formData, "version") !== sessionVersion(current)) {
+    // Someone who opened it as cancelled isn't told it was cancelled just now.
+    const cancelled = current.status === "cancelled" && text(formData, "orig_status") !== "cancelled";
+    return {
+      ok: false,
+      message: cancelled ? SESSION_FORM.cancelledMeanwhile : SESSION_FORM.changed,
+      stale: true,
+    };
+  }
+
   // A usual opening time the DM didn't touch isn't theirs to validate or save:
   // the database moves it along if the date changes.
   const usual = await untouchedUsualTimes(supabase, sessionId, formData);
@@ -305,9 +395,23 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
     parsed.fields.status === "published" ? await seatMoves(supabase, sessionId, cap) : [];
   if (typeof players === "string") return { ok: false, message: players };
   const moving = players.map((p) => p.signupId);
-  const confirmed = text(formData, "confirm_moves");
-  if (moving.length > 0 && confirmed !== moving.join(",")) {
-    return { ok: false, message: confirmed ? LOWER_CAP.changed : "", moves: { cap, players } };
+  // A new time that puts players in two games at once: the same.
+  const clashes =
+    parsed.fields.status === "published"
+      ? await findClashes(supabase, sessionId, `${parsed.start} ${venue.tz}`, `${parsed.end} ${venue.tz}`)
+      : { sessions: [], key: "" };
+  if (typeof clashes === "string") return { ok: false, message: clashes };
+  const confirmKey = `${moving.join(",")}|${clashes.key}`;
+  const confirmed = text(formData, "confirm");
+  if (confirmKey !== "|" && confirmed !== confirmKey) {
+    const movesChanged = confirmed.split("|")[0] !== moving.join(",");
+    return {
+      ok: false,
+      message: !confirmed ? "" : movesChanged ? LOWER_CAP.changed : CLASH.changed,
+      moves: moving.length > 0 ? { cap, players } : undefined,
+      clashes: clashes.sessions.length > 0 ? clashes : undefined,
+      confirmKey,
+    };
   }
 
   const fields: Record<string, unknown> = { ...parsed.fields };
@@ -341,9 +445,23 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
       }),
     })
     .eq("id", sessionId)
-    .select("id");
+    // Nobody saved it between the check above and now.
+    .eq("updated_at", current.updated_at)
+    .select("*")
+    .overrideTypes<(SessionDetails & { updated_at: string })[], { merge: false }>();
   if (error) return { ok: false, message: dbError(error, SESSION_FORM.saveFailed) };
-  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+  if (!data?.length) {
+    const { data: after } = await supabase
+      .from("sessions")
+      .select("updated_at")
+      .eq("id", sessionId)
+      .maybeSingle<{ updated_at: string }>();
+    return after && after.updated_at !== current.updated_at
+      ? { ok: false, message: SESSION_FORM.changed, stale: true }
+      : { ok: false, message: SESSION_FORM.notYours };
+  }
+  const saved = data[0];
+  const version = sessionVersion(saved);
 
   if (moving.length > 0) {
     const { error: capError } = await supabase.rpc("lower_seat_cap", {
@@ -354,26 +472,43 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
     if (capError?.message.includes("MOVES_CHANGED")) {
       const now = await seatMoves(supabase, sessionId, cap);
       refresh();
-      if (typeof now === "string") return { ok: false, message: now };
-      if (now.length === 0) return { ok: false, message: LOWER_CAP.changedFits };
-      return { ok: false, message: LOWER_CAP.changed, moves: { cap, players: now, restSaved: true } };
+      if (typeof now === "string") return { ok: false, message: now, version };
+      if (now.length === 0) return { ok: false, message: LOWER_CAP.changedFits, version };
+      return {
+        ok: false,
+        message: LOWER_CAP.changed,
+        moves: { cap, players: now, restSaved: true },
+        confirmKey: `${now.map((p) => p.signupId).join(",")}|`,
+        version,
+      };
     }
     refresh();
     if (capError) {
       const why = dbMessage(DB_LOWER_CAP, capError.message, SESSION_FORM.saveFailed);
-      return { ok: false, message: `${LOWER_CAP.failed}. ${why}` };
+      return { ok: false, message: `${LOWER_CAP.failed}. ${why}`, version };
     }
-    return { ok: true, message: LOWER_CAP.done(moving.length) };
+    return {
+      ok: true,
+      message: LOWER_CAP.done(moving.length),
+      version: sessionVersion({ ...saved, seat_cap: cap }),
+    };
   }
 
   refresh();
-  return { ok: true, message: SESSION_FORM.saved };
+  return { ok: true, message: SESSION_FORM.saved, version };
 }
 
 // Write, change or clear (empty) a session's recap. Same managers as the
 // session itself (RLS). Only for sessions that have started and weren't
 // cancelled: the public pages only show recaps of past, not-cancelled sessions.
-export async function updateRecap(_prev: FormState, formData: FormData): Promise<FormState> {
+// Refused if the recap changed since the page was opened.
+export async function updateRecap(prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await saveRecap(formData);
+  // An attempt that saved nothing keeps the version of the last save.
+  return result && { ...result, version: result.version ?? prev?.version };
+}
+
+async function saveRecap(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
@@ -386,25 +521,40 @@ export async function updateRecap(_prev: FormState, formData: FormData): Promise
 
   const { data: current, error: readError } = await supabase
     .from("sessions")
-    .select("starts_at, status")
+    .select("starts_at, status, recap, updated_at")
     .eq("id", sessionId)
-    .maybeSingle<{ starts_at: string; status: string }>();
+    .maybeSingle<{ starts_at: string; status: string; recap: string | null; updated_at: string }>();
   if (readError) return { ok: false, message: `${RECAP.saveFailed}: ${readError.message}` };
   if (!current) return { ok: false, message: SESSION_FORM.notYours };
   if (current.status === "cancelled") return { ok: false, message: RECAP.cancelled };
   if (new Date(current.starts_at) > new Date()) return { ok: false, message: RECAP.notStarted };
+  if (text(formData, "version") !== recapVersion(current.recap)) {
+    return { ok: false, message: RECAP.changed, stale: true };
+  }
 
   // RLS: zero rows updated means this user doesn't manage the session.
   const { data, error } = await supabase
     .from("sessions")
     .update({ recap: recap === "" ? null : recap })
     .eq("id", sessionId)
-    .select("id");
+    // Nobody saved it between the check above and now.
+    .eq("updated_at", current.updated_at)
+    .select("recap")
+    .overrideTypes<{ recap: string | null }[], { merge: false }>();
   if (error) return { ok: false, message: `${RECAP.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+  if (!data?.length) {
+    const { data: after } = await supabase
+      .from("sessions")
+      .select("updated_at")
+      .eq("id", sessionId)
+      .maybeSingle<{ updated_at: string }>();
+    return after && after.updated_at !== current.updated_at
+      ? { ok: false, message: RECAP.changed, stale: true }
+      : { ok: false, message: SESSION_FORM.notYours };
+  }
 
   refresh();
-  return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved };
+  return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved, version: recapVersion(data[0].recap) };
 }
 
 // Who came. save_attendance() checks everything (who may save, that the

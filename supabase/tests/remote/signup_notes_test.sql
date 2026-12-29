@@ -35,13 +35,13 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000009a1','zz-no-admin@example.invalid','{"full_name":"zz_no_admin","provider_id":"951","custom_claims":{"global_name":"ZZ Admin"}}'),
- ('00000000-0000-4000-8000-0000000009a2','zz-no-d1@example.invalid','{"full_name":"zz_no_d1","provider_id":"952","custom_claims":{"global_name":"ZZ DM One"}}'),
- ('00000000-0000-4000-8000-0000000009a3','zz-no-d2@example.invalid','{"full_name":"zz_no_d2","provider_id":"953","custom_claims":{"global_name":"ZZ DM Two"}}'),
- ('00000000-0000-4000-8000-0000000009a4','zz-no-f@example.invalid','{"full_name":"zz_no_f","provider_id":"954","custom_claims":{"global_name":"ZZ Fill-in"}}'),
- ('00000000-0000-4000-8000-0000000009a5','zz-no-p@example.invalid','{"full_name":"zz_no_p","provider_id":"955","custom_claims":{"global_name":"ZZ Pat"}}'),
- ('00000000-0000-4000-8000-0000000009a6','zz-no-q@example.invalid','{"full_name":"zz_no_q","provider_id":"956","custom_claims":{"global_name":"ZZ Quinn"}}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000009a1','zz-no-admin@example.invalid','{"full_name":"zz_no_admin","provider_id":"951","custom_claims":{"global_name":"ZZ Admin"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a2','zz-no-d1@example.invalid','{"full_name":"zz_no_d1","provider_id":"952","custom_claims":{"global_name":"ZZ DM One"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a3','zz-no-d2@example.invalid','{"full_name":"zz_no_d2","provider_id":"953","custom_claims":{"global_name":"ZZ DM Two"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a4','zz-no-f@example.invalid','{"full_name":"zz_no_f","provider_id":"954","custom_claims":{"global_name":"ZZ Fill-in"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a5','zz-no-p@example.invalid','{"full_name":"zz_no_p","provider_id":"955","custom_claims":{"global_name":"ZZ Pat"}}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a6','zz-no-q@example.invalid','{"full_name":"zz_no_q","provider_id":"956","custom_claims":{"global_name":"ZZ Quinn"}}','{"provider":"discord"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000009a1';
 update public.profiles set role = 'dm' where id in ('00000000-0000-4000-8000-0000000009a2','00000000-0000-4000-8000-0000000009a3','00000000-0000-4000-8000-0000000009a4');
 insert into public.venues(id, name, timezone) values ('90000000-0000-4000-8000-000000000001', 'ZZ Notes Venue', 'America/Chicago');

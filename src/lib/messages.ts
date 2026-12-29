@@ -333,6 +333,13 @@ export const DB_SESSION: Record<string, string> = {
     "More players are already confirmed than that seat cap allows. Raise the cap, or ask " +
     "players to cancel first.",
   DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
+  NO_VALID_DM:
+    "This session has nobody to run it, so it can't be published. Pick a DM for this session, or add " +
+    "a DM to the campaign first.",
+  SESSION_HAS_PLAYERS:
+    "Players are signed up or on the waitlist, so this session can't go back to draft: they would " +
+    "keep a place they can no longer see. If it can't go ahead as planned, set it to Cancelled " +
+    "instead. The campaign's DMs can then create a new session with the same details from this page.",
   OPEN_TIME_AFTER_START:
     "The usual signup time falls after this session starts. Set the signup open times for " +
     "this session yourself.",
@@ -372,6 +379,25 @@ export const LOWER_CAP = {
   failed: "Your other changes were saved, but the seat cap wasn't",
 };
 
+// A new time that puts players in two games at once (preview_session_clashes()).
+export const CLASH = {
+  title: "This time overlaps with another session",
+  explain: (names: string[]) =>
+    `Signed up for both: ${names.join(", ")}.`,
+  what: "If you go ahead, they keep both seats and get a Discord message asking them to cancel one.",
+  confirm: "Save anyway",
+  changed: "The signups changed in the meantime, so nothing was saved. Check the new list.",
+  previewFailed: "Couldn't check for overlapping sessions",
+};
+
+// A session someone ran before leaving the campaign.
+export const PAST_SESSION = {
+  readOnly: "You ran this session, but you're no longer a DM of this campaign, so you can read it but not change it.",
+  noPlayers: "Nobody had a seat.",
+  noNotes: "No notes.",
+  noRecap: "No recap was written.",
+};
+
 export const SESSION_FORM = {
   signedOut: "You're signed out. Sign in again.",
   notYours: "You don't manage this session, so you can't change it.",
@@ -394,6 +420,30 @@ export const SESSION_FORM = {
   createFailed: "Couldn't create the session",
   saveFailed: "Couldn't save the session",
   saved: "Saved.",
+  // Someone else (or the same DM on another device) saved it in the meantime.
+  changed:
+    "This session was changed after you opened this page, so nothing was saved. Reload the page to " +
+    "see how it is now, then make your change again.",
+  cancelledMeanwhile:
+    "This session was cancelled after you opened this page, so nothing was saved. Reload the page to " +
+    "see how it is now.",
+  // On a session's page when players have a seat.
+  playersTold: (n: number) =>
+    `${n} player${n === 1 ? " is" : "s are"} signed up. If you change the time or venue, or cancel, everyone with a ` +
+    "seat or a waitlist place automatically gets a Discord message.",
+  // The same on a database without those messages (20261230030000).
+  playersNotTold: (n: number) =>
+    `${n} player${n === 1 ? " is" : "s are"} signed up. They aren't notified of changes yet, so tell them in ` +
+    "Discord if you change the time or cancel.",
+  reload: "Reload the page",
+  formerDm: (name: string | null) => (name ? `${name} (no longer a DM)` : "Someone who is no longer a DM"),
+  // A cancelled session's page, and the new session made from it.
+  copyHint: "This session is cancelled. You can create a new one with the same details.",
+  copyButton: "New session with these details",
+  copied: (title: string, datePassed: boolean) =>
+    `The details are copied from the cancelled session "${title}". ` +
+    (datePassed ? "Its date has passed, so pick a new one. " : "Change what you need. ") +
+    "Players aren't copied: they sign up again.",
 };
 
 // ---- DM/admin pages: attendance and the regulars rule ------------------------------
@@ -441,6 +491,9 @@ export const RECAP = {
   saveFailed: "Couldn't save the recap",
   saved: "Recap saved.",
   cleared: "Recap removed.",
+  changed:
+    "The recap was changed after you opened this page, so nothing was saved. Copy your text first, " +
+    "then reload the page: that shows the current recap and clears what you typed here.",
 };
 
 // ---- DM/admin pages: bans and character blocks ------------------------------------
@@ -503,12 +556,16 @@ export const DB_ROLES: Record<string, string> = {
   NOT_ALLOWED: "Only admins can change roles.",
   LAST_ADMIN: "You can't remove the last admin. Make someone else an admin first.",
   PROFILE_NOT_FOUND: "That person no longer exists. Reload the page.",
+  ROLE_HAS_SESSIONS: "They still have published games to run. Reload the page and try again to see which.",
 };
 
 export const DB_CO_DM: Record<string, string> = {
   NOT_ALLOWED: "Only this campaign's DMs and admins can change its DMs.",
   DM_NOT_ELIGIBLE: "Only people with the DM role can be added. Ask an admin to give them the role.",
   LAST_DM: "You can't remove the campaign's last DM. Add another DM first, or ask an admin.",
+  LAST_DM_SESSIONS:
+    "This is the campaign's last DM, and it has upcoming published sessions nobody else would run. Add " +
+    "another DM first, or name a DM on each of those sessions.",
   CAMPAIGN_NOT_FOUND: "That campaign no longer exists.",
 };
 
@@ -517,6 +574,13 @@ export const ROLES = {
   pickRole: "Pick a role.",
   missing: "Missing person.",
   saveFailed: "Couldn't change the role",
+  // Published games in the way of making them a player, and what to do about each.
+  blocked: (name: string) =>
+    `${name} still has published games to run, so they can't become a player yet. For each game below, ` +
+    "do what it says or cancel the game, then try again:",
+  blockedNamed: "pick another DM for this session",
+  blockedOnlyDm: "add another DM to the campaign, or name one on this session",
+  draftsNote: "Their name also comes off any drafts they were going to run. The drafts stay.",
   saved: (name: string, role: string) => `${name} is now ${role === "admin" ? "an admin" : role === "dm" ? "a DM" : "a player"}.`,
 };
 
@@ -526,6 +590,9 @@ export const CO_DM = {
   removeFailed: "Couldn't remove the DM",
   added: "DM added.",
   removed: "DM removed.",
+  removeQuestion: (label: string) =>
+    `Remove ${label} as a DM of this campaign? Their name comes off its upcoming sessions. They can still ` +
+    "read the past sessions they ran, with the players' notes, but not change anything.",
   // Someone set back to player has no DM powers here any more.
   staffName: (name: string | null, role: string) =>
     name === null ? "Someone who no longer has the DM role" : role === "player" ? `${name} (player)` : name,
@@ -546,7 +613,7 @@ export const HAND_OVER = {
   pickFrom: "Pick the DM who's handing over.",
   pickTo: "Pick the new DM.",
   confirm: (from: string, to: string) => `Hand over from ${from} to ${to}?`,
-  leaves: (from: string) => `${from} will no longer be a DM of this campaign.`,
+  leaves: (from: string) => `${from} will no longer be a DM of this campaign. They can still read the past sessions they ran, but not change them.`,
   moves: (to: string) => `${to} becomes the DM of these sessions:`,
   movesNone: (from: string) => `${from} has no upcoming sessions here to pass on.`,
   statusNote: { draft: "draft", cancelled: "cancelled" } as Record<string, string>,

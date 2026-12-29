@@ -29,11 +29,11 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures: p1, p2 have Discord ids, p3 has none, a4 is an admin -----------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000008a1','zz-dm1@example.invalid','{"full_name":"zz_dm_p1","provider_id":"9401"}'),
- ('00000000-0000-4000-8000-0000000008a2','zz-dm2@example.invalid','{"full_name":"zz_dm_p2","provider_id":"9402"}'),
- ('00000000-0000-4000-8000-0000000008a3','zz-dm3@example.invalid','{"full_name":"zz_dm_p3"}'),
- ('00000000-0000-4000-8000-0000000008a4','zz-dm4@example.invalid','{"full_name":"zz_dm_a4","provider_id":"9404"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000008a1','zz-dm1@example.invalid','{"full_name":"zz_dm_p1","provider_id":"9401"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a2','zz-dm2@example.invalid','{"full_name":"zz_dm_p2","provider_id":"9402"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a3','zz-dm3@example.invalid','{"full_name":"zz_dm_p3"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000008a4','zz-dm4@example.invalid','{"full_name":"zz_dm_a4","provider_id":"9404"}','{"provider":"discord"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000008a4';
 
 -- ---- who may do what -----------------------------------------------------------

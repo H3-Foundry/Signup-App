@@ -23,9 +23,9 @@ t() { echo "-- $*"; }
 U=00000000-0000-0000-0000-00000000000
 V=10000000-0000-0000-0000-000000000001; T1=20000000-0000-0000-0000-000000000001; T2=20000000-0000-0000-0000-000000000002
 
-q "insert into auth.users (id,email,raw_user_meta_data) values
- ('${U}a','admin@x','{\"full_name\":\"adminuser\",\"provider_id\":\"111\",\"custom_claims\":{\"global_name\":\"Ada\"}}'),
- ('${U}d','dm@x','{\"full_name\":\"dmuser\",\"provider_id\":\"222\"}');
+q "insert into auth.users (id,email,raw_user_meta_data, raw_app_meta_data) values
+ ('${U}a','admin@x','{\"full_name\":\"adminuser\",\"provider_id\":\"111\",\"custom_claims\":{\"global_name\":\"Ada\"}}','{\"provider\":\"discord\"}'),
+ ('${U}d','dm@x','{\"full_name\":\"dmuser\",\"provider_id\":\"222\"}','{\"provider\":\"discord\"}');
  update profiles set role='admin' where id='${U}a'; update profiles set role='dm' where id='${U}d';
  insert into venues(id,name,timezone) values ('$V','Guild','America/New_York');
  insert into game_tables(id,venue_id,name) values ('$T1','$V','Table 1'),('$T2','$V','Table 2');"
@@ -47,10 +47,10 @@ q "insert into character_import(source_row,campaign_name,character_name,total_le
  (5,'Curse','Odd',4,null,3,'Cleric','Life',null,null,null,'Weird','p2user','Quinn'),
  (6,'Curse','Half',3,null,2,'Ranger',null,null,'Druid',null,null,'p2user','Quinn'),
  (8,'Curse','Faded',2,null,2,'Sorcerer',null,null,null,null,'Inactive','p2user','Quinn')"
-q "insert into auth.users (id,email,raw_user_meta_data) values
- ('${U}1','p1@x','{\"full_name\":\"p1user\",\"provider_id\":\"333\"}'),
- ('${U}2','p2@x','{\"full_name\":\"p2user\",\"provider_id\":\"444\"}'),
- ('${U}3','p3@x',null)"
+q "insert into auth.users (id,email,raw_user_meta_data, raw_app_meta_data) values
+ ('${U}1','p1@x','{\"full_name\":\"p1user\",\"provider_id\":\"333\"}','{\"provider\":\"discord\"}'),
+ ('${U}2','p2@x','{\"full_name\":\"p2user\",\"provider_id\":\"444\"}','{\"provider\":\"discord\"}'),
+ ('${U}3','p3@x',null,'{\"provider\":\"discord\"}')"
 t "import results after login"; psql -d t -c "select source_row, state, attached_profile_id is not null as attached, message from character_import order by source_row"
 t "player reads import table (expect 0)"; as 1 "select count(*) from character_import"
 t "player calls attach_import_row (expect NOT_ALLOWED)"; as 1 "select attach_import_row((select id from character_import where source_row=4),'${U}3')"
@@ -85,7 +85,7 @@ t "p1 reactivates own character via function (expect t, changed_by p1)"; as 1 "s
 t "p2 reactivates Faded via function (expect t)"; as 2 "select active from set_character_active('$CF', true)"
 q "update characters set active=false where id='$CF'"
 t "a DM of another campaign cannot (expect NOT_ALLOWED)"
-q "insert into auth.users(id,raw_user_meta_data) values ('${U}e','{\"full_name\":\"dm2\"}'); update profiles set role='dm' where id='${U}e'"
+q "insert into auth.users(id,raw_user_meta_data, raw_app_meta_data) values ('${U}e','{\"full_name\":\"dm2\"}','{\"provider\":\"discord\"}'); update profiles set role='dm' where id='${U}e'"
 as e "insert into campaigns(name,type_id) select 'Other', id from campaign_types where key='one_shot' returning name"
 as e "select set_character_active('$CF', true)"
 t "other DM reads Curse characters (expect 0)"; as e "select count(*) from characters"
