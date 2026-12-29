@@ -398,6 +398,36 @@ a {
   margin-bottom: 0.5rem;
 }
 
+/* One class in the Edit form */
+.class-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 0.5rem;
+}
+
+.class-row > input,
+.class-main input {
+  width: 100%;
+}
+
+.class-main {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.class-main > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.class-main > .class-level {
+  flex: 0 0 5rem;
+}
+
 /* Signup / cancel on a session card */
 .signup-panel {
   display: flex;

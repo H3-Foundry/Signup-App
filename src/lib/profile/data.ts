@@ -17,7 +17,10 @@ export type Character = {
   dm_blocked: boolean;
   total_level: number;
   classes_text: string | null;
+  classes: CharacterClass[]; // in the order they were taken
 };
+
+export type CharacterClass = { class_name: string; class_level: number; subclass: string | null };
 
 export type CampaignOption = {
   id: string;
@@ -39,16 +42,28 @@ export async function loadProfile(supabase: SupabaseClient, userId: string) {
 // character_summary is security_invoker, so RLS on characters applies. DMs and
 // admins can also read other players' characters in campaigns they run, which
 // is why this filters on owner_id rather than relying on RLS alone.
-export async function loadCharacters(supabase: SupabaseClient, userId: string) {
+export async function loadCharacters(supabase: SupabaseClient, userId: string): Promise<Character[]> {
   const { data, error } = await supabase
     .from("character_summary")
     .select("id, name, species, campaign_id, active, dm_blocked, total_level, classes_text")
     .eq("owner_id", userId)
     .order("active", { ascending: false })
     .order("name", { ascending: true })
-    .overrideTypes<Character[], { merge: false }>();
+    .overrideTypes<Omit<Character, "classes">[], { merge: false }>();
   if (error) throw new Error(`Couldn't load your characters: ${error.message}`);
-  return data ?? [];
+  if (!data?.length) return [];
+
+  const classes = await supabase
+    .from("character_classes")
+    .select("character_id, class_name, class_level, subclass")
+    .in("character_id", data.map((c) => c.id))
+    .order("position", { ascending: true })
+    .overrideTypes<(CharacterClass & { character_id: string })[], { merge: false }>();
+  if (classes.error) throw new Error(`Couldn't load your characters' classes: ${classes.error.message}`);
+  return data.map((c): Character => ({
+    ...c,
+    classes: (classes.data ?? []).filter((x) => x.character_id === c.id),
+  }));
 }
 
 // The player's characters that can still move to another campaign. Null when
