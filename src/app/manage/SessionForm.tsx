@@ -4,13 +4,14 @@
 // venue's local wall-clock time; the action converts them. The database
 // decides who may save what.
 import { LimitedTextarea } from "./LimitedTextarea";
+import { formatOpenTime } from "@/lib/board/format";
 import { formatClock, type TimeFormat } from "@/lib/time/format-pref";
 import { startTransition, useActionState, useState } from "react";
 import { SaveButton } from "./FormButtons";
 import { RegularsFields } from "./RegularsFields";
 import { DEFAULT_RULE, type RegularRule } from "@/lib/manage/regulars";
-import { LOWER_CAP, REGULARS, SESSION_FORM } from "@/lib/messages";
-import { createSession, updateSession, type FormState, type SeatMoves } from "./session-actions";
+import { CLASH, LOWER_CAP, REGULARS, SESSION_FORM } from "@/lib/messages";
+import { createSession, updateSession, type Clashes, type FormState, type SeatMoves } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
 
 export type SessionFormValues = {
@@ -45,42 +46,69 @@ function Result({ state }: { state: FormState }) {
   );
 }
 
-// The new seat cap is below the signups: who loses their seat, and a button
-// that sends exactly this list back as the DM's OK.
-function ConfirmMoves({
+// What the DM has to OK before saving: who loses their seat under a lower cap,
+// and who'd have seats in two games at once. The button sends exactly this
+// list back.
+function ConfirmChanges({
   moves,
+  clashes,
+  confirmKey,
+  timeFormat,
   pending,
   onCancel,
 }: {
-  moves: SeatMoves;
+  moves?: SeatMoves;
+  clashes?: Clashes;
+  confirmKey: string;
+  timeFormat: TimeFormat;
   pending: boolean;
   onCancel: () => void;
 }) {
-  const n = moves.players.length;
+  const n = moves?.players.length ?? 0;
   return (
-    <div className="confirm-row return-note" role="group" aria-labelledby="moves-title">
-      <p id="moves-title" role="status">
-        <strong>{LOWER_CAP.title(moves.cap, n)}</strong>
-      </p>
-      <ol className="moves-list">
-        {moves.players.map((p) => (
-          <li key={p.signupId}>
-            {p.name} ({p.character})
-          </li>
-        ))}
-      </ol>
-      <p>
-        {LOWER_CAP.explain(n)} {moves.restSaved ? LOWER_CAP.restSaved : LOWER_CAP.nothingYet}
-      </p>
+    <div className="confirm-row return-note" role="group" aria-labelledby="confirm-title">
+      <div id="confirm-title" role="status">
+        {clashes && (
+          <p>
+            <strong>{CLASH.title}</strong>
+          </p>
+        )}
+        {moves && (
+          <p>
+            <strong>{LOWER_CAP.title(moves.cap, n)}</strong>
+          </p>
+        )}
+      </div>
+      {clashes && (
+        <>
+          <ul className="moves-list">
+            {clashes.sessions.map((c) => (
+              <li key={c.sessionId}>
+                <strong>{c.title}</strong> ({c.campaign}), {formatOpenTime(c.startsAt, c.timezone, timeFormat)}.{" "}
+                {CLASH.explain(c.players)}
+              </li>
+            ))}
+          </ul>
+          <p>{CLASH.what}</p>
+        </>
+      )}
+      {moves && (
+        <>
+          {clashes && <p>{LOWER_CAP.title(moves.cap, n)}:</p>}
+          <ol className="moves-list">
+            {moves.players.map((p) => (
+              <li key={p.signupId}>
+                {p.name} ({p.character})
+              </li>
+            ))}
+          </ol>
+          <p>{LOWER_CAP.explain(n)}</p>
+        </>
+      )}
+      <p>{moves?.restSaved ? LOWER_CAP.restSaved : LOWER_CAP.nothingYet}</p>
       <div className="button-row">
-        <button
-          type="submit"
-          className="btn btn-danger"
-          name="confirm_moves"
-          value={moves.players.map((p) => p.signupId).join(",")}
-          disabled={pending}
-        >
-          {pending ? "Saving…" : LOWER_CAP.confirm(n)}
+        <button type="submit" className="btn btn-danger" name="confirm" value={confirmKey} disabled={pending}>
+          {pending ? "Saving…" : moves ? LOWER_CAP.confirm(n) : CLASH.confirm}
         </button>
         <button type="button" className="btn btn-secondary" disabled={pending} onClick={onCancel}>
           {LOWER_CAP.keep}
@@ -179,7 +207,7 @@ export function SessionForm({
   // The details this form was opened with. The page can load again underneath
   // it, for example after saving the recap, without filling in the form again.
   const [opened] = useState({ version, status: values.status });
-  const moves = state !== dismissed && state?.moves?.players.length ? state.moves : null;
+  const asking = state !== dismissed && state?.confirmKey ? state : null;
   const currentDm = dms.find((d) => d.id === values.dm_id);
 
   return (
@@ -354,7 +382,7 @@ export function SessionForm({
           It also stays the form's first submit button, so pressing Enter in a
           field asks again instead of confirming. */}
       {sessionId ? (
-        <div hidden={moves !== null}>
+        <div hidden={asking !== null}>
           <SaveButton label="Save changes" pending={pending} result={state} />
         </div>
       ) : (
@@ -362,7 +390,16 @@ export function SessionForm({
           {pending ? "Saving…" : "Create session"}
         </button>
       )}
-      {moves && <ConfirmMoves moves={moves} pending={pending} onCancel={() => setDismissed(state)} />}
+      {asking?.confirmKey && (
+        <ConfirmChanges
+          moves={asking.moves}
+          clashes={asking.clashes}
+          confirmKey={asking.confirmKey}
+          timeFormat={timeFormat}
+          pending={pending}
+          onCancel={() => setDismissed(state)}
+        />
+      )}
       {state !== dismissed && <Result state={state} />}
     </form>
   );

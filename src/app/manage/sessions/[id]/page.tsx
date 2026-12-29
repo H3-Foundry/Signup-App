@@ -10,6 +10,7 @@ import {
   loadSession,
   loadTableOptions,
   managesSession,
+  playersAreTold,
   recapVersion,
   sessionVersion,
   toLocalInput,
@@ -79,11 +80,12 @@ async function EditSessionContent({ params, searchParams }: Props) {
   const now = new Date();
   const ended = new Date(session.ends_at) <= now;
   const started = new Date(session.starts_at) <= now;
-  const [tables, dms, rule, attendance] = await Promise.all([
+  const [tables, dms, rule, attendance, told] = await Promise.all([
     loadTableOptions(supabase),
     loadDmOptions(supabase).then((all) => withCurrentDm(supabase, all, session)),
     loadSessionRule(supabase, session.id),
     started && session.status === "published" ? loadAttendance(supabase, session.id) : null,
+    playersAreTold(supabase, session),
   ]);
   const tz = session.venue_timezone;
   const start = toLocalParts(session.starts_at, tz);
@@ -98,11 +100,9 @@ async function EditSessionContent({ params, searchParams }: Props) {
           Session created as {session.status === "draft" ? "a draft. Only DMs can see it until you publish it." : session.status + "."}
         </CreatedNote>
       )}
-      {session.confirmed > 0 && (
+      {session.confirmed > 0 && !started && session.status === "published" && (
         <p role="note" className="return-note">
-          {session.confirmed} player{session.confirmed === 1 ? " is" : "s are"} signed up. They
-          aren&apos;t notified of changes yet, so tell them in Discord if you change the time
-          or cancel.
+          {told ? SESSION_FORM.playersTold(session.confirmed) : SESSION_FORM.playersNotTold(session.confirmed)}
         </p>
       )}
       {session.status === "cancelled" && runsCampaign && (

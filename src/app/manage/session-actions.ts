@@ -10,6 +10,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   ATTENDANCE,
+  CLASH,
   DB_ATTENDANCE,
   DB_LOWER_CAP,
   DB_SESSION,
@@ -29,13 +30,26 @@ export type SeatMoves = {
   restSaved?: boolean; // the rest of the form is already saved
   players: { signupId: string; name: string; character: string }[];
 };
-// moves: the DM has to confirm these before anything is saved.
+// Another session some of this one's players also have a seat in at the new time.
+export type Clash = {
+  sessionId: string;
+  title: string;
+  campaign: string;
+  startsAt: string;
+  timezone: string;
+  players: string[];
+};
+export type Clashes = { sessions: Clash[]; key: string };
+// moves, clashes: the DM has to confirm these before anything is saved. The
+// confirm button sends confirmKey back, so the OK is for exactly this list.
 // version: the details as last saved from this form (see sessionVersion()).
 // stale: refused because the session changed since the page was opened.
 export type FormState = {
   ok: boolean;
   message: string;
   moves?: SeatMoves;
+  clashes?: Clashes;
+  confirmKey?: string;
   version?: string;
   stale?: boolean;
 } | null;
@@ -290,6 +304,49 @@ async function seatMoves(
   return rows.map((r) => ({ signupId: r.signup_id, name: r.player_name, character: r.character_name }));
 }
 
+// Other sessions this session's players would newly overlap with at this time.
+// None on a database without the check (20261230030000).
+async function findClashes(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  sessionId: string,
+  start: string,
+  end: string,
+): Promise<Clashes | string> {
+  const { data, error } = await supabase.rpc("preview_session_clashes", {
+    p_session_id: sessionId,
+    p_starts_at: start,
+    p_ends_at: end,
+  });
+  if (error?.code === "PGRST202") return { sessions: [], key: "" };
+  if (error) return `${CLASH.previewFailed}: ${error.message}`;
+  const rows = (data ?? []) as {
+    signup_id: string;
+    player_name: string;
+    other_session_id: string;
+    other_title: string;
+    other_campaign: string;
+    other_starts_at: string;
+    other_timezone: string;
+  }[];
+  const sessions = new Map<string, Clash>();
+  for (const r of rows) {
+    const found = sessions.get(r.other_session_id);
+    if (found) found.players.push(r.player_name);
+    else {
+      sessions.set(r.other_session_id, {
+        sessionId: r.other_session_id,
+        title: r.other_title,
+        campaign: r.other_campaign,
+        startsAt: r.other_starts_at,
+        timezone: r.other_timezone,
+        players: [r.player_name],
+      });
+    }
+  }
+  const key = rows.map((r) => `${r.other_session_id}:${r.signup_id}`).sort().join(",");
+  return { sessions: [...sessions.values()], key };
+}
+
 export async function updateSession(prev: FormState, formData: FormData): Promise<FormState> {
   const result = await saveSession(formData);
   // An attempt that saved nothing keeps the version of the last save.
@@ -338,9 +395,23 @@ async function saveSession(formData: FormData): Promise<FormState> {
     parsed.fields.status === "published" ? await seatMoves(supabase, sessionId, cap) : [];
   if (typeof players === "string") return { ok: false, message: players };
   const moving = players.map((p) => p.signupId);
-  const confirmed = text(formData, "confirm_moves");
-  if (moving.length > 0 && confirmed !== moving.join(",")) {
-    return { ok: false, message: confirmed ? LOWER_CAP.changed : "", moves: { cap, players } };
+  // A new time that puts players in two games at once: the same.
+  const clashes =
+    parsed.fields.status === "published"
+      ? await findClashes(supabase, sessionId, `${parsed.start} ${venue.tz}`, `${parsed.end} ${venue.tz}`)
+      : { sessions: [], key: "" };
+  if (typeof clashes === "string") return { ok: false, message: clashes };
+  const confirmKey = `${moving.join(",")}|${clashes.key}`;
+  const confirmed = text(formData, "confirm");
+  if (confirmKey !== "|" && confirmed !== confirmKey) {
+    const movesChanged = confirmed.split("|")[0] !== moving.join(",");
+    return {
+      ok: false,
+      message: !confirmed ? "" : movesChanged ? LOWER_CAP.changed : CLASH.changed,
+      moves: moving.length > 0 ? { cap, players } : undefined,
+      clashes: clashes.sessions.length > 0 ? clashes : undefined,
+      confirmKey,
+    };
   }
 
   const fields: Record<string, unknown> = { ...parsed.fields };
@@ -407,6 +478,7 @@ async function saveSession(formData: FormData): Promise<FormState> {
         ok: false,
         message: LOWER_CAP.changed,
         moves: { cap, players: now, restSaved: true },
+        confirmKey: `${now.map((p) => p.signupId).join(",")}|`,
         version,
       };
     }

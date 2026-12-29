@@ -379,6 +379,17 @@ export const LOWER_CAP = {
   failed: "Your other changes were saved, but the seat cap wasn't",
 };
 
+// A new time that puts players in two games at once (preview_session_clashes()).
+export const CLASH = {
+  title: "This time overlaps with another session",
+  explain: (names: string[]) =>
+    `Signed up for both: ${names.join(", ")}.`,
+  what: "If you go ahead, they keep both seats and get a Discord message asking them to cancel one.",
+  confirm: "Save anyway",
+  changed: "The signups changed in the meantime, so nothing was saved. Check the new list.",
+  previewFailed: "Couldn't check for overlapping sessions",
+};
+
 export const SESSION_FORM = {
   signedOut: "You're signed out. Sign in again.",
   notYours: "You don't manage this session, so you can't change it.",
@@ -408,6 +419,14 @@ export const SESSION_FORM = {
   cancelledMeanwhile:
     "This session was cancelled after you opened this page, so nothing was saved. Reload the page to " +
     "see how it is now.",
+  // On a session's page when players have a seat.
+  playersTold: (n: number) =>
+    `${n} player${n === 1 ? " is" : "s are"} signed up. If you change the time or cancel, everyone with a ` +
+    "seat or a waitlist place automatically gets a Discord message.",
+  // The same on a database without those messages (20261230030000).
+  playersNotTold: (n: number) =>
+    `${n} player${n === 1 ? " is" : "s are"} signed up. They aren't notified of changes yet, so tell them in ` +
+    "Discord if you change the time or cancel.",
   reload: "Reload the page",
   formerDm: (name: string | null) => (name ? `${name} (no longer a DM)` : "Someone who is no longer a DM"),
   // A cancelled session's page, and the new session made from it.

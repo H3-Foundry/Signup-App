@@ -224,6 +224,18 @@ export async function loadDmOptions(supabase: SupabaseClient): Promise<DmOption[
   return (data ?? []) as DmOption[];
 }
 
+// Does this database message players when a session is moved or cancelled
+// (20261230030000)? Its overlap check came with it; asking about the
+// session's own time finds nothing.
+export async function playersAreTold(supabase: SupabaseClient, session: ManagedSession): Promise<boolean> {
+  const { error } = await supabase.rpc("preview_session_clashes", {
+    p_session_id: session.id,
+    p_starts_at: session.starts_at,
+    p_ends_at: session.ends_at,
+  });
+  return !error;
+}
+
 // The list to pick from, plus the DM a session already has if they've lost the
 // role: without them, the next save would take their name off.
 export async function withCurrentDm(supabase: SupabaseClient, dms: DmOption[], session: ManagedSession) {
