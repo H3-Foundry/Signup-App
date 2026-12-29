@@ -1,8 +1,16 @@
-// Only allow redirects to a path on this site. Rejects full URLs and
-// protocol-relative ones like "//evil.example", which would be an open redirect.
+// The page to go to after signing in: always a path on this site, otherwise
+// the profile page. Read the way the browser will read it, and returned in
+// that normalized form, so what is checked is what gets used.
 export function safeNextPath(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
-    return "/profile";
+  const fallback = "/profile";
+  if (!next?.startsWith("/")) return fallback;
+  const base = "http://site.invalid";
+  let url: URL;
+  try {
+    url = new URL(next, base);
+  } catch {
+    return fallback;
   }
-  return next;
+  if (url.origin !== base || url.pathname.startsWith("//")) return fallback;
+  return url.pathname + url.search + url.hash;
 }

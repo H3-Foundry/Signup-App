@@ -48,4 +48,5 @@ jobs:
       - run: npx next typegen
       - run: npx tsc --noEmit
       - run: node --test supabase/functions/send-discord-messages/sender.test.ts
+      - run: node --test src/lib/safe-next.test.mjs
       - run: npm run build
