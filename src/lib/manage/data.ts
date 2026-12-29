@@ -254,10 +254,11 @@ export async function loadRoleRows(
 export type MovableCharacter = { id: string; name: string; player_name: string };
 
 // Characters of this campaign that have never signed up, so can still move.
+// campaignId null: everyone's characters without a campaign (admins only).
 // Null when this database doesn't have moving yet.
 export async function loadMovableCharacters(
   supabase: SupabaseClient,
-  campaignId: string,
+  campaignId: string | null,
 ): Promise<MovableCharacter[] | null> {
   const { data, error } = await supabase.rpc("list_movable_characters", { p_campaign_id: campaignId });
   if (error) {
