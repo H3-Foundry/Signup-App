@@ -250,3 +250,19 @@ export async function loadRoleRows(
   if (old.error) throw new Error(`Couldn't load people: ${old.error.message}`);
   return { people: (old.data ?? []).map((p) => ({ ...p, archived_at: null })), canArchive: false };
 }
+
+export type MovableCharacter = { id: string; name: string; player_name: string };
+
+// Characters of this campaign that have never signed up, so can still move.
+// Null when this database doesn't have moving yet.
+export async function loadMovableCharacters(
+  supabase: SupabaseClient,
+  campaignId: string,
+): Promise<MovableCharacter[] | null> {
+  const { data, error } = await supabase.rpc("list_movable_characters", { p_campaign_id: campaignId });
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(`Couldn't load which characters can move: ${error.message}`);
+  }
+  return (data ?? []) as MovableCharacter[];
+}

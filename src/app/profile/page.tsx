@@ -9,8 +9,9 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
-import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMessageSettings, loadDmSwitch, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
+import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMovableCharacters, loadMessageSettings, loadDmSwitch, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
 import { signOut } from "./actions";
+import { nextCopyName } from "@/lib/profile/copy-name";
 import { loadTimeFormat } from "@/lib/time/format-pref";
 import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
 
@@ -53,7 +54,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings, reminders, newUsers] = await Promise.all([
+  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings, reminders, newUsers, movable] = await Promise.all([
     loadProfile(supabase, userId),
     loadCharacters(supabase, userId),
     loadCampaignOptions(supabase),
@@ -63,6 +64,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     loadMessageSettings(supabase, userId),
     loadDmSwitch(supabase, userId, "notify_reminders"),
     loadDmSwitch(supabase, userId, "notify_new_users"),
+    loadMovableCharacters(supabase),
   ]);
 
   if (!profile) {
@@ -73,6 +75,8 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
+  const openCampaigns = campaigns.filter((c) => c.allows_signups);
+  const names = characters.map((c) => c.name);
   const campaignsById = new Map(campaigns.map((c) => [c.id, c]));
 
   return (
@@ -109,6 +113,9 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
                 key={c.id}
                 character={c}
                 campaign={c.campaign_id ? (campaignsById.get(c.campaign_id) ?? null) : null}
+                openCampaigns={openCampaigns}
+                canMove={movable?.has(c.id) ?? false}
+                copyName={movable && !c.dm_blocked ? nextCopyName(c.name, names) : null}
                 returnTo={returnTo}
               />
             ))}
@@ -124,6 +131,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
         <h2 id="add-character">Add a character</h2>
         <AddCharacterForm
           campaigns={campaigns}
+          canBeWithoutCampaign={movable !== null}
           defaultCampaignId={defaultCampaignId}
           returnTo={returnTo}
         />

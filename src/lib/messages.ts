@@ -79,6 +79,37 @@ export const DB_SET_ACTIVE: Record<string, string> = {
   CHARACTER_NOT_FOUND: "Couldn't change it: character not found.",
 };
 
+// move_character() on the player's own profile.
+export const DB_MOVE: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  CHARACTER_NOT_FOUND: "Couldn't move it: character not found.",
+  NOT_ALLOWED: "Couldn't move it: character not found.",
+  CHARACTER_BLOCKED: "A DM blocked this character, so it can't move. Contact the DM.",
+  CHARACTER_HAS_SIGNUPS: "This character has already signed up for a session, so it can't move. You can copy it instead.",
+  SAME_CAMPAIGN: "The character is already there. Reload the page.",
+  CAMPAIGN_NOT_OPEN: "That campaign isn't taking signups right now.",
+  NAME_TAKEN: "You already have a character with that name there. Rename one of them first.",
+};
+
+// move_character() by a DM or admin, on the campaign's manage page.
+export const DB_MOVE_FOR_PLAYER: Record<string, string> = {
+  ...DB_MOVE,
+  CHARACTER_NOT_FOUND: "That character no longer exists. Reload the page.",
+  NOT_ALLOWED: "You can only move characters in campaigns you run.",
+  CHARACTER_BLOCKED: "This character is blocked. Unblock it first, on the Bans tab.",
+  CHARACTER_HAS_SIGNUPS: "This character has already signed up for a session, so it can't move.",
+  NAME_TAKEN: "The player already has a character with that name in that campaign.",
+};
+
+export const DB_COPY: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  CHARACTER_NOT_FOUND: "Couldn't copy it: character not found.",
+  CHARACTER_BLOCKED: "A DM blocked this character, so it can't be copied. Contact the DM.",
+  CAMPAIGN_NOT_OPEN: "That campaign isn't taking signups right now.",
+  NAME_TAKEN: "You already have a character with that name there. Pick another name.",
+  NAME_LENGTH: "Enter a character name of 1 to 64 characters.",
+};
+
 // The functions raise their code as the whole message, e.g. "SESSION_FULL".
 // Unknown errors keep the raw text after a short lead-in, so nothing is hidden.
 export function dbMessage(table: Record<string, string>, raw: string, fallback: string): string {
@@ -169,8 +200,9 @@ export const PROFILE = {
   characterNameLength: (max: number) => `Enter a character name of 1 to ${max} characters.`,
   speciesTooLong: (max: number) => `Species can be at most ${max} characters.`,
   pickCampaign: "Pick the campaign this character plays in.",
-  duplicateName: (name: string) => `You already have a character named "${name}" in that campaign.`,
+  duplicateName: (name: string) => `You already have a character named "${name}" there.`,
   campaignGone: "That campaign no longer exists.",
+  campaignNotOpen: "That campaign isn't taking signups right now. Pick another one.",
   missingCharacter: "Missing character.",
   saveFailed: "Couldn't save",
   profileMissing: "Couldn't save: profile not found.",
@@ -184,6 +216,12 @@ export const PROFILE = {
   renamed: "Renamed.",
   activated: "Activated.",
   deactivated: "Deactivated.",
+  noCampaign: "No campaign yet",
+  campaignHint: "A character needs a campaign before it can sign up.",
+  moveFailed: "Couldn't move it",
+  moved: "Moved.",
+  copyFailed: "Couldn't copy it",
+  copied: (name: string) => `Added ${name}.`,
   // Shown on a DM-blocked character in the list.
   blockedActive: "Blocked by the DM: this character can't be used to sign up.",
   blockedInactive: "This character was blocked by the DM and can't be reactivated.",
@@ -578,4 +616,14 @@ export const NOTES = {
 export const DB_NOTES: Record<string, string> = {
   NOTE_NOT_FOUND: NOTES.notFound,
   NOTICE_NOT_FOUND: NOTES.notFound,
+};
+
+// ---- DM/admin pages: moving a character -------------------------------------------
+
+export const MOVE = {
+  none: "No characters here can move. Once a character has signed up, it stays.",
+  pickCharacter: "Pick a character.",
+  pickCampaign: "Pick where it goes.",
+  hint: "The player gets a Discord message about it.",
+  done: "Moved.",
 };

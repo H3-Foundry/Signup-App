@@ -51,6 +51,18 @@ export async function loadCharacters(supabase: SupabaseClient, userId: string) {
   return data ?? [];
 }
 
+// The player's characters that can still move to another campaign. Null when
+// this database doesn't have moving, copying and "no campaign" yet (the page
+// then leaves all three out).
+export async function loadMovableCharacters(supabase: SupabaseClient): Promise<Set<string> | null> {
+  const { data, error } = await supabase.rpc("my_movable_characters");
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(`Couldn't load which characters can move: ${error.message}`);
+  }
+  return new Set((data ?? []) as string[]);
+}
+
 type CampaignRow = {
   id: string;
   name: string;

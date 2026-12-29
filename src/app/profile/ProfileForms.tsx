@@ -6,6 +6,8 @@ import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
 import {
   addCharacter,
+  copyCharacter,
+  moveCharacter,
   renameCharacter,
   sendTestMessage,
   setCharacterActive,
@@ -229,10 +231,12 @@ export function DiscordTestForm({ last }: { last: TestMessage | null }) {
 
 export function AddCharacterForm({
   campaigns,
+  canBeWithoutCampaign,
   defaultCampaignId = "",
   returnTo = null,
 }: {
   campaigns: CampaignOption[];
+  canBeWithoutCampaign: boolean;
   defaultCampaignId?: string;
   // Set when the player came from a session card: after adding, the action
   // sends them back there.
@@ -240,7 +244,7 @@ export function AddCharacterForm({
 }) {
   const [state, action, pending] = useActionState(addCharacter, null);
   const open = campaigns.filter((c) => c.allows_signups);
-  if (open.length === 0) {
+  if (open.length === 0 && !canBeWithoutCampaign) {
     return <p className="muted">No campaigns are taking signups right now.</p>;
   }
   return (
@@ -253,19 +257,22 @@ export function AddCharacterForm({
       <input id="new_species" name="species" maxLength={64} autoComplete="off" />
       <label htmlFor="new_campaign">Campaign</label>
       <p className="muted hint" id="new_campaign_hint">
-        A character stays in the campaign you pick. To play the same character in another
-        campaign, add it again there with the same name.
+        {PROFILE.campaignHint}
       </p>
       <select
         id="new_campaign"
         name="campaign_id"
-        defaultValue={open.some((c) => c.id === defaultCampaignId) ? defaultCampaignId : ""}
+        defaultValue={open.some((c) => c.id === defaultCampaignId) ? defaultCampaignId : canBeWithoutCampaign ? "none" : ""}
         required
         aria-describedby="new_campaign_hint"
       >
-        <option value="" disabled>
-          Pick a campaign
-        </option>
+        {canBeWithoutCampaign ? (
+          <option value="none">{PROFILE.noCampaign}</option>
+        ) : (
+          <option value="" disabled>
+            Pick a campaign
+          </option>
+        )}
         {open.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
@@ -283,14 +290,23 @@ export function AddCharacterForm({
 export function CharacterItem({
   character,
   campaign,
+  openCampaigns,
+  canMove,
+  copyName,
   returnTo = null,
 }: {
   character: Character;
   campaign: CampaignOption | null;
+  // Campaigns taking signups: where a character can move or be copied to.
+  openCampaigns: CampaignOption[];
+  canMove: boolean;
+  copyName: string | null; // the suggested name, or null = can't be copied
   returnTo?: string | null;
 }) {
   const [renameState, renameAction, renaming] = useActionState(renameCharacter, null);
   const [activeState, activeAction, toggling] = useActionState(setCharacterActive, null);
+  const [moveState, moveAction, moving] = useActionState(moveCharacter, null);
+  const [copyState, copyAction, copying] = useActionState(copyCharacter, null);
   const c = character;
   const fieldId = `rename_${c.id}`;
 
@@ -351,6 +367,63 @@ export function CharacterItem({
             </div>
           </form>
         </details>
+        {canMove && (
+          <details>
+            <summary className="btn btn-secondary">Move</summary>
+            <form action={moveAction} className="stack-form">
+              <input type="hidden" name="character_id" value={c.id} />
+              <label htmlFor={`move_${c.id}`}>Move to</label>
+              <select id={`move_${c.id}`} name="campaign_id" defaultValue="" required>
+                <option value="" disabled>
+                  Pick a campaign
+                </option>
+                {c.campaign_id && <option value="none">{PROFILE.noCampaign}</option>}
+                {openCampaigns
+                  .filter((o) => o.id !== c.campaign_id)
+                  .map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+              </select>
+              <button type="submit" className="btn" disabled={moving}>
+                {moving ? "Moving…" : "Move character"}
+              </button>
+            </form>
+            <Result state={moveState} />
+          </details>
+        )}
+        {copyName !== null && (
+          <details>
+            <summary className="btn btn-secondary">Copy</summary>
+            {/* key: a new suggested name after each copy. */}
+            <form action={copyAction} className="stack-form" key={copyName}>
+              <input type="hidden" name="character_id" value={c.id} />
+              <label htmlFor={`copy_name_${c.id}`}>Name of the copy</label>
+              <input
+                id={`copy_name_${c.id}`}
+                name="name"
+                defaultValue={copyName}
+                required
+                maxLength={64}
+                autoComplete="off"
+              />
+              <label htmlFor={`copy_to_${c.id}`}>Campaign</label>
+              <select id={`copy_to_${c.id}`} name="campaign_id" defaultValue="none">
+                <option value="none">{PROFILE.noCampaign}</option>
+                {openCampaigns.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn" disabled={copying}>
+                {copying ? "Copying…" : "Copy character"}
+              </button>
+            </form>
+            <Result state={copyState} />
+          </details>
+        )}
       </div>
       <Result state={renameState} />
       <Result state={activeState} boardLink={activeState?.message === PROFILE.activated} />

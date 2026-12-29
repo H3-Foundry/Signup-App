@@ -7,7 +7,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { boardReturnPath } from "@/lib/board/return-to";
-import { DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
+import { DB_COPY, DB_MOVE, DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { isTimeFormat } from "@/lib/time/format-pref";
 
@@ -36,6 +36,13 @@ function cleanOptional(value: FormDataEntryValue | null): string | null | undefi
   const text = value.trim();
   if (text === "") return null;
   return text.length <= NAME_MAX ? text : undefined;
+}
+
+// The campaign drop-down: "none" is no campaign (null). Undefined = not picked.
+function campaignField(formData: FormData): string | null | undefined {
+  const value = formData.get("campaign_id");
+  if (typeof value !== "string" || !value) return undefined;
+  return value === "none" ? null : value;
 }
 
 const NOT_SIGNED_IN: FormState = { ok: false, message: PROFILE.signedOut };
@@ -134,14 +141,11 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
   if (!name) return { ok: false, message: PROFILE.characterNameLength(NAME_MAX) };
   const species = cleanOptional(formData.get("species"));
   if (species === undefined) return { ok: false, message: PROFILE.speciesTooLong(NAME_MAX) };
-  const campaignId = formData.get("campaign_id");
-  if (typeof campaignId !== "string" || !campaignId) {
-    return { ok: false, message: PROFILE.pickCampaign };
-  }
+  const campaignId = campaignField(formData);
+  if (campaignId === undefined) return { ok: false, message: PROFILE.pickCampaign };
 
   // owner_id defaults to the caller in the database, and RLS pins it there.
-  // RLS also refuses a character with no campaign; the campaign can't be
-  // changed later.
+  // RLS also refuses a campaign that isn't taking signups.
   const { error } = await supabase
     .from("characters")
     .insert({ name, species, campaign_id: campaignId });
@@ -152,11 +156,12 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
     if (error.code === "23503" || error.code === "22P02") {
       return { ok: false, message: PROFILE.campaignGone };
     }
+    if (error.code === "42501") return { ok: false, message: PROFILE.campaignNotOpen };
     return { ok: false, message: `${PROFILE.addFailed}: ${error.message}` };
   }
 
   // Came here from a session card: go straight back to it, ready to sign up.
-  const back = boardReturnPath(formData.get("return_to"));
+  const back = campaignId ? boardReturnPath(formData.get("return_to")) : null;
   if (back) redirect(back);
 
   refresh();
@@ -190,6 +195,46 @@ export async function renameCharacter(_prev: FormState, formData: FormData): Pro
 
   refresh();
   return { ok: true, message: PROFILE.renamed };
+}
+
+// move_character() checks who may move it, and that it has never signed up.
+export async function moveCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOT_SIGNED_IN;
+
+  const id = formData.get("character_id");
+  if (typeof id !== "string" || !id) return { ok: false, message: PROFILE.missingCharacter };
+  const campaignId = campaignField(formData);
+  if (campaignId === undefined) return { ok: false, message: PROFILE.pickCampaign };
+
+  const { error } = await supabase.rpc("move_character", {
+    p_character_id: id,
+    p_campaign_id: campaignId,
+  });
+  if (error) return { ok: false, message: dbMessage(DB_MOVE, error.message, PROFILE.moveFailed) };
+  refresh();
+  return { ok: true, message: PROFILE.moved };
+}
+
+export async function copyCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return NOT_SIGNED_IN;
+
+  const id = formData.get("character_id");
+  const name = cleanName(formData.get("name"));
+  if (typeof id !== "string" || !id) return { ok: false, message: PROFILE.missingCharacter };
+  if (!name) return { ok: false, message: PROFILE.characterNameLength(NAME_MAX) };
+  const campaignId = campaignField(formData);
+  if (campaignId === undefined) return { ok: false, message: PROFILE.pickCampaign };
+
+  const { error } = await supabase.rpc("copy_character", {
+    p_character_id: id,
+    p_campaign_id: campaignId,
+    p_name: name,
+  });
+  if (error) return { ok: false, message: dbMessage(DB_COPY, error.message, PROFILE.copyFailed) };
+  refresh();
+  return { ok: true, message: PROFILE.copied(name) };
 }
 
 export async function setCharacterActive(_prev: FormState, formData: FormData): Promise<FormState> {
