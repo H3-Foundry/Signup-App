@@ -19,6 +19,10 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
 
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
 
+## Failure alerts: an outside checker
+
+With migration `20261230070000_failure_alerts.sql`, admins get Discord alerts and a page at Manage > Status. Neither can report that the site, the database, the timer or the bot is down. For that, point a free uptime checker at `https://<site>/health`: it answers 200 while all of those work, else 503. It reveals nothing about what is wrong.
+
 Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
 
 ## Production rollout

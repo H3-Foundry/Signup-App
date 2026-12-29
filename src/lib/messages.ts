@@ -204,6 +204,30 @@ export const SESSION_PAGE = {
   gone: "This session is over, or it was taken off the board.",
 };
 
+// ---- Manage > Status (admins) ----------------------------------------------------
+
+// The names of the problems come from the database (private.find_problems()),
+// because the Discord alerts use the same ones.
+export const STATUS = {
+  allGood: "Everything is working.",
+  now: "Not working now",
+  over: "Fixed in the last 7 days",
+  since: (when: string) => `Since ${when}`,
+  justNow: "Noticed just now",
+  from: (start: string, end: string) => `${start} to ${end}`,
+  unreachable: "Players the bot can't message",
+  unreachableHint: "Only they can fix this. They can check it with the test message on their profile.",
+  // By discord_messages.last_error.
+  reasons: {
+    discord_50278: "Not in the Discord server",
+    discord_50007: "Doesn't allow direct messages, or blocked the bot",
+    discord_10013: "Discord account not found",
+    no_discord_id: "No Discord account linked",
+  } as Record<string, string>,
+  adminsOnly: "Only admins can see this page.",
+  unavailable: "The status page isn't available on this site yet.",
+};
+
 // ---- Error pages: a wrong link, or something broke ------------------------------
 
 // The title is the owner's wording. The details never include the technical
@@ -280,6 +304,8 @@ export const MESSAGE_SETTINGS = {
     "session starts. These are sent at any hour.",
   newUsers: "Tell me when someone new joins the app",
   newUsersHint: "New users are listed under Messages either way.",
+  problems: "Tell me when something in the app isn't working",
+  problemsHint: "Problems are listed under Manage, Status either way.",
 };
 
 // The two waitlist settings on the profile page.

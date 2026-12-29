@@ -90,6 +90,9 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
     ...(formData.has("has_new_users") && {
       notify_new_users: formData.get("notify_new_users") === "on",
     }),
+    ...(formData.has("has_problems") && {
+      notify_problems: formData.get("notify_problems") === "on",
+    }),
   });
 }
 
