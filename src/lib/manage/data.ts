@@ -228,16 +228,25 @@ export type RoleRow = {
   display_name: string;
   discord_username: string | null;
   role: Role;
+  archived_at: string | null;
 };
 
-// Every profile, for the admin roles page. RLS lets only admins read others'
-// profiles, so for anyone else this returns just their own row.
-export async function loadRoleRows(supabase: SupabaseClient): Promise<RoleRow[]> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, display_name, discord_username, role")
-    .order("display_name", { ascending: true })
-    .overrideTypes<RoleRow[], { merge: false }>();
-  if (error) throw new Error(`Couldn't load people: ${error.message}`);
-  return data ?? [];
+// Every profile, for the admin Users pages. RLS lets only admins read others'
+// profiles, so for anyone else this returns just their own row. canArchive is
+// false on a database without the migration (20261229050000).
+export async function loadRoleRows(
+  supabase: SupabaseClient,
+): Promise<{ people: RoleRow[]; canArchive: boolean }> {
+  const read = (columns: string) =>
+    supabase
+      .from("profiles")
+      .select(columns)
+      .order("display_name", { ascending: true })
+      .overrideTypes<RoleRow[], { merge: false }>();
+  const all = await read("id, display_name, discord_username, role, archived_at");
+  if (!all.error) return { people: all.data ?? [], canArchive: true };
+  if (all.error.code !== "42703") throw new Error(`Couldn't load people: ${all.error.message}`); // no such column
+  const old = await read("id, display_name, discord_username, role");
+  if (old.error) throw new Error(`Couldn't load people: ${old.error.message}`);
+  return { people: (old.data ?? []).map((p) => ({ ...p, archived_at: null })), canArchive: false };
 }
