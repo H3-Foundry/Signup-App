@@ -19,6 +19,8 @@ export const DB_CLAIM: Record<string, string> = {
   SESSION_NOT_OPEN: "This session isn't open for signups.",
   SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened for you yet.",
   SESSION_STARTED: "This session has already started.",
+  // Banned from this campaign or everywhere. Neutral on purpose (owner decision).
+  SIGNUP_UNAVAILABLE: "Unable to sign up, please contact an admin.",
   CHARACTER_INVALID: "That character isn't one of your active characters.",
   CHARACTER_BLOCKED: "A DM blocked that character, so it can't sign up. Contact the DM.",
   CHARACTER_WRONG_CAMPAIGN:
