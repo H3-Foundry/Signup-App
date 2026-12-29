@@ -4,9 +4,10 @@
 // (games that need another DM) or which places would be lost; the second one
 // does it. archive_player() and restore_player() check who may.
 import { refresh } from "next/cache";
+import { isUuid } from "@/lib/form-data";
 import type { LostPlace } from "@/lib/manage/bans";
 import { ARCHIVE, DB_ARCHIVE, ROLES, dbMessage } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 
 // A game that needs another DM. No session = the campaign has no other DM.
 export type Blocker = {
@@ -25,23 +26,15 @@ export type ArchiveState = {
   places?: LostPlace[]; // waiting for a yes
 } | null;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function target(formData: FormData) {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
   const id = formData.get("profile_id");
-  return {
-    supabase,
-    signedIn: typeof data?.claims?.sub === "string",
-    id: typeof id === "string" && UUID_RE.test(id) ? id : null,
-  };
+  return { ...(await signedInClient()), id: isUuid(id) ? id : null };
 }
 
 export async function archivePlayer(_prev: ArchiveState, formData: FormData): Promise<ArchiveState> {
-  const { supabase, signedIn, id } = await target(formData);
-  if (!signedIn) return { ok: false, message: ROLES.signedOut };
+  const { supabase, userId, id } = await target(formData);
+  if (!userId) return { ok: false, message: ROLES.signedOut };
   if (!id) return { ok: false, message: DB_ARCHIVE.PLAYER_NOT_FOUND };
 
   if (formData.get("confirmed") !== "yes") {
@@ -62,8 +55,8 @@ export async function archivePlayer(_prev: ArchiveState, formData: FormData): Pr
 }
 
 export async function restorePlayer(_prev: ArchiveState, formData: FormData): Promise<ArchiveState> {
-  const { supabase, signedIn, id } = await target(formData);
-  if (!signedIn) return { ok: false, message: ROLES.signedOut };
+  const { supabase, userId, id } = await target(formData);
+  if (!userId) return { ok: false, message: ROLES.signedOut };
   if (!id) return { ok: false, message: DB_ARCHIVE.PLAYER_NOT_FOUND };
   const { error } = await supabase.rpc("restore_player", { p_player_id: id });
   if (error) return { ok: false, message: dbMessage(DB_ARCHIVE, error.message, ARCHIVE.restoreFailed) };

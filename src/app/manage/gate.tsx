@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { loadManager, type Manager } from "@/lib/manage/data";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 
 export type Gate =
   | { ok: true; supabase: SupabaseClient; manager: Manager }
@@ -31,11 +31,8 @@ export async function managerGate(
     };
   }
 
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  if (typeof userId !== "string") {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) {
     return {
       ok: false,
       node: (

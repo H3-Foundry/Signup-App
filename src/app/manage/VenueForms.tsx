@@ -2,7 +2,8 @@
 
 // Forms for the admin venues page. The database decides who may write
 // (admins only); these only collect input and show results.
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { Result, submitWithoutReset } from "../forms";
 import { ConfirmDeleteButton, SaveButton } from "./FormButtons";
 import {
   TABLE_NAME_MAX,
@@ -11,25 +12,6 @@ import {
   VENUE_TIMEZONES,
 } from "@/lib/manage/venues";
 import { deleteTable, deleteVenue, saveTable, saveVenue, type FormState } from "./venue-actions";
-
-function Result({ state }: { state: FormState }) {
-  if (!state) return null;
-  return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-    </p>
-  );
-}
-
-// Runs the action without React's automatic form reset, so a refused change
-// keeps what was typed on screen next to the reason.
-function submitWithoutReset(action: (data: FormData) => void) {
-  return (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    startTransition(() => action(data));
-  };
-}
 
 // Clears an "add" form once its add succeeded, ready for the next one.
 function useClearOnSuccess(state: FormState, isAdd: boolean) {

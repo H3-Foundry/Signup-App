@@ -4,6 +4,7 @@
 // may write (RLS: admins only); these actions check the input and turn
 // database errors into sentences.
 import { refresh } from "next/cache";
+import { isUuid, textField } from "@/lib/form-data";
 import { VENUES } from "@/lib/messages";
 import {
   TABLE_NAME_MAX,
@@ -11,24 +12,10 @@ import {
   VENUE_NAME_MAX,
   VENUE_TIMEZONES,
 } from "@/lib/manage/venues";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function field(formData: FormData, key: string): string {
-  const v = formData.get(key);
-  return typeof v === "string" ? v.trim() : "";
-}
-
-async function signedInClient() {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  return { supabase, signedIn: typeof userId === "string" };
-}
 
 // Postgres error codes: 23505 unique violation, 23503 foreign key violation.
 function dbError(
@@ -66,14 +53,14 @@ function parseSort(raw: string): number | null {
 }
 
 export async function saveVenue(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: VENUES.notAdmin };
 
-  const id = field(formData, "venue_id");
-  const name = field(formData, "name");
-  const address = field(formData, "address");
-  const timezone = field(formData, "timezone");
-  if (id && !UUID_RE.test(id)) return { ok: false, message: VENUES.missingVenue };
+  const id = textField(formData, "venue_id");
+  const name = textField(formData, "name");
+  const address = textField(formData, "address");
+  const timezone = textField(formData, "timezone");
+  if (id && !isUuid(id)) return { ok: false, message: VENUES.missingVenue };
   const nameErr = checkName(name, VENUE_NAME_MAX);
   if (nameErr) return { ok: false, message: nameErr };
   if (address.length > VENUE_ADDRESS_MAX) {
@@ -121,10 +108,10 @@ export async function saveVenue(_prev: FormState, formData: FormData): Promise<F
 }
 
 export async function deleteVenue(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
-  const id = field(formData, "venue_id");
-  if (!UUID_RE.test(id)) return { ok: false, message: VENUES.missingVenue };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: VENUES.notAdmin };
+  const id = textField(formData, "venue_id");
+  if (!isUuid(id)) return { ok: false, message: VENUES.missingVenue };
 
   const { data, error } = await supabase.from("venues").delete().eq("id", id).select("id");
   if (error) {
@@ -136,15 +123,15 @@ export async function deleteVenue(_prev: FormState, formData: FormData): Promise
 }
 
 export async function saveTable(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: VENUES.notAdmin };
 
-  const id = field(formData, "table_id");
-  const venueId = field(formData, "venue_id");
-  const name = field(formData, "name");
-  const sort = parseSort(field(formData, "sort_order"));
-  if (id && !UUID_RE.test(id)) return { ok: false, message: VENUES.missingTable };
-  if (!id && !UUID_RE.test(venueId)) return { ok: false, message: VENUES.missingVenue };
+  const id = textField(formData, "table_id");
+  const venueId = textField(formData, "venue_id");
+  const name = textField(formData, "name");
+  const sort = parseSort(textField(formData, "sort_order"));
+  if (id && !isUuid(id)) return { ok: false, message: VENUES.missingTable };
+  if (!id && !isUuid(venueId)) return { ok: false, message: VENUES.missingVenue };
   const nameErr = checkName(name, TABLE_NAME_MAX);
   if (nameErr) return { ok: false, message: nameErr };
   if (sort === null) return { ok: false, message: VENUES.sortOrder };
@@ -175,10 +162,10 @@ export async function saveTable(_prev: FormState, formData: FormData): Promise<F
 }
 
 export async function deleteTable(_prev: FormState, formData: FormData): Promise<FormState> {
-  const { supabase, signedIn } = await signedInClient();
-  if (!signedIn) return { ok: false, message: VENUES.notAdmin };
-  const id = field(formData, "table_id");
-  if (!UUID_RE.test(id)) return { ok: false, message: VENUES.missingTable };
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: VENUES.notAdmin };
+  const id = textField(formData, "table_id");
+  if (!isUuid(id)) return { ok: false, message: VENUES.missingTable };
 
   const { data, error } = await supabase.from("game_tables").delete().eq("id", id).select("id");
   if (error) {

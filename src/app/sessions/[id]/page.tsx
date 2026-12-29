@@ -12,7 +12,7 @@ import { panelFor } from "@/lib/board/panel";
 import { isSessionId } from "@/lib/board/return-to";
 import { loadViewer } from "@/lib/board/viewer";
 import { SESSION_PAGE } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { loadTimeFormat } from "@/lib/time/format-pref";
 import { SessionCard } from "../../SessionCard";
@@ -61,10 +61,7 @@ async function SessionContent({ params }: { params: PageProps<"/sessions/[id]">[
     );
   }
 
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data: auth } = await supabase.auth.getClaims();
-  const userId = typeof auth?.claims?.sub === "string" ? auth.claims.sub : null;
+  const { supabase, userId } = await signedInClient();
   const [viewer, timeFormat] = await Promise.all([
     userId ? loadViewer(supabase, userId, sessions.map((s) => s.id)) : null,
     loadTimeFormat(supabase, userId),

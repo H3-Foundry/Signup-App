@@ -3,7 +3,7 @@
 // The profile page's forms. Client components only so they can show each
 // action's result and a pending state; the work happens in ./actions.ts.
 import Link from "next/link";
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import {
   addCharacter,
   copyCharacter,
@@ -19,42 +19,30 @@ import {
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, MESSAGE_SETTINGS, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
+import { Result, submitWithoutReset } from "../forms";
 import { SaveButton } from "../manage/FormButtons";
 import { EditCharacterForm } from "./EditCharacterForm";
 import type { CampaignOption, Character, MessageSettings, TestMessage, WaitlistSettings } from "@/lib/profile/data";
 
-// Edit forms submit through onSubmit so React doesn't reset them after each
-// save; that keeps SaveButton's "nothing changed" check accurate. action=
-// stays as the no-JavaScript fallback.
-function submitWith(action: (data: FormData) => void) {
-  return (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    startTransition(() => action(data));
-  };
-}
-
 // boardLink: after a success, offer the way back to the sessions, since a
 // new or reactivated character is usually wanted for a signup.
-function Result({ state, boardLink = false }: { state: FormState; boardLink?: boolean }) {
-  if (!state) return null;
+function ProfileResult({ state, boardLink = false }: { state: FormState; boardLink?: boolean }) {
   return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-      {state.ok && boardLink && (
+    <Result state={state}>
+      {state?.ok && boardLink && (
         <>
           {" "}
           <Link href="/">Sign up for a session</Link>
         </>
       )}
-    </p>
+    </Result>
   );
 }
 
 export function DisplayNameForm({ current }: { current: string }) {
   const [state, action, pending] = useActionState(updateDisplayName, null);
   return (
-    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <label htmlFor="display_name">Display name</label>
       <p className="muted hint" id="display_name_hint">
         Shown to other players on session rosters.
@@ -79,7 +67,7 @@ export function DisplayNameForm({ current }: { current: string }) {
 export function TimeFormatForm({ current }: { current: TimeFormat }) {
   const [state, action, pending] = useActionState(updateTimeFormat, null);
   return (
-    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <fieldset className="choice-group">
         <legend>Show times as</legend>
         <label className="choice">
@@ -102,7 +90,7 @@ export function TimeFormatForm({ current }: { current: TimeFormat }) {
 export function MessageSettingsForm({ current }: { current: MessageSettings }) {
   const [state, action, pending] = useActionState(updateMessageSettings, null);
   return (
-    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <fieldset className="choice-group">
         <legend>What to message you about</legend>
         <label className="choice">
@@ -167,7 +155,7 @@ export function MessageSettingsForm({ current }: { current: MessageSettings }) {
 export function WaitlistSettingsForm({ current }: { current: WaitlistSettings }) {
   const [state, action, pending] = useActionState(updateWaitlistSettings, null);
   return (
-    <form action={action} onSubmit={submitWith(action)} className="stack-form">
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <fieldset className="choice-group">
         <legend>Waitlists and overnight messages</legend>
         <label className="choice">
@@ -283,7 +271,7 @@ export function AddCharacterForm({
       <button type="submit" className="btn" disabled={pending}>
         {pending ? "Adding…" : "Add character"}
       </button>
-      <Result state={state} boardLink />
+      <ProfileResult state={state} boardLink />
     </form>
   );
 }
@@ -424,7 +412,7 @@ export function CharacterItem({
           </details>
         )}
       </div>
-      {!busy && <Result state={shown} boardLink={shown?.message === PROFILE.activated} />}
+      {!busy && <ProfileResult state={shown} boardLink={shown?.message === PROFILE.activated} />}
     </li>
   );
 }

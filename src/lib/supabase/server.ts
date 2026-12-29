@@ -26,3 +26,12 @@ export async function createClient() {
     },
   });
 }
+
+// The client plus who is signed in; userId is null when nobody is.
+// getClaims() verifies the token. Never trust getSession() on the server.
+export async function signedInClient() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  return { supabase, userId: typeof userId === "string" ? userId : null };
+}

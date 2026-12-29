@@ -4,7 +4,8 @@
 // kept and shown as typed on the public pages; nothing is read as HTML.
 import { LimitedTextarea } from "./LimitedTextarea";
 import Link from "next/link";
-import { startTransition, useActionState, useState } from "react";
+import { useActionState, useState } from "react";
+import { submitWithoutReset } from "../forms";
 import { SaveButton } from "./FormButtons";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { SESSION_FORM } from "@/lib/messages";
@@ -32,11 +33,7 @@ export function RecapForm({
       className="stack-form"
       // A reload shows what's saved: some browsers put old input back.
       autoComplete="off"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const data = new FormData(e.currentTarget);
-        startTransition(() => action(data));
-      }}
+      onSubmit={submitWithoutReset(action)}
     >
       <input type="hidden" name="session_id" value={sessionId} />
       <input type="hidden" name="version" value={state?.version ?? opened} />

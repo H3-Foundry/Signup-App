@@ -7,29 +7,17 @@
 // campaign's own DMs (or an admin) change it, and only the columns used here.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { levelField, textField } from "@/lib/form-data";
 import { DEFAULT_OPEN } from "@/lib/manage/open-times";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { MANAGE } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
 
 const NAME_MAX = 80;
 const DAYS_MAX = 30;
 const DESCRIPTION_MAX = 4000; // matches the check on campaigns.description
-
-async function signedInClient() {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  return { supabase, userId: typeof userId === "string" ? userId : null };
-}
-
-function text(formData: FormData, key: string): string {
-  const v = formData.get(key);
-  return typeof v === "string" ? v.trim() : "";
-}
 
 type OpenDefault = { days: number | null; time: string | null; minutes: number | null };
 
@@ -41,8 +29,8 @@ function openMinutes(days: number, time: string): number {
 
 // One "signups open N days before, at HH:MM" pair. Both empty = the default.
 function parseOpen(formData: FormData, prefix: string, label: string): OpenDefault | string {
-  const daysRaw = text(formData, `${prefix}_days`);
-  const timeRaw = text(formData, `${prefix}_time`);
+  const daysRaw = textField(formData, `${prefix}_days`);
+  const timeRaw = textField(formData, `${prefix}_time`);
   if (daysRaw === "" && timeRaw === "") return { days: null, time: null, minutes: null };
   if (daysRaw === "" || timeRaw === "") return MANAGE.openPair(label);
   if (!/^\d{1,2}$/.test(daysRaw) || Number(daysRaw) > DAYS_MAX) return MANAGE.openDays(DAYS_MAX);
@@ -67,23 +55,14 @@ type CampaignFields = {
   description: string | null;
 } & Partial<RegularRule>;
 
-// Optional level 1-20; empty = none. Returns undefined when invalid.
-function parseLevel(formData: FormData, key: string): number | null | undefined {
-  const raw = text(formData, key);
-  if (raw === "") return null;
-  if (!/^\d{1,2}$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= 1 && n <= 20 ? n : undefined;
-}
-
 function parseCampaign(formData: FormData): CampaignFields | string {
-  const name = text(formData, "name");
+  const name = textField(formData, "name");
   if (name.length < 1 || name.length > NAME_MAX) return MANAGE.nameLength(NAME_MAX);
-  const typeId = text(formData, "type_id");
+  const typeId = textField(formData, "type_id");
   if (!typeId) return MANAGE.pickType;
-  const statusId = text(formData, "status_id");
+  const statusId = textField(formData, "status_id");
   if (!statusId) return MANAGE.pickStatus;
-  const tableId = text(formData, "usual_table_id");
+  const tableId = textField(formData, "usual_table_id");
 
   const priority = parseOpen(formData, "priority", "priority");
   if (typeof priority === "string") return priority;
@@ -98,8 +77,8 @@ function parseCampaign(formData: FormData): CampaignFields | string {
     return MANAGE.priorityAfterGeneral;
   }
 
-  const minLevel = parseLevel(formData, "start_min_level");
-  const maxLevel = parseLevel(formData, "start_max_level");
+  const minLevel = levelField(formData, "start_min_level");
+  const maxLevel = levelField(formData, "start_max_level");
   if (minLevel === undefined || maxLevel === undefined) return MANAGE.levelRange;
   if (minLevel !== null && maxLevel !== null && minLevel > maxLevel) return MANAGE.levelOrder;
 
@@ -174,7 +153,7 @@ export async function updateCampaign(_prev: FormState, formData: FormData): Prom
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: MANAGE.signedOut };
 
-  const id = text(formData, "campaign_id");
+  const id = textField(formData, "campaign_id");
   if (!id) return { ok: false, message: MANAGE.notYours };
   const fields = parseCampaign(formData);
   if (typeof fields === "string") return { ok: false, message: fields };

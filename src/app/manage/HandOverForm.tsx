@@ -2,7 +2,8 @@
 
 // Admins replace a campaign's DM (for example when someone falls ill). The
 // first submit shows which sessions change DM; the second one does it.
-import { startTransition, useActionState, useState } from "react";
+import { useActionState, useState } from "react";
+import { submitWithoutReset } from "../forms";
 import { formatOpenTime } from "@/lib/board/format";
 import { HAND_OVER } from "@/lib/messages";
 import type { TimeFormat } from "@/lib/time/format-pref";
@@ -31,19 +32,13 @@ export function HandOverForm({ campaignId, staff, others, timeFormat }: Props) {
   const to = takers.some((d) => d.id === pickedTo) ? pickedTo : "";
   const nameOf = (id: string) => [...staff, ...others].find((d) => d.id === id)?.name || "this DM";
 
-  function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault(); // no automatic reset, so a refused form keeps its values
-    const data = new FormData(e.currentTarget);
-    startTransition(() => action(data));
-  }
-
   const asked = state !== dismissed ? state?.confirm : undefined;
   if (asked) {
     const fromName = nameOf(asked.from);
     const toName = nameOf(asked.to);
     const title = HAND_OVER.confirm(fromName, toName);
     return (
-      <form action={action} onSubmit={submit} className="stack-form">
+      <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
         <input type="hidden" name="campaign_id" value={campaignId} />
         <input type="hidden" name="from" value={asked.from} />
         <input type="hidden" name="to" value={asked.to} />
@@ -88,7 +83,7 @@ export function HandOverForm({ campaignId, staff, others, timeFormat }: Props) {
   }
 
   return (
-    <form action={action} onSubmit={submit} className="stack-form">
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <p className="muted hint">{HAND_OVER.hint}</p>
       <input type="hidden" name="campaign_id" value={campaignId} />
       {staff.length === 1 ? (

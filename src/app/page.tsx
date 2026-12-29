@@ -8,7 +8,7 @@ import { loadBoard, type BoardSession } from "@/lib/board/data";
 import { panelFor } from "@/lib/board/panel";
 import { loadViewer, type Viewer } from "@/lib/board/viewer";
 import { loadPastSessions, type PastSession } from "@/lib/recaps/data";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 import { PastSessionCard } from "./PastSessionCard";
@@ -59,10 +59,7 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
 
   // Signed in: also load the player's characters and signups, to show a
   // signup form or a cancel button on each card.
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data: auth } = await supabase.auth.getClaims();
-  const userId = typeof auth?.claims?.sub === "string" ? auth.claims.sub : null;
+  const { supabase, userId } = await signedInClient();
   const campaigns = uniqueCampaigns(sessions);
   const selected = campaigns.find((c) => c.id === requested);
   const shown = selected ? sessions.filter((s) => s.campaign_id === selected.id) : sessions;

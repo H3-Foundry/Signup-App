@@ -8,6 +8,7 @@
 // (DM_NOT_ELIGIBLE); a constraint refuses two sessions on one table at once.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { levelField, textField } from "@/lib/form-data";
 import {
   ATTENDANCE,
   CLASH,
@@ -22,7 +23,7 @@ import {
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
 import { recapVersion, sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient, type createClient } from "@/lib/supabase/server";
 
 // Players who'd lose their seat under a lower cap, in their new waitlist order.
 export type SeatMoves = {
@@ -58,26 +59,6 @@ const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 4000;
 const STATUSES = ["draft", "published", "cancelled"] as const;
 
-async function signedInClient() {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  return { supabase, userId: typeof userId === "string" ? userId : null };
-}
-
-function text(formData: FormData, key: string): string {
-  const v = formData.get(key);
-  return typeof v === "string" ? v.trim() : "";
-}
-
-function parseLevel(raw: string): number | null | undefined {
-  if (raw === "") return null;
-  if (!/^\d{1,2}$/.test(raw)) return undefined;
-  const n = Number(raw);
-  return n >= 1 && n <= 20 ? n : undefined;
-}
-
 // "2026-12-20" + 1 day, with no time zone involved.
 function nextDay(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
@@ -106,18 +87,18 @@ type Parsed = {
 };
 
 function parseSession(formData: FormData): Parsed | string {
-  const title = text(formData, "title");
+  const title = textField(formData, "title");
   if (title.length > TITLE_MAX) return SESSION_FORM.titleLength(TITLE_MAX);
 
-  const date = text(formData, "date");
+  const date = textField(formData, "date");
   if (!DATE_RE.test(date)) return SESSION_FORM.pickDate;
-  const startTime = text(formData, "start_time");
-  const endTime = text(formData, "end_time");
+  const startTime = textField(formData, "start_time");
+  const endTime = textField(formData, "end_time");
   if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime)) return SESSION_FORM.pickTimes;
   // Quarter hours only (owner decision), unless the session already had that
   // exact time from before the rule.
   const quarter = (t: string) => ["00", "15", "30", "45"].includes(t.slice(3));
-  const keep = (key: string, t: string) => text(formData, key) === t;
+  const keep = (key: string, t: string) => textField(formData, key) === t;
   if (
     (!quarter(startTime) && !keep("orig_start_time", startTime)) ||
     (!quarter(endTime) && !keep("orig_end_time", endTime))
@@ -127,16 +108,16 @@ function parseSession(formData: FormData): Parsed | string {
   // An end time at or before the start means the session runs past midnight.
   const endDate = endTime <= startTime ? nextDay(date) : date;
 
-  const tableId = text(formData, "table_id");
+  const tableId = textField(formData, "table_id");
   if (!tableId) return SESSION_FORM.pickTable;
 
-  const capRaw = text(formData, "seat_cap");
+  const capRaw = textField(formData, "seat_cap");
   if (!/^\d{1,2}$/.test(capRaw) || Number(capRaw) < 1 || Number(capRaw) > 50) {
     return SESSION_FORM.badCap;
   }
 
-  const minLevel = parseLevel(text(formData, "min_level"));
-  const maxLevel = parseLevel(text(formData, "max_level"));
+  const minLevel = levelField(formData, "min_level");
+  const maxLevel = levelField(formData, "max_level");
   if (minLevel === undefined || maxLevel === undefined) return SESSION_FORM.levelRange;
   if (minLevel !== null && maxLevel !== null && minLevel > maxLevel) return SESSION_FORM.levelOrder;
 
@@ -145,7 +126,7 @@ function parseSession(formData: FormData): Parsed | string {
     typeof rawDescription === "string" ? rawDescription.replace(/\r\n/g, "\n").trim() : "";
   if (description.length > DESCRIPTION_MAX) return SESSION_FORM.descriptionTooLong(DESCRIPTION_MAX);
 
-  const status = text(formData, "status");
+  const status = textField(formData, "status");
   if (!(STATUSES as readonly string[]).includes(status)) return SESSION_FORM.badStatus;
 
   const regulars = parseRegulars(formData);
@@ -154,7 +135,7 @@ function parseSession(formData: FormData): Parsed | string {
   const start = `${date} ${startTime}`;
   // datetime-local gives "2026-12-20T10:01".
   const open = (key: string): string | null | undefined => {
-    const raw = text(formData, key);
+    const raw = textField(formData, key);
     if (raw === "") return null;
     const m = /^(\d{4}-\d{2}-\d{2})T(([01]\d|2[0-3]):[0-5]\d)(:\d{2})?$/.exec(raw);
     return m ? `${m[1]} ${m[2]}` : undefined;
@@ -174,7 +155,7 @@ function parseSession(formData: FormData): Parsed | string {
     fields: {
       title: title || null,
       table_id: tableId,
-      dm_id: text(formData, "dm_id") || null,
+      dm_id: textField(formData, "dm_id") || null,
       seat_cap: Number(capRaw),
       min_level: minLevel,
       max_level: maxLevel,
@@ -219,7 +200,7 @@ export async function createSession(_prev: FormState, formData: FormData): Promi
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
-  const campaignId = text(formData, "campaign_id");
+  const campaignId = textField(formData, "campaign_id");
   const parsed = parseSession(formData);
   if (typeof parsed === "string") return { ok: false, message: parsed };
   const venue = await tableVenue(supabase, parsed.fields.table_id);
@@ -273,7 +254,7 @@ async function untouchedUsualTimes(
   if (!data?.venues) return [];
   const tz = data.venues.timezone;
   const untouched = (key: "general_open_at" | "priority_open_at", custom: boolean) =>
-    !custom && data[key] !== null && text(formData, key) === toLocalInput(data[key], tz);
+    !custom && data[key] !== null && textField(formData, key) === toLocalInput(data[key], tz);
   return [
     ...(untouched("general_open_at", data.general_open_custom) ? (["general_open_at"] as const) : []),
     ...(untouched("priority_open_at", data.priority_open_custom) ? (["priority_open_at"] as const) : []),
@@ -357,7 +338,7 @@ async function saveSession(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
-  const sessionId = text(formData, "session_id");
+  const sessionId = textField(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
 
   // Changed since the page was opened: save nothing.
@@ -368,9 +349,9 @@ async function saveSession(formData: FormData): Promise<FormState> {
     .maybeSingle<SessionDetails & { updated_at: string }>();
   if (readError) return { ok: false, message: `${SESSION_FORM.saveFailed}: ${readError.message}` };
   if (!current) return { ok: false, message: SESSION_FORM.notYours };
-  if (text(formData, "version") !== sessionVersion(current)) {
+  if (textField(formData, "version") !== sessionVersion(current)) {
     // Someone who opened it as cancelled isn't told it was cancelled just now.
-    const cancelled = current.status === "cancelled" && text(formData, "orig_status") !== "cancelled";
+    const cancelled = current.status === "cancelled" && textField(formData, "orig_status") !== "cancelled";
     return {
       ok: false,
       message: cancelled ? SESSION_FORM.cancelledMeanwhile : SESSION_FORM.changed,
@@ -402,7 +383,7 @@ async function saveSession(formData: FormData): Promise<FormState> {
       : { sessions: [], key: "" };
   if (typeof clashes === "string") return { ok: false, message: clashes };
   const confirmKey = `${moving.join(",")}|${clashes.key}`;
-  const confirmed = text(formData, "confirm");
+  const confirmed = textField(formData, "confirm");
   if (confirmKey !== "|" && confirmed !== confirmKey) {
     const movesChanged = confirmed.split("|")[0] !== moving.join(",");
     return {
@@ -512,7 +493,7 @@ async function saveRecap(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
-  const sessionId = text(formData, "session_id");
+  const sessionId = textField(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
   // Keep the DM's line breaks; only trim the ends.
   const raw = formData.get("recap");
@@ -528,7 +509,7 @@ async function saveRecap(formData: FormData): Promise<FormState> {
   if (!current) return { ok: false, message: SESSION_FORM.notYours };
   if (current.status === "cancelled") return { ok: false, message: RECAP.cancelled };
   if (new Date(current.starts_at) > new Date()) return { ok: false, message: RECAP.notStarted };
-  if (text(formData, "version") !== recapVersion(current.recap)) {
+  if (textField(formData, "version") !== recapVersion(current.recap)) {
     return { ok: false, message: RECAP.changed, stale: true };
   }
 
@@ -570,7 +551,7 @@ export async function saveAttendance(_prev: FormState, formData: FormData): Prom
       .map(([k]) => k.slice("mark_".length));
   const came = marked("came");
   const { error } = await supabase.rpc("save_attendance", {
-    p_session_id: text(formData, "session_id"),
+    p_session_id: textField(formData, "session_id"),
     p_came: came,
     p_absent: marked("absent"),
   });

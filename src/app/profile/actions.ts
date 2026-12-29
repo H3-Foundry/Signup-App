@@ -4,24 +4,17 @@
 // called by a direct POST, not only from our forms), but the real guard is
 // row-level security: the queries run as the player, so they can only touch
 // the player's own profile and characters whatever this code does.
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { boardReturnPath } from "@/lib/board/return-to";
 import { DB_COPY, DB_MOVE, DB_SAVE_CHARACTER, DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, signedInClient } from "@/lib/supabase/server";
 import { isTimeFormat } from "@/lib/time/format-pref";
 
 export type FormState = { ok: boolean; message: string } | null;
 
 const NAME_MAX = 64; // matches the length checks on profiles and characters
-
-async function signedInClient() {
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  return { supabase, userId: typeof userId === "string" ? userId : null };
-}
 
 function cleanName(value: FormDataEntryValue | null): string | null {
   if (typeof value !== "string") return null;
@@ -47,6 +40,20 @@ function campaignField(formData: FormData): string | null | undefined {
 
 const NOT_SIGNED_IN: FormState = { ok: false, message: PROFILE.signedOut };
 
+// Changes the player's own profile row (the database allows no other).
+async function updateProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  values: Record<string, string | boolean>,
+): Promise<FormState> {
+  const { data, error } = await supabase.from("profiles").update(values).eq("id", userId).select("id");
+  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
+  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
+
+  refresh();
+  return { ok: true, message: PROFILE.saved };
+}
+
 export async function updateDisplayName(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return NOT_SIGNED_IN;
@@ -54,16 +61,7 @@ export async function updateDisplayName(_prev: FormState, formData: FormData): P
   const name = cleanName(formData.get("display_name"));
   if (!name) return { ok: false, message: PROFILE.nameLength(NAME_MAX) };
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ display_name: name })
-    .eq("id", userId)
-    .select("id");
-  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
-
-  refresh();
-  return { ok: true, message: PROFILE.saved };
+  return updateProfile(supabase, userId, { display_name: name });
 }
 
 // 12-hour or 24-hour times across the site. The database also checks the value.
@@ -74,16 +72,7 @@ export async function updateTimeFormat(_prev: FormState, formData: FormData): Pr
   const value = formData.get("time_format");
   if (!isTimeFormat(value)) return { ok: false, message: PROFILE.pickTimeFormat };
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ time_format: value })
-    .eq("id", userId)
-    .select("id");
-  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
-
-  refresh();
-  return { ok: true, message: PROFILE.saved };
+  return updateProfile(supabase, userId, { time_format: value });
 }
 
 // Which Discord messages to send. An unticked box isn't sent.
@@ -91,26 +80,17 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
   const { supabase, userId } = await signedInClient();
   if (!userId) return NOT_SIGNED_IN;
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({
-      notify_openings: formData.get("notify_openings") === "on",
-      notify_seats: formData.get("notify_seats") === "on",
-      // Only when the form showed these switches (it depends on the role).
-      ...(formData.has("has_reminders") && {
-        notify_reminders: formData.get("notify_reminders") === "on",
-      }),
-      ...(formData.has("has_new_users") && {
-        notify_new_users: formData.get("notify_new_users") === "on",
-      }),
-    })
-    .eq("id", userId)
-    .select("id");
-  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
-
-  refresh();
-  return { ok: true, message: PROFILE.saved };
+  return updateProfile(supabase, userId, {
+    notify_openings: formData.get("notify_openings") === "on",
+    notify_seats: formData.get("notify_seats") === "on",
+    // Only when the form showed these switches (it depends on the role).
+    ...(formData.has("has_reminders") && {
+      notify_reminders: formData.get("notify_reminders") === "on",
+    }),
+    ...(formData.has("has_new_users") && {
+      notify_new_users: formData.get("notify_new_users") === "on",
+    }),
+  });
 }
 
 // Seat me automatically / message me overnight. An unticked box isn't sent.
@@ -118,19 +98,10 @@ export async function updateWaitlistSettings(_prev: FormState, formData: FormDat
   const { supabase, userId } = await signedInClient();
   if (!userId) return NOT_SIGNED_IN;
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({
-      waitlist_auto_seat: formData.get("waitlist_auto_seat") === "on",
-      waitlist_overnight: formData.get("waitlist_overnight") === "on",
-    })
-    .eq("id", userId)
-    .select("id");
-  if (error) return { ok: false, message: `${PROFILE.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: PROFILE.profileMissing };
-
-  refresh();
-  return { ok: true, message: PROFILE.saved };
+  return updateProfile(supabase, userId, {
+    waitlist_auto_seat: formData.get("waitlist_auto_seat") === "on",
+    waitlist_overnight: formData.get("waitlist_overnight") === "on",
+  });
 }
 
 export async function addCharacter(_prev: FormState, formData: FormData): Promise<FormState> {

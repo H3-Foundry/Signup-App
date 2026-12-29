@@ -2,7 +2,8 @@
 
 // Forms for Manage > Bans. Banning and blocking first show which upcoming
 // places the player loses, and need a second click.
-import { startTransition, useActionState, useState } from "react";
+import { useActionState, useState } from "react";
+import { Result, submitWithoutReset } from "../../forms";
 import { formatOpenTime } from "@/lib/board/format";
 import type { LostPlace } from "@/lib/manage/bans";
 import { BANS } from "@/lib/messages";
@@ -12,24 +13,6 @@ import { LimitedTextarea } from "../LimitedTextarea";
 import { banPlayer, blockCharacter, liftBan, unblockCharacter, type BanState } from "./actions";
 
 type Choice = { id: string; label: string };
-
-function Result({ state }: { state: BanState }) {
-  if (!state?.message) return null;
-  return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-    </p>
-  );
-}
-
-// Without React's automatic form reset, so a refused form keeps its values.
-function submitWithoutReset(action: (data: FormData) => void) {
-  return (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    startTransition(() => action(data));
-  };
-}
 
 function Confirm({
   title,
