@@ -460,6 +460,9 @@ export const RECAP = {
   saveFailed: "Couldn't save the recap",
   saved: "Recap saved.",
   cleared: "Recap removed.",
+  changed:
+    "The recap was changed after you opened this page, so nothing was saved. Copy your text first, " +
+    "then reload the page: that shows the current recap and clears what you typed here.",
 };
 
 // ---- DM/admin pages: bans and character blocks ------------------------------------

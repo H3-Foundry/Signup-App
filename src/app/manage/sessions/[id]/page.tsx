@@ -9,6 +9,7 @@ import {
   loadDmOptions,
   loadSession,
   loadTableOptions,
+  recapVersion,
   sessionVersion,
   toLocalInput,
   toLocalParts,
@@ -125,7 +126,12 @@ async function EditSessionContent({ params, searchParams }: Props) {
       {started && session.status !== "cancelled" && (
         <section className="profile-section" aria-labelledby="recap-heading">
           <h2 id="recap-heading">Recap</h2>
-          <RecapForm sessionId={session.id} campaignId={campaign.id} current={session.recap ?? ""} />
+          <RecapForm
+            sessionId={session.id}
+            campaignId={campaign.id}
+            current={session.recap ?? ""}
+            version={recapVersion(session.recap)}
+          />
         </section>
       )}
       <section className="profile-section" aria-labelledby="details-heading">

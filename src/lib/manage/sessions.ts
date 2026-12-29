@@ -156,6 +156,11 @@ export function sessionVersion(s: SessionDetails): string {
   return createHash("sha256").update(JSON.stringify(details)).digest("hex");
 }
 
+// The same for the recap, which has its own form.
+export function recapVersion(recap: string | null): string {
+  return createHash("sha256").update(recap ?? "").digest("hex");
+}
+
 // The opening times a DM set on a session; null for the usual ones, which the
 // database fills in, and on a database without early signup.
 export async function loadOwnOpenTimes(supabase: SupabaseClient, sessionId: string) {

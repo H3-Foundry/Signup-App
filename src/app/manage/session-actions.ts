@@ -20,7 +20,7 @@ import {
 } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
-import { sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
+import { recapVersion, sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 // Players who'd lose their seat under a lower cap, in their new waitlist order.
@@ -429,7 +429,14 @@ async function saveSession(formData: FormData): Promise<FormState> {
 // Write, change or clear (empty) a session's recap. Same managers as the
 // session itself (RLS). Only for sessions that have started and weren't
 // cancelled: the public pages only show recaps of past, not-cancelled sessions.
-export async function updateRecap(_prev: FormState, formData: FormData): Promise<FormState> {
+// Refused if the recap changed since the page was opened.
+export async function updateRecap(prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await saveRecap(formData);
+  // An attempt that saved nothing keeps the version of the last save.
+  return result && { ...result, version: result.version ?? prev?.version };
+}
+
+async function saveRecap(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
@@ -442,25 +449,40 @@ export async function updateRecap(_prev: FormState, formData: FormData): Promise
 
   const { data: current, error: readError } = await supabase
     .from("sessions")
-    .select("starts_at, status")
+    .select("starts_at, status, recap, updated_at")
     .eq("id", sessionId)
-    .maybeSingle<{ starts_at: string; status: string }>();
+    .maybeSingle<{ starts_at: string; status: string; recap: string | null; updated_at: string }>();
   if (readError) return { ok: false, message: `${RECAP.saveFailed}: ${readError.message}` };
   if (!current) return { ok: false, message: SESSION_FORM.notYours };
   if (current.status === "cancelled") return { ok: false, message: RECAP.cancelled };
   if (new Date(current.starts_at) > new Date()) return { ok: false, message: RECAP.notStarted };
+  if (text(formData, "version") !== recapVersion(current.recap)) {
+    return { ok: false, message: RECAP.changed, stale: true };
+  }
 
   // RLS: zero rows updated means this user doesn't manage the session.
   const { data, error } = await supabase
     .from("sessions")
     .update({ recap: recap === "" ? null : recap })
     .eq("id", sessionId)
-    .select("id");
+    // Nobody saved it between the check above and now.
+    .eq("updated_at", current.updated_at)
+    .select("recap")
+    .overrideTypes<{ recap: string | null }[], { merge: false }>();
   if (error) return { ok: false, message: `${RECAP.saveFailed}: ${error.message}` };
-  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+  if (!data?.length) {
+    const { data: after } = await supabase
+      .from("sessions")
+      .select("updated_at")
+      .eq("id", sessionId)
+      .maybeSingle<{ updated_at: string }>();
+    return after && after.updated_at !== current.updated_at
+      ? { ok: false, message: RECAP.changed, stale: true }
+      : { ok: false, message: SESSION_FORM.notYours };
+  }
 
   refresh();
-  return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved };
+  return { ok: true, message: recap === "" ? RECAP.cleared : RECAP.saved, version: recapVersion(data[0].recap) };
 }
 
 // Who came. save_attendance() checks everything (who may save, that the
