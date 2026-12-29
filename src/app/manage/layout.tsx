@@ -1,8 +1,9 @@
 // Shared frame for the Manage area: a row of tabs above each page. The tabs
-// only help admins move between pages; each page and the database still check
+// only help DMs and admins move between pages; each page and the database still check
 // who may do what.
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { bansAvailable } from "@/lib/manage/bans";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { ManageTabLinks } from "./ManageTabLinks";
 
@@ -18,7 +19,8 @@ async function ManageTabs() {
     .select("role")
     .eq("id", userId)
     .maybeSingle<{ role: string }>();
-  return <ManageTabLinks isAdmin={profile?.role === "admin"} />;
+  if (profile?.role !== "admin" && profile?.role !== "dm") return null;
+  return <ManageTabLinks isAdmin={profile.role === "admin"} bans={await bansAvailable(supabase)} />;
 }
 
 export default function ManageLayout({ children }: { children: React.ReactNode }) {

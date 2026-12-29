@@ -19,6 +19,8 @@ export const DB_CLAIM: Record<string, string> = {
   SESSION_NOT_OPEN: "This session isn't open for signups.",
   SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened for you yet.",
   SESSION_STARTED: "This session has already started.",
+  // Banned from this campaign or everywhere. Neutral on purpose (owner decision).
+  SIGNUP_UNAVAILABLE: "Unable to sign up, please contact an admin.",
   CHARACTER_INVALID: "That character isn't one of your active characters.",
   CHARACTER_BLOCKED: "A DM blocked that character, so it can't sign up. Contact the DM.",
   CHARACTER_WRONG_CAMPAIGN:
@@ -390,6 +392,60 @@ export const RECAP = {
   saveFailed: "Couldn't save the recap",
   saved: "Recap saved.",
   cleared: "Recap removed.",
+};
+
+// ---- DM/admin pages: bans and character blocks ------------------------------------
+
+// ban_player(), preview_ban(), lift_ban()
+export const DB_BANS: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  NOT_ALLOWED: "You can only ban players from campaigns you run.",
+  BAN_INVALID: "Pick what the player is banned from.",
+  CANNOT_BAN_SELF: "You can't ban yourself.",
+  PLAYER_NOT_FOUND: "That player no longer exists. Reload the page.",
+  ALREADY_BANNED: "That player already has this ban.",
+  REASON_TOO_LONG: "The reason can be at most 500 characters.",
+  BAN_NOT_FOUND: "That ban was already lifted. Reload the page.",
+};
+
+// set_character_dm_block(), preview_character_block()
+export const DB_BLOCK: Record<string, string> = {
+  NOT_ALLOWED: "You can only block characters in campaigns you run.",
+  CHARACTER_NOT_FOUND: "That character no longer exists. Reload the page.",
+};
+
+export const BANS = {
+  signedOut: "You're signed out. Sign in again.",
+  unavailable: "Bans aren't available on this site yet.",
+  reasonMax: 500,
+  everywhere: "Everywhere",
+  allMine: "All campaigns I run",
+  allOf: (dm: string | null) => (dm ? `All campaigns ${dm} runs` : "All of a DM's campaigns"),
+  noBans: "Nobody is banned.",
+  noBlocks: "No characters are blocked.",
+  nobodyToBan: "Nobody has signed up or added a character in your campaigns yet.",
+  nothingToBlock: "There are no characters to block in your campaigns.",
+  reasonOwn: "Only you and admins see this.",
+  reasonGlobal: "Only admins see this.",
+  pickPlayer: "Pick a player.",
+  pickCoverage: "Pick what the player is banned from.",
+  pickCharacter: "Pick a character.",
+  confirmBan: (name: string, where: string) => `Ban ${name}? Banned from: ${where}.`,
+  confirmBlock: (name: string) => `Block ${name}?`,
+  losesPlaces: "They lose their place in these games and get a Discord message about it:",
+  losesNothing: "They have no upcoming games to lose.",
+  confirmLift: (name: string) => `Lift this ban on ${name}? They don't get back places they lost.`,
+  confirmUnblock: (name: string) => `Unblock ${name}? The character doesn't get back places it lost.`,
+  banned: (name: string, places: number) =>
+    places === 0
+      ? `${name} is banned.`
+      : `${name} is banned and lost ${places === 1 ? "1 place" : `${places} places`} in upcoming games.`,
+  blocked: (name: string) => `${name} is blocked.`,
+  previewFailed: "Couldn't check their upcoming games",
+  banFailed: "Couldn't ban the player",
+  liftFailed: "Couldn't lift the ban",
+  blockFailed: "Couldn't block the character",
+  unblockFailed: "Couldn't unblock the character",
 };
 
 // ---- DM/admin pages: roles and co-DMs -------------------------------------------
