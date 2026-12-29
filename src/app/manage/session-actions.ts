@@ -20,7 +20,7 @@ import {
 } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
-import { toLocalInput } from "@/lib/manage/sessions";
+import { sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
 import { createClient } from "@/lib/supabase/server";
 
 // Players who'd lose their seat under a lower cap, in their new waitlist order.
@@ -30,7 +30,15 @@ export type SeatMoves = {
   players: { signupId: string; name: string; character: string }[];
 };
 // moves: the DM has to confirm these before anything is saved.
-export type FormState = { ok: boolean; message: string; moves?: SeatMoves } | null;
+// version: the details as last saved from this form (see sessionVersion()).
+// stale: refused because the session changed since the page was opened.
+export type FormState = {
+  ok: boolean;
+  message: string;
+  moves?: SeatMoves;
+  version?: string;
+  stale?: boolean;
+} | null;
 
 const TITLE_MAX = 120;
 const DESCRIPTION_MAX = 4000;
@@ -282,12 +290,37 @@ async function seatMoves(
   return rows.map((r) => ({ signupId: r.signup_id, name: r.player_name, character: r.character_name }));
 }
 
-export async function updateSession(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function updateSession(prev: FormState, formData: FormData): Promise<FormState> {
+  const result = await saveSession(formData);
+  // An attempt that saved nothing keeps the version of the last save.
+  return result && { ...result, version: result.version ?? prev?.version };
+}
+
+async function saveSession(formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
 
   const sessionId = text(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
+
+  // Changed since the page was opened: save nothing.
+  const { data: current, error: readError } = await supabase
+    .from("sessions")
+    .select("*")
+    .eq("id", sessionId)
+    .maybeSingle<SessionDetails & { updated_at: string }>();
+  if (readError) return { ok: false, message: `${SESSION_FORM.saveFailed}: ${readError.message}` };
+  if (!current) return { ok: false, message: SESSION_FORM.notYours };
+  if (text(formData, "version") !== sessionVersion(current)) {
+    // Someone who opened it as cancelled isn't told it was cancelled just now.
+    const cancelled = current.status === "cancelled" && text(formData, "orig_status") !== "cancelled";
+    return {
+      ok: false,
+      message: cancelled ? SESSION_FORM.cancelledMeanwhile : SESSION_FORM.changed,
+      stale: true,
+    };
+  }
+
   // A usual opening time the DM didn't touch isn't theirs to validate or save:
   // the database moves it along if the date changes.
   const usual = await untouchedUsualTimes(supabase, sessionId, formData);
@@ -341,9 +374,23 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
       }),
     })
     .eq("id", sessionId)
-    .select("id");
+    // Nobody saved it between the check above and now.
+    .eq("updated_at", current.updated_at)
+    .select("*")
+    .overrideTypes<(SessionDetails & { updated_at: string })[], { merge: false }>();
   if (error) return { ok: false, message: dbError(error, SESSION_FORM.saveFailed) };
-  if (!data?.length) return { ok: false, message: SESSION_FORM.notYours };
+  if (!data?.length) {
+    const { data: after } = await supabase
+      .from("sessions")
+      .select("updated_at")
+      .eq("id", sessionId)
+      .maybeSingle<{ updated_at: string }>();
+    return after && after.updated_at !== current.updated_at
+      ? { ok: false, message: SESSION_FORM.changed, stale: true }
+      : { ok: false, message: SESSION_FORM.notYours };
+  }
+  const saved = data[0];
+  const version = sessionVersion(saved);
 
   if (moving.length > 0) {
     const { error: capError } = await supabase.rpc("lower_seat_cap", {
@@ -354,20 +401,29 @@ export async function updateSession(_prev: FormState, formData: FormData): Promi
     if (capError?.message.includes("MOVES_CHANGED")) {
       const now = await seatMoves(supabase, sessionId, cap);
       refresh();
-      if (typeof now === "string") return { ok: false, message: now };
-      if (now.length === 0) return { ok: false, message: LOWER_CAP.changedFits };
-      return { ok: false, message: LOWER_CAP.changed, moves: { cap, players: now, restSaved: true } };
+      if (typeof now === "string") return { ok: false, message: now, version };
+      if (now.length === 0) return { ok: false, message: LOWER_CAP.changedFits, version };
+      return {
+        ok: false,
+        message: LOWER_CAP.changed,
+        moves: { cap, players: now, restSaved: true },
+        version,
+      };
     }
     refresh();
     if (capError) {
       const why = dbMessage(DB_LOWER_CAP, capError.message, SESSION_FORM.saveFailed);
-      return { ok: false, message: `${LOWER_CAP.failed}. ${why}` };
+      return { ok: false, message: `${LOWER_CAP.failed}. ${why}`, version };
     }
-    return { ok: true, message: LOWER_CAP.done(moving.length) };
+    return {
+      ok: true,
+      message: LOWER_CAP.done(moving.length),
+      version: sessionVersion({ ...saved, seat_cap: cap }),
+    };
   }
 
   refresh();
-  return { ok: true, message: SESSION_FORM.saved };
+  return { ok: true, message: SESSION_FORM.saved, version };
 }
 
 // Write, change or clear (empty) a session's recap. Same managers as the

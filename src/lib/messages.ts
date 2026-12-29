@@ -333,6 +333,10 @@ export const DB_SESSION: Record<string, string> = {
     "More players are already confirmed than that seat cap allows. Raise the cap, or ask " +
     "players to cancel first.",
   DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
+  SESSION_HAS_PLAYERS:
+    "Players are signed up or on the waitlist, so this session can't go back to draft: they would " +
+    "keep a place they can no longer see. If it can't go ahead as planned, set it to Cancelled " +
+    "instead. The campaign's DMs can then create a new session with the same details from this page.",
   OPEN_TIME_AFTER_START:
     "The usual signup time falls after this session starts. Set the signup open times for " +
     "this session yourself.",
@@ -394,6 +398,21 @@ export const SESSION_FORM = {
   createFailed: "Couldn't create the session",
   saveFailed: "Couldn't save the session",
   saved: "Saved.",
+  // Someone else (or the same DM on another device) saved it in the meantime.
+  changed:
+    "This session was changed after you opened this page, so nothing was saved. Reload the page to " +
+    "see how it is now, then make your change again.",
+  cancelledMeanwhile:
+    "This session was cancelled after you opened this page, so nothing was saved. Reload the page to " +
+    "see how it is now.",
+  reload: "Reload the page",
+  // A cancelled session's page, and the new session made from it.
+  copyHint: "This session is cancelled. You can create a new one with the same details.",
+  copyButton: "New session with these details",
+  copied: (title: string, datePassed: boolean) =>
+    `The details are copied from the cancelled session "${title}". ` +
+    (datePassed ? "Its date has passed, so pick a new one. " : "Change what you need. ") +
+    "Players aren't copied: they sign up again.",
 };
 
 // ---- DM/admin pages: attendance and the regulars rule ------------------------------

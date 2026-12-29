@@ -2,7 +2,9 @@
 // signed-in user, so row-level security decides which sessions (drafts
 // included) and signups they can see: admins see all, campaign DMs their
 // campaigns', a fill-in DM the sessions they're named on.
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { RegularRule } from "./regulars";
 
 export type SessionStatus = "draft" | "published" | "cancelled";
 
@@ -110,6 +112,67 @@ export async function loadSession(supabase: SupabaseClient, id: string) {
   if (!data) return null;
   const counts = await confirmedCounts(supabase, [data.id]);
   return toManaged(data, counts);
+}
+
+// ---- has it changed since the page was opened? -------------------------------
+// The edit form writes every field, so saving an old page would undo what
+// someone else changed since. The form carries a fingerprint of the details it
+// was opened with, and the save is refused if they're different by then. Only
+// the form's own fields count: a recap, attendance or a signup doesn't.
+export type SessionDetails = Pick<
+  ManagedSession,
+  | "title"
+  | "table_id"
+  | "dm_id"
+  | "starts_at"
+  | "ends_at"
+  | "seat_cap"
+  | "min_level"
+  | "max_level"
+  | "description"
+  | "status"
+  | "priority_open_at"
+  | "general_open_at"
+> &
+  Partial<RegularRule>; // missing on a database without the regulars rule
+
+export function sessionVersion(s: SessionDetails): string {
+  const details = [
+    s.title,
+    s.table_id,
+    s.dm_id,
+    Date.parse(s.starts_at),
+    Date.parse(s.ends_at),
+    s.seat_cap,
+    s.min_level,
+    s.max_level,
+    s.description,
+    s.status,
+    s.priority_open_at && Date.parse(s.priority_open_at),
+    s.general_open_at && Date.parse(s.general_open_at),
+    s.regular_n ?? null,
+    s.regular_m ?? null,
+  ];
+  return createHash("sha256").update(JSON.stringify(details)).digest("hex");
+}
+
+// The opening times a DM set on a session; null for the usual ones, which the
+// database fills in, and on a database without early signup.
+export async function loadOwnOpenTimes(supabase: SupabaseClient, sessionId: string) {
+  const { data } = await supabase
+    .from("sessions")
+    .select("general_open_at, priority_open_at, general_open_custom, priority_open_custom")
+    .eq("id", sessionId)
+    .maybeSingle<{
+      general_open_at: string | null;
+      priority_open_at: string | null;
+      general_open_custom: boolean;
+      priority_open_custom: boolean;
+    }>();
+  return {
+    general: data?.general_open_custom ? data.general_open_at : null,
+    priority: data?.priority_open_custom ? data.priority_open_at : null,
+  };
 }
 
 type TableRow = {

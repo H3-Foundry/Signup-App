@@ -9,7 +9,7 @@ import { startTransition, useActionState, useState } from "react";
 import { SaveButton } from "./FormButtons";
 import { RegularsFields } from "./RegularsFields";
 import { DEFAULT_RULE, type RegularRule } from "@/lib/manage/regulars";
-import { LOWER_CAP, REGULARS } from "@/lib/messages";
+import { LOWER_CAP, REGULARS, SESSION_FORM } from "@/lib/messages";
 import { createSession, updateSession, type FormState, type SeatMoves } from "./session-actions";
 import type { DmOption, TableOption } from "@/lib/manage/sessions";
 
@@ -32,9 +32,16 @@ export type SessionFormValues = {
 function Result({ state }: { state: FormState }) {
   if (!state?.message) return null;
   return (
-    <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
-      {state.message}
-    </p>
+    <>
+      <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
+        {state.message}
+      </p>
+      {state.stale && (
+        <button type="button" className="btn btn-secondary" onClick={() => window.location.reload()}>
+          {SESSION_FORM.reload}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -135,6 +142,8 @@ export function SessionForm({
   campaignName,
   campaignId = null,
   sessionId = null,
+  version = "",
+  copied = false,
   canChangeDm = true,
   openDefaultHint = null,
   timeFormat,
@@ -148,6 +157,10 @@ export function SessionForm({
   // Exactly one of these: campaignId to create, sessionId to edit.
   campaignId?: string | null;
   sessionId?: string | null;
+  // Editing: sessionVersion() of the details shown here.
+  version?: string;
+  // Creating: filled in from a cancelled session.
+  copied?: boolean;
   // A fill-in DM can edit the session but not hand it to someone else.
   canChangeDm?: boolean;
   // What the database fills in when the opening times are left empty.
@@ -163,6 +176,9 @@ export function SessionForm({
   const [state, action, pending] = useActionState(sessionId ? updateSession : createSession, null);
   // The answer the DM went back from, so its question stays closed.
   const [dismissed, setDismissed] = useState<FormState>(null);
+  // The details this form was opened with. The page can load again underneath
+  // it, for example after saving the recap, without filling in the form again.
+  const [opened] = useState({ version, status: values.status });
   const moves = state !== dismissed && state?.moves?.players.length ? state.moves : null;
   const currentDm = dms.find((d) => d.id === values.dm_id);
 
@@ -172,6 +188,8 @@ export function SessionForm({
     <form
       action={action}
       className="stack-form"
+      // A reload shows what's saved: some browsers put old input back.
+      autoComplete="off"
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -185,6 +203,8 @@ export function SessionForm({
       {sessionId && (
         <>
           <input type="hidden" name="session_id" value={sessionId} />
+          <input type="hidden" name="version" value={state?.version ?? opened.version} />
+          <input type="hidden" name="orig_status" value={opened.status} />
           <input type="hidden" name="orig_start_time" value={values.start_time} />
           <input type="hidden" name="orig_end_time" value={values.end_time} />
         </>
@@ -249,7 +269,7 @@ export function SessionForm({
         <legend>Character level (optional)</legend>
         <p className="muted hint" id="level_hint">
           Shown to players; not checked at signup.
-          {!sessionId && " Filled in from this campaign's last session that took place (or its starting level)."}
+          {!sessionId && !copied && " Filled in from this campaign's last session that took place (or its starting level)."}
         </p>
         <div className="inline-field">
           <LevelInput name="min_level" label="From" value={values.min_level} />

@@ -9,6 +9,7 @@ import {
   loadDmOptions,
   loadSession,
   loadTableOptions,
+  sessionVersion,
   toLocalInput,
   toLocalParts,
 } from "@/lib/manage/sessions";
@@ -101,6 +102,16 @@ async function EditSessionContent({ params, searchParams }: Props) {
           or cancel.
         </p>
       )}
+      {session.status === "cancelled" && runsCampaign && (
+        <div className="return-note">
+          <p>{SESSION_FORM.copyHint}</p>
+          <p>
+            <Link className="btn" href={`/manage/campaigns/${campaign.id}/sessions/new?from=${session.id}`}>
+              {SESSION_FORM.copyButton}
+            </Link>
+          </p>
+        </div>
+      )}
       {ended && <p className="muted">This session has ended.</p>}
       {/* Null before the session starts, and on a database without attendance. */}
       {attendance && (
@@ -121,6 +132,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
         <h2 id="details-heading">Session details</h2>
         <SessionForm
           sessionId={session.id}
+          version={sessionVersion({ ...session, ...rule })}
           campaignName={campaign.name}
           tables={tables}
           dms={dms}
