@@ -107,6 +107,15 @@ perform pg_temp.t('3''s message is dropped', 'postgres', msgs, '1:moved 2:moved'
 perform pg_temp.t('3 waits again', u||3, 'select status::text from public.join_waitlist('''||s||'a'', '''||h||'3'')', 'waitlist');
 execute sent;
 
+-- ---- a lower seat cap saved together with a new time
+update public.sessions set starts_at = '2031-09-08 18:30 America/Chicago' where id = (s||'a')::uuid;
+perform pg_temp.t('5 lowers the cap to 1', u||5, 'select public.lower_seat_cap('''||s||'a'', 1, array(select signup_id from public.preview_lower_seat_cap('''||s||'a'', 1)))::text', '1');
+perform pg_temp.t('whoever lost their seat isn''t told they have it', 'postgres', 'select string_agg((m.body like ''%You still have your seat%'')::text, '','') from public.discord_messages m join public.signups su on su.player_id = m.profile_id and su.session_id = '''||s||'a'' and su.status = ''waitlist'' and su.confirmed_at is not null where m.kind = ''session_moved'' and m.state = ''pending''', 'false');
+perform pg_temp.t('...but still gets the new time', 'postgres', msgs, '1:moved 2:moved 3:moved');
+update public.sessions set starts_at = '2031-09-08 18:15 America/Chicago', seat_cap = 2 where id = (s||'a')::uuid;
+update public.signups set status = 'confirmed', waitlist_rank = null where session_id = (s||'a')::uuid and status = 'waitlist' and confirmed_at is not null;
+execute sent;
+
 -- ---- cancelled and back on
 update public.sessions set status = 'cancelled' where id = (s||'a')::uuid;
 perform pg_temp.t('all three', 'postgres', msgs, '1:cancelled 2:cancelled 3:cancelled');

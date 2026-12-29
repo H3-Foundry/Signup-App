@@ -182,25 +182,31 @@ create trigger a_tell_schedule_change
         or old.ends_at is distinct from new.ends_at)
   execute function private.tell_schedule_change();
 
--- Gave up their place before the message went out: they don't need it.
-create function private.drop_schedule_message()
+-- Gave up their place before the message went out: they don't need it. Moved to
+-- the waitlist (a lower seat cap, often saved together with the new time): it
+-- must not say they still have their seat. Another message explains the move.
+create function private.fix_schedule_message()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
 begin
-  update public.discord_messages m set state = 'expired'
+  update public.discord_messages m
+  set state = case when new.status = 'cancelled' then 'expired' else m.state end,
+      body  = case when new.status = 'cancelled' then m.body
+                   else regexp_replace(m.body, '^You still have your seat\.[^\n]*\n', '', 'n') end
   from private.schedule_notices n
   where n.signup_id = new.id and m.id = n.message_id and m.state = 'pending' and m.attempts = 0;
   return null;
 end;
 $$;
-create trigger drop_schedule_message
+create trigger fix_schedule_message
   after update of status on public.signups
   for each row
-  when (new.status = 'cancelled' and old.status <> 'cancelled')
-  execute function private.drop_schedule_message();
+  when ((new.status = 'cancelled' and old.status <> 'cancelled')
+        or (new.status = 'waitlist' and old.status = 'confirmed'))
+  execute function private.fix_schedule_message();
 
 -- ---- 3. The DM's warning ----------------------------------------------------------------
 -- Players with a seat here who also have one in another published game at the
@@ -238,4 +244,4 @@ $$;
 revoke execute on function public.preview_session_clashes(uuid, timestamptz, timestamptz) from public, anon;
 grant  execute on function public.preview_session_clashes(uuid, timestamptz, timestamptz) to authenticated;
 revoke execute on function private.game_time(timestamptz, timestamptz, text),
-  private.tell_schedule_change(), private.drop_schedule_message() from public, anon, authenticated;
+  private.tell_schedule_change(), private.fix_schedule_message() from public, anon, authenticated;
