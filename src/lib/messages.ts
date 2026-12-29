@@ -477,6 +477,38 @@ export const CO_DM = {
   removeFailed: "Couldn't remove the DM",
   added: "DM added.",
   removed: "DM removed.",
+  // Someone set back to player has no DM powers here any more.
+  staffName: (name: string | null, role: string) =>
+    name === null ? "Someone who no longer has the DM role" : role === "player" ? `${name} (player)` : name,
+};
+
+export const DB_HAND_OVER: Record<string, string> = {
+  NOT_ALLOWED: "Only admins can hand over a campaign.",
+  CAMPAIGN_NOT_FOUND: "That campaign no longer exists.",
+  SAME_DM: "Pick two different people.",
+  NOT_A_CAMPAIGN_DM: "The person handing over isn't one of this campaign's DMs any more. Reload the page.",
+  DM_NOT_ELIGIBLE: "The new DM needs the DM role first. Change it on the Users tab.",
+};
+
+export const HAND_OVER = {
+  hint:
+    "Replaces a DM of this campaign, also on their sessions here that haven't started. " +
+    "Only people with the DM role can take over.",
+  pickFrom: "Pick the DM who's handing over.",
+  pickTo: "Pick the new DM.",
+  confirm: (from: string, to: string) => `Hand over from ${from} to ${to}?`,
+  leaves: (from: string) => `${from} will no longer be a DM of this campaign.`,
+  moves: (to: string) => `${to} becomes the DM of these sessions:`,
+  movesNone: (from: string) => `${from} has no upcoming sessions here to pass on.`,
+  statusNote: { draft: "draft", cancelled: "cancelled" } as Record<string, string>,
+  place: (to: string, place: string) =>
+    place === "waitlist" ? `${to} is on its waitlist as a player` : `${to} has a seat in it as a player`,
+  keepsPlace: "Their place as a player stays until they cancel it.",
+  previewFailed: "Couldn't check the sessions",
+  failed: "Couldn't hand over the campaign",
+  done: (to: string, sessions: number) =>
+    `${to} has taken over` +
+    (sessions === 0 ? "." : `, including ${sessions === 1 ? "1 session" : `${sessions} sessions`}.`),
 };
 
 // ---- Admin: venues and tables ---------------------------------------------------

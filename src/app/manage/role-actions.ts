@@ -2,10 +2,10 @@
 
 // Role changes (admins) and co-DM changes (a campaign's DMs and admins). Each
 // goes through one database function that checks who may do it: set_role(),
-// add_campaign_dm(), remove_campaign_dm(). This code only turns their refusal
+// add_campaign_dm(), remove_campaign_dm(), hand_over_campaign(). This code only turns their refusal
 // codes into sentences.
 import { refresh } from "next/cache";
-import { CO_DM, DB_CO_DM, DB_ROLES, ROLES, dbMessage } from "@/lib/messages";
+import { CO_DM, DB_CO_DM, DB_HAND_OVER, DB_ROLES, HAND_OVER, ROLES, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 
 export type FormState = { ok: boolean; message: string } | null;
@@ -74,4 +74,43 @@ export async function removeCoDm(_prev: FormState, formData: FormData): Promise<
   if (error) return { ok: false, message: dbMessage(DB_CO_DM, error.message, CO_DM.removeFailed) };
   refresh();
   return { ok: true, message: CO_DM.removed };
+}
+
+export type HandOverSession = {
+  title: string;
+  starts_at: string;
+  venue_timezone: string;
+  session_status: string;
+  new_dm_place: "confirmed" | "waitlist" | null;
+};
+
+export type HandOverState = {
+  ok: boolean;
+  message?: string;
+  // What was asked for, waiting for a yes.
+  confirm?: { from: string; to: string; sessions: HandOverSession[] };
+} | null;
+
+// Asks twice: the first submit only looks up which sessions would change DM.
+export async function handOver(_prev: HandOverState, formData: FormData): Promise<HandOverState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: ROLES.signedOut };
+  const campaignId = field(formData, "campaign_id");
+  const from = field(formData, "from");
+  const to = field(formData, "to");
+  if (!UUID_RE.test(campaignId)) return { ok: false, message: DB_HAND_OVER.CAMPAIGN_NOT_FOUND };
+  if (!UUID_RE.test(from)) return { ok: false, message: HAND_OVER.pickFrom };
+  if (!UUID_RE.test(to)) return { ok: false, message: HAND_OVER.pickTo };
+  const args = { p_campaign_id: campaignId, p_from: from, p_to: to };
+
+  if (field(formData, "confirmed") !== "yes") {
+    const { data, error } = await supabase.rpc("preview_hand_over", args);
+    if (error) return { ok: false, message: dbMessage(DB_HAND_OVER, error.message, HAND_OVER.previewFailed) };
+    return { ok: true, confirm: { from, to, sessions: (data ?? []) as HandOverSession[] } };
+  }
+
+  const { data, error } = await supabase.rpc("hand_over_campaign", args);
+  if (error) return { ok: false, message: dbMessage(DB_HAND_OVER, error.message, HAND_OVER.failed) };
+  refresh();
+  return { ok: true, message: HAND_OVER.done(field(formData, "to_name") || "The new DM", Number(data ?? 0)) };
 }

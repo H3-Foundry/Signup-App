@@ -11,8 +11,9 @@ import {
   loadFormOptions,
 } from "@/lib/manage/data";
 import { loadCampaignSessions } from "@/lib/manage/sessions";
-import { MANAGE } from "@/lib/messages";
+import { CO_DM, MANAGE } from "@/lib/messages";
 import { CampaignForm } from "../../CampaignForm";
+import { HandOverForm } from "../../HandOverForm";
 import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
 import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
@@ -91,7 +92,7 @@ async function EditCampaignContent({ params, searchParams }: Props) {
             {dms.staff.map((d) => (
               <li key={d.id}>
                 <span>
-                  {d.name ?? "Someone who no longer has the DM role"}
+                  {CO_DM.staffName(d.name, d.role)}
                   {d.id === manager.userId && " (you)"}
                 </span>
                 <RemoveCoDmForm
@@ -104,6 +105,22 @@ async function EditCampaignContent({ params, searchParams }: Props) {
           </ul>
         )}
         <AddCoDmForm campaignId={campaign.id} candidates={dms.candidates} />
+        {manager.role === "admin" && dms.canHandOver && dms.staff.length > 0 && (
+          <>
+            <h3>Hand over campaign</h3>
+            <HandOverForm
+              campaignId={campaign.id}
+              staff={dms.staff.map((d) => ({
+                id: d.id,
+                name: d.name ?? "",
+                label: CO_DM.staffName(d.name, d.role),
+                canTakeOver: d.role !== "player",
+              }))}
+              others={dms.candidates.map((d) => ({ id: d.id, name: d.display_name }))}
+              timeFormat={manager.timeFormat}
+            />
+          </>
+        )}
       </section>
       <section className="profile-section">
         <h2>Campaign settings</h2>
