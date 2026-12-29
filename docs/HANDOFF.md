@@ -114,7 +114,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - DM/admin pages: create and edit campaigns and sessions (seat cap, times, venue, table, title, level, description). DMs edit only their own campaigns' sessions; admins edit everything.
 - Public session board: cards with campaign, title, date and time, table, DM, venue, level, seats taken out of the cap, a full/seats-left indicator, description and roster. Filter by campaign.
 - Logged-in signup: pick a session, **pick from saved active characters** (or create a new one inline), add an optional note to the DM, claim a seat through the atomic function.
-- Full session: a clear message offering another session at an overlapping time, if one has seats. (The waitlist itself is phase 2.)
+- Full session: a clear message offering another session at an overlapping time, if one has seats. (The waitlist itself is phase 2.) **Offering another session wasn't built;** see "To evaluate" in section 7.
 - Players can cancel their own signup.
 - Profile page: display name, characters (add, rename, activate, deactivate).
 
@@ -157,6 +157,11 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - Month view colored by campaign, a list view on phones, filters, DMs click a day to create a session, and a calendar subscribe link (an iCal feed).
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
+
+**To evaluate in a later phase: suggesting another session when one is full** (owner, 2026-12-29). Decide with the owner whether to build it at all, now that full sessions have a waitlist.
+- Idea from phase 1: a player at a full session sees other sessions at an overlapping time that still have seats.
+- Its database function, `open_overlapping_sessions()`, was never used and was removed in `20261230060000`. The original is in `20261217214759_phase1_schema.sql`.
+- Don't restore it as it was. It ignored later rules: characters sign up only for their own campaign's sessions, bans, and signup opening times. A new version should list only sessions the player can join.
 
 **Final clean-up** (owner, 2026-12-29; once the planned features are built). No change to what people see.
 - Split up the long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`). Each is one long function, so a small change means copying all of it into a new migration.
