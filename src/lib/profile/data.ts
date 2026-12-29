@@ -1,11 +1,27 @@
 // Reads for the profile page. Every query runs as the signed-in player, so
 // row-level security limits them to the player's own profile and characters.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_TIME_FORMAT, isTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 
 export type Profile = {
   display_name: string;
   discord_username: string | null;
   role: "player" | "dm" | "admin";
+  time_format: TimeFormat;
+  // Null when this database doesn't have the settings yet: the page then
+  // leaves them out.
+  waitlist: WaitlistSettings | null;
+  messages: MessageSettings | null;
+};
+
+export type WaitlistSettings = { waitlist_auto_seat: boolean; waitlist_overnight: boolean };
+
+export type MessageSettings = {
+  notify_openings: boolean;
+  notify_seats: boolean;
+  // Null = don't show the switch.
+  notify_reminders: boolean | null; // DMs and admins
+  notify_new_users: boolean | null; // admins
 };
 
 export type Character = {
@@ -29,14 +45,38 @@ export type CampaignOption = {
   allows_signups: boolean;
 };
 
-export async function loadProfile(supabase: SupabaseClient, userId: string) {
-  const { data, error } = await supabase
+type ProfileRow = Pick<Profile, "display_name" | "discord_username" | "role"> & { time_format: string } &
+  Partial<WaitlistSettings & MessageSettings>;
+
+// The player's whole row in one read. "*" and not a list of columns, because a
+// database without the newest settings refuses a list that names them.
+export async function loadProfile(supabase: SupabaseClient, userId: string): Promise<Profile | null> {
+  const { data: p, error } = await supabase
     .from("profiles")
-    .select("display_name, discord_username, role")
+    .select("*")
     .eq("id", userId)
-    .maybeSingle<Profile>();
+    .maybeSingle<ProfileRow>();
   if (error) throw new Error(`Couldn't load your profile: ${error.message}`);
-  return data;
+  if (!p) return null;
+  return {
+    display_name: p.display_name,
+    discord_username: p.discord_username,
+    role: p.role,
+    time_format: isTimeFormat(p.time_format) ? p.time_format : DEFAULT_TIME_FORMAT,
+    waitlist:
+      p.waitlist_auto_seat === undefined || p.waitlist_overnight === undefined
+        ? null
+        : { waitlist_auto_seat: p.waitlist_auto_seat, waitlist_overnight: p.waitlist_overnight },
+    messages:
+      p.notify_openings === undefined || p.notify_seats === undefined
+        ? null
+        : {
+            notify_openings: p.notify_openings,
+            notify_seats: p.notify_seats,
+            notify_reminders: p.role === "player" ? null : (p.notify_reminders ?? null),
+            notify_new_users: p.role === "admin" ? (p.notify_new_users ?? null) : null,
+          },
+  };
 }
 
 // character_summary is security_invoker, so RLS on characters applies. DMs and
@@ -100,71 +140,6 @@ export async function loadCampaignOptions(supabase: SupabaseClient): Promise<Cam
     status_label: c.campaign_statuses?.label ?? "Unknown",
     allows_signups: c.campaign_statuses?.allows_signups ?? false,
   }));
-}
-
-export type WaitlistSettings = { waitlist_auto_seat: boolean; waitlist_overnight: boolean };
-
-// Null when this database doesn't have the settings yet (the page then leaves
-// the form out) or they can't be read.
-export async function loadWaitlistSettings(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<WaitlistSettings | null> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("waitlist_auto_seat, waitlist_overnight")
-    .eq("id", userId)
-    .maybeSingle<WaitlistSettings>();
-  if (error) {
-    console.error("waitlist settings:", error.message);
-    return null;
-  }
-  return data;
-}
-
-export type MessageSettings = {
-  notify_openings: boolean;
-  notify_seats: boolean;
-  // Null = don't show the switch.
-  notify_reminders: boolean | null; // DMs and admins
-  notify_new_users: boolean | null; // admins
-};
-type DmSwitch = "notify_reminders" | "notify_new_users";
-
-// Null when this database doesn't have the switches yet, like the above.
-export async function loadMessageSettings(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<Omit<MessageSettings, DmSwitch> | null> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("notify_openings, notify_seats")
-    .eq("id", userId)
-    .maybeSingle<Omit<MessageSettings, DmSwitch>>();
-  if (error) {
-    console.error("message settings:", error.message);
-    return null;
-  }
-  return data;
-}
-
-// The switches only some roles have. Each is read on its own, so a database
-// without it still shows the others. Null = not there yet.
-export async function loadDmSwitch(
-  supabase: SupabaseClient,
-  userId: string,
-  column: DmSwitch,
-): Promise<boolean | null> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(column)
-    .eq("id", userId)
-    .maybeSingle<{ [key in DmSwitch]?: boolean }>();
-  if (error) {
-    console.error(`${column}:`, error.message);
-    return null;
-  }
-  return data?.[column] ?? null;
 }
 
 export type TestMessage = { state: "pending" | "sending" | "sent" | "failed" | "expired"; last_error: string | null };

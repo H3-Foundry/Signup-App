@@ -6,13 +6,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
-import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMovableCharacters, loadMessageSettings, loadDmSwitch, loadProfile, loadWaitlistSettings } from "@/lib/profile/data";
+import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMovableCharacters, loadProfile } from "@/lib/profile/data";
 import { signOut } from "./actions";
 import { nextCopyName } from "@/lib/profile/copy-name";
-import { loadTimeFormat } from "@/lib/time/format-pref";
 import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
 import { PageMain } from "../PageMain";
 
@@ -39,32 +38,29 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
     );
   }
 
-  const supabase = await createClient();
-  // getClaims() verifies the token. Never trust getSession() on the server.
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  const { supabase, userId } = await signedInClient();
 
   if (!userId) {
+    // Come back with the same campaign and session after signing in.
+    const query = new URLSearchParams();
+    if (defaultCampaignId) query.set("campaign", defaultCampaignId);
+    if (isSessionId(params.from)) query.set("from", params.from);
+    const next = query.size > 0 ? `/profile?${query}` : "/profile";
     return (
       <>
         <p>Sign in to manage your profile and characters.</p>
         <p>
-          <Link href="/login" className="btn">Sign in with Discord</Link>
+          <Link href={`/login?next=${encodeURIComponent(next)}`} className="btn">Sign in with Discord</Link>
         </p>
       </>
     );
   }
 
-  const [profile, characters, campaigns, timeFormat, lastTest, waitlistSettings, messageSettings, reminders, newUsers, movable] = await Promise.all([
+  const [profile, characters, campaigns, lastTest, movable] = await Promise.all([
     loadProfile(supabase, userId),
     loadCharacters(supabase, userId),
     loadCampaignOptions(supabase),
-    loadTimeFormat(supabase, userId),
     loadLatestTestMessage(supabase, userId),
-    loadWaitlistSettings(supabase, userId),
-    loadMessageSettings(supabase, userId),
-    loadDmSwitch(supabase, userId, "notify_reminders"),
-    loadDmSwitch(supabase, userId, "notify_new_users"),
     loadMovableCharacters(supabase),
   ]);
 
@@ -91,7 +87,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
       )}
       <section className="profile-section">
         <DisplayNameForm current={profile.display_name} />
-        <TimeFormatForm current={timeFormat} />
+        <TimeFormatForm current={profile.time_format} />
         <p className="muted">
           Discord: {profile.discord_username ?? "(unknown)"}
           {profile.role !== "player" && <> · Role: {profile.role}</>}
@@ -142,16 +138,8 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
         <section className="profile-section">
           <h2>Discord messages</h2>
           <DiscordTestForm last={lastTest} />
-          {messageSettings && (
-            <MessageSettingsForm
-              current={{
-                ...messageSettings,
-                notify_reminders: profile.role === "player" ? null : reminders,
-                notify_new_users: profile.role === "admin" ? newUsers : null,
-              }}
-            />
-          )}
-          {waitlistSettings && <WaitlistSettingsForm current={waitlistSettings} />}
+          {profile.messages && <MessageSettingsForm current={profile.messages} />}
+          {profile.waitlist && <WaitlistSettingsForm current={profile.waitlist} />}
         </section>
       )}
 
