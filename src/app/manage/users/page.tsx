@@ -44,7 +44,7 @@ async function RolesContent() {
               <strong>{p.display_name}</strong>
               {p.id === manager.userId && " (you)"}
               {p.discord_username && <span className="muted hint"> · Discord: {p.discord_username}</span>}
-              <RoleForm profileId={p.id} name={p.display_name} role={p.role} isSelf={p.id === manager.userId} />
+              <RoleForm profileId={p.id} name={p.display_name} role={p.role} isSelf={p.id === manager.userId} timeFormat={manager.timeFormat} />
               {canArchive && p.role === "player" && (
                 <ArchiveForm profileId={p.id} name={p.display_name} timeFormat={manager.timeFormat} />
               )}

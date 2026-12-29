@@ -9,10 +9,12 @@ import {
   loadDmOptions,
   loadSession,
   loadTableOptions,
+  managesSession,
   recapVersion,
   sessionVersion,
   toLocalInput,
   toLocalParts,
+  withCurrentDm,
 } from "@/lib/manage/sessions";
 import { loadAttendance } from "@/lib/manage/attendance";
 import { emptyTimesHint } from "@/lib/manage/open-times";
@@ -54,7 +56,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
   if (!campaign) notFound();
 
   const runsCampaign = canEditCampaign(manager, campaign.id);
-  const isSessionDm = session.dm_id === manager.userId; // role already checked by the gate
+  const isSessionDm = !runsCampaign && (await managesSession(supabase, session, manager.userId));
   const back = (
     <p>
       {runsCampaign ? (
@@ -79,7 +81,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
   const started = new Date(session.starts_at) <= now;
   const [tables, dms, rule, attendance] = await Promise.all([
     loadTableOptions(supabase),
-    loadDmOptions(supabase),
+    loadDmOptions(supabase).then((all) => withCurrentDm(supabase, all, session)),
     loadSessionRule(supabase, session.id),
     started && session.status === "published" ? loadAttendance(supabase, session.id) : null,
   ]);

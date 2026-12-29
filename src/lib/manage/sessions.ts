@@ -4,6 +4,7 @@
 // campaigns', a fill-in DM the sessions they're named on.
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { SESSION_FORM } from "@/lib/messages";
 import type { RegularRule } from "./regulars";
 
 export type SessionStatus = "draft" | "published" | "cancelled";
@@ -97,6 +98,16 @@ export async function loadDmSessions(supabase: SupabaseClient, userId: string, n
   const rows = data ?? [];
   const counts = await confirmedCounts(supabase, rows.map((r) => r.id));
   return rows.map((r) => toManaged(r, counts));
+}
+
+// May the signed-in user manage this session? A removed co-DM stays named on
+// past sessions but no longer can. On a database without the migration
+// (20261230000000), being named is enough.
+export async function managesSession(supabase: SupabaseClient, session: ManagedSession, userId: string) {
+  const { data, error } = await supabase.rpc("manages_session", { p_session_id: session.id });
+  if (error?.code === "PGRST202") return session.dm_id === userId;
+  if (error) throw new Error(`Couldn't check who runs the session: ${error.message}`);
+  return data === true;
 }
 
 export async function loadSession(supabase: SupabaseClient, id: string) {
@@ -211,6 +222,18 @@ export async function loadDmOptions(supabase: SupabaseClient): Promise<DmOption[
   const { data, error } = await supabase.rpc("list_dms");
   if (error) throw new Error(`Couldn't load the DM list: ${error.message}`);
   return (data ?? []) as DmOption[];
+}
+
+// The list to pick from, plus the DM a session already has if they've lost the
+// role: without them, the next save would take their name off.
+export async function withCurrentDm(supabase: SupabaseClient, dms: DmOption[], session: ManagedSession) {
+  if (!session.dm_id || dms.some((d) => d.id === session.dm_id)) return dms;
+  const { data } = await supabase
+    .from("session_board")
+    .select("dm_name")
+    .eq("id", session.id)
+    .maybeSingle<{ dm_name: string | null }>();
+  return [...dms, { id: session.dm_id, display_name: SESSION_FORM.formerDm(data?.dm_name ?? null) }];
 }
 
 // ---- times -----------------------------------------------------------------

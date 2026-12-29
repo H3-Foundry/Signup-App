@@ -2,7 +2,11 @@
 
 // Forms for the admin roles page and the campaign co-DM list. The database
 // functions behind them decide who may do what; these only show results.
+import Link from "next/link";
 import { startTransition, useActionState } from "react";
+import { formatOpenTime } from "@/lib/board/format";
+import { CO_DM, ROLES } from "@/lib/messages";
+import type { TimeFormat } from "@/lib/time/format-pref";
 import { ConfirmDeleteButton, SaveButton } from "./FormButtons";
 import { addCoDm, removeCoDm, setRole, type FormState } from "./role-actions";
 
@@ -30,11 +34,13 @@ export function RoleForm({
   name,
   role,
   isSelf,
+  timeFormat,
 }: {
   profileId: string;
   name: string;
   role: string;
   isSelf: boolean;
+  timeFormat: TimeFormat;
 }) {
   const [state, action, pending] = useActionState(setRole, null);
   const selectId = `role-${profileId}`;
@@ -56,7 +62,24 @@ export function RoleForm({
       {isSelf && role === "admin" && (
         <p className="muted hint">That&apos;s you. You can&apos;t remove the last admin.</p>
       )}
-      <Result state={state} />
+      {state?.blockers ? (
+        <div role="alert">
+          <p className="error">{state.message}</p>
+          <ul className="moves-list">
+            {state.blockers.map((b) => (
+              <li key={b.session_id}>
+                <Link href={`/manage/sessions/${b.session_id}`}>{b.title}</Link> (
+                <Link href={`/manage/campaigns/${b.campaign_id}`}>{b.campaign_name}</Link>),{" "}
+                {formatOpenTime(b.starts_at, b.venue_timezone, timeFormat)}:{" "}
+                {b.named ? ROLES.blockedNamed : ROLES.blockedOnlyDm}
+              </li>
+            ))}
+          </ul>
+          <p className="muted hint">{ROLES.draftsNote}</p>
+        </div>
+      ) : (
+        <Result state={state} />
+      )}
     </form>
   );
 }
@@ -78,7 +101,7 @@ export function RemoveCoDmForm({
       <ConfirmDeleteButton
         label="Remove"
         ariaLabel={`Remove ${label}`}
-        question={`Remove ${label} as a DM of this campaign? They lose access to its drafts, signups and notes.`}
+        question={CO_DM.removeQuestion(label)}
         confirmLabel="Yes, remove"
         pending={pending}
         pendingLabel="Removing…"

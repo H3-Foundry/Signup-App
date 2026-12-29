@@ -333,6 +333,9 @@ export const DB_SESSION: Record<string, string> = {
     "More players are already confirmed than that seat cap allows. Raise the cap, or ask " +
     "players to cancel first.",
   DM_NOT_ELIGIBLE: "That person isn't a DM, so they can't run a session. Pick someone else.",
+  NO_VALID_DM:
+    "This session has nobody to run it, so it can't be published. Pick a DM for this session, or add " +
+    "a DM to the campaign first.",
   SESSION_HAS_PLAYERS:
     "Players are signed up or on the waitlist, so this session can't go back to draft: they would " +
     "keep a place they can no longer see. If it can't go ahead as planned, set it to Cancelled " +
@@ -406,6 +409,7 @@ export const SESSION_FORM = {
     "This session was cancelled after you opened this page, so nothing was saved. Reload the page to " +
     "see how it is now.",
   reload: "Reload the page",
+  formerDm: (name: string | null) => (name ? `${name} (no longer a DM)` : "Someone who is no longer a DM"),
   // A cancelled session's page, and the new session made from it.
   copyHint: "This session is cancelled. You can create a new one with the same details.",
   copyButton: "New session with these details",
@@ -525,12 +529,16 @@ export const DB_ROLES: Record<string, string> = {
   NOT_ALLOWED: "Only admins can change roles.",
   LAST_ADMIN: "You can't remove the last admin. Make someone else an admin first.",
   PROFILE_NOT_FOUND: "That person no longer exists. Reload the page.",
+  ROLE_HAS_SESSIONS: "They still have published games to run. Reload the page and try again to see which.",
 };
 
 export const DB_CO_DM: Record<string, string> = {
   NOT_ALLOWED: "Only this campaign's DMs and admins can change its DMs.",
   DM_NOT_ELIGIBLE: "Only people with the DM role can be added. Ask an admin to give them the role.",
   LAST_DM: "You can't remove the campaign's last DM. Add another DM first, or ask an admin.",
+  LAST_DM_SESSIONS:
+    "This is the campaign's last DM, and it has upcoming published sessions nobody else would run. Add " +
+    "another DM first, or name a DM on each of those sessions.",
   CAMPAIGN_NOT_FOUND: "That campaign no longer exists.",
 };
 
@@ -539,6 +547,13 @@ export const ROLES = {
   pickRole: "Pick a role.",
   missing: "Missing person.",
   saveFailed: "Couldn't change the role",
+  // Published games in the way of making them a player, and what to do about each.
+  blocked: (name: string) =>
+    `${name} still has published games to run, so they can't become a player yet. For each game below, ` +
+    "do what it says or cancel the game, then try again:",
+  blockedNamed: "pick another DM for this session",
+  blockedOnlyDm: "add another DM to the campaign, or name one on this session",
+  draftsNote: "Their name also comes off any drafts they were going to run. The drafts stay.",
   saved: (name: string, role: string) => `${name} is now ${role === "admin" ? "an admin" : role === "dm" ? "a DM" : "a player"}.`,
 };
 
@@ -548,6 +563,9 @@ export const CO_DM = {
   removeFailed: "Couldn't remove the DM",
   added: "DM added.",
   removed: "DM removed.",
+  removeQuestion: (label: string) =>
+    `Remove ${label} as a DM of this campaign? Their name comes off its upcoming sessions, and they lose ` +
+    "access to its drafts, signups and notes.",
   // Someone set back to player has no DM powers here any more.
   staffName: (name: string | null, role: string) =>
     name === null ? "Someone who no longer has the DM role" : role === "player" ? `${name} (player)` : name,
