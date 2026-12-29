@@ -38,9 +38,9 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
   select (u||g)::uuid, 'zz-bn'||g||'@example.invalid',
-         jsonb_build_object('full_name','zz_bn_'||g,'provider_id','972'||g,'custom_claims',jsonb_build_object('global_name','ZZ Bn '||g))
+         jsonb_build_object('full_name','zz_bn_'||g,'provider_id','972'||g,'custom_claims',jsonb_build_object('global_name','ZZ Bn '||g)), '{"provider":"discord"}'::jsonb
   from generate_series(1,9) g;
 update public.profiles set role = 'dm' where id in ((u||1)::uuid, (u||2)::uuid, (u||3)::uuid);
 update public.profiles set role = 'admin' where id = (u||9)::uuid;

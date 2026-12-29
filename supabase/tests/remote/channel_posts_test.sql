@@ -38,8 +38,8 @@ update private.channel_posts set skipped = true;
 insert into private.settings(key, value) values ('discord_channel_id', '77') on conflict (key) do update set value = '77';
 update public.waitlist_settings set quiet_from = '23:59:59', quiet_until = '00:00';  -- no quiet hours
 
-insert into auth.users (id, email, raw_user_meta_data)
-  select (u||g)::uuid, 'zz-cp'||g||'@example.invalid', jsonb_build_object('full_name','zz_cp_'||g,'provider_id','981'||g)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  select (u||g)::uuid, 'zz-cp'||g||'@example.invalid', jsonb_build_object('full_name','zz_cp_'||g,'provider_id','981'||g), '{"provider":"discord"}'::jsonb
   from generate_series(1,4) g;
 insert into public.venues(id, name, timezone) values (v, 'ZZ CP Venue', 'America/Chicago');
 insert into public.game_tables(id, venue_id, name) values

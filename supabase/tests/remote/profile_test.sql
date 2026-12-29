@@ -29,10 +29,10 @@ begin
 end $f$$cf$;
 
 -- fixtures (as postgres): p1, p2 (players), dm (runs ZZ Profile Camp)
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000000d1','zz-pdm@example.invalid','{"full_name":"zz_prof_dm","provider_id":"9101"}'),
- ('00000000-0000-4000-8000-0000000000a1','zz-pp1@example.invalid','{"full_name":"zz_prof_p1","provider_id":"9102"}'),
- ('00000000-0000-4000-8000-0000000000a2','zz-pp2@example.invalid','{"full_name":"zz_prof_p2","provider_id":"9103"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000000d1','zz-pdm@example.invalid','{"full_name":"zz_prof_dm","provider_id":"9101"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000000a1','zz-pp1@example.invalid','{"full_name":"zz_prof_p1","provider_id":"9102"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000000a2','zz-pp2@example.invalid','{"full_name":"zz_prof_p2","provider_id":"9103"}','{"provider":"discord"}');
 update public.profiles set role='dm' where id='00000000-0000-4000-8000-0000000000d1';
 insert into public.campaigns(id, name, type_id, created_by)
   select '50000000-0000-4000-8000-000000000001', 'ZZ Profile Camp', id, '00000000-0000-4000-8000-0000000000d1'

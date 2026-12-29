@@ -38,8 +38,8 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data)
-  select (u||g)::uuid, 'zz-lc'||g||'@example.invalid', jsonb_build_object('full_name','zz_lc_'||g,'provider_id','971'||g)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  select (u||g)::uuid, 'zz-lc'||g||'@example.invalid', jsonb_build_object('full_name','zz_lc_'||g,'provider_id','971'||g), '{"provider":"discord"}'::jsonb
   from generate_series(1,9) g;
 update public.profiles set role = 'dm' where id in ((u||1)::uuid, (u||9)::uuid);
 insert into public.venues(id, name, timezone) values (ve, 'ZZ Cap Venue', 'America/Chicago');

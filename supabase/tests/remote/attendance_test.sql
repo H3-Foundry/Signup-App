@@ -32,16 +32,16 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000009a1','zz-at1@example.invalid','{"full_name":"zz_at_a","provider_id":"9501"}'),
- ('00000000-0000-4000-8000-0000000009a2','zz-at2@example.invalid','{"full_name":"zz_at_d","provider_id":"9502"}'),
- ('00000000-0000-4000-8000-0000000009a3','zz-at3@example.invalid','{"full_name":"zz_at_f","provider_id":"9503"}'),
- ('00000000-0000-4000-8000-0000000009a4','zz-at4@example.invalid','{"full_name":"zz_at_d2","provider_id":"9504"}'),
- ('00000000-0000-4000-8000-0000000009a5','zz-at5@example.invalid','{"full_name":"zz_at_p1","provider_id":"9505"}'),
- ('00000000-0000-4000-8000-0000000009a6','zz-at6@example.invalid','{"full_name":"zz_at_p2","provider_id":"9506"}'),
- ('00000000-0000-4000-8000-0000000009a7','zz-at7@example.invalid','{"full_name":"zz_at_p3","provider_id":"9507"}'),
- ('00000000-0000-4000-8000-0000000009a8','zz-at8@example.invalid','{"full_name":"zz_at_p4","provider_id":"9508"}'),
- ('00000000-0000-4000-8000-0000000009a9','zz-at9@example.invalid','{"full_name":"zz_at_p5","provider_id":"9509"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000009a1','zz-at1@example.invalid','{"full_name":"zz_at_a","provider_id":"9501"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a2','zz-at2@example.invalid','{"full_name":"zz_at_d","provider_id":"9502"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a3','zz-at3@example.invalid','{"full_name":"zz_at_f","provider_id":"9503"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a4','zz-at4@example.invalid','{"full_name":"zz_at_d2","provider_id":"9504"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a5','zz-at5@example.invalid','{"full_name":"zz_at_p1","provider_id":"9505"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a6','zz-at6@example.invalid','{"full_name":"zz_at_p2","provider_id":"9506"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a7','zz-at7@example.invalid','{"full_name":"zz_at_p3","provider_id":"9507"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a8','zz-at8@example.invalid','{"full_name":"zz_at_p4","provider_id":"9508"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a9','zz-at9@example.invalid','{"full_name":"zz_at_p5","provider_id":"9509"}','{"provider":"discord"}');
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-0000000009a1';
 update public.profiles set role = 'dm' where id in ('00000000-0000-4000-8000-0000000009a2','00000000-0000-4000-8000-0000000009a3','00000000-0000-4000-8000-0000000009a4');
 insert into public.venues(id, name, timezone) values ('90000000-0000-4000-8000-000000000001', 'ZZ Attendance Venue', 'America/Chicago');

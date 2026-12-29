@@ -34,8 +34,8 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures: 1 runs the campaign; 2-6 are regulars (1 too); 7 is not --------
-insert into auth.users (id, email, raw_user_meta_data)
-  select (u||g)::uuid, 'zz-sm'||g||'@example.invalid', jsonb_build_object('full_name','zz_sm_'||g,'provider_id','980'||g)
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  select (u||g)::uuid, 'zz-sm'||g||'@example.invalid', jsonb_build_object('full_name','zz_sm_'||g,'provider_id','980'||g), '{"provider":"discord"}'::jsonb
   from generate_series(1,7) g;
 update public.profiles set role = 'dm' where id = (u||1)::uuid;
 insert into public.venues(id, name, timezone) values (v, 'ZZ SM Venue', 'America/Chicago');

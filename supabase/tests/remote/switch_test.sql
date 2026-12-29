@@ -30,10 +30,10 @@ begin
 end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000007a1','zz-sw1@example.invalid','{"full_name":"zz_sw_p1","provider_id":"9301"}'),
- ('00000000-0000-4000-8000-0000000007a2','zz-sw2@example.invalid','{"full_name":"zz_sw_p2","provider_id":"9302"}'),
- ('00000000-0000-4000-8000-0000000007a3','zz-sw3@example.invalid','{"full_name":"zz_sw_p3","provider_id":"9303"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000007a1','zz-sw1@example.invalid','{"full_name":"zz_sw_p1","provider_id":"9301"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a2','zz-sw2@example.invalid','{"full_name":"zz_sw_p2","provider_id":"9302"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000007a3','zz-sw3@example.invalid','{"full_name":"zz_sw_p3","provider_id":"9303"}','{"provider":"discord"}');
 insert into public.venues(id, name, timezone)
   values ('70000000-0000-4000-8000-000000000001', 'ZZ Switch Venue', 'America/Chicago');
 insert into public.game_tables(id, venue_id, name) values

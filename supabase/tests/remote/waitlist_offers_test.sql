@@ -41,11 +41,11 @@ execute $cf$create function pg_temp.tick(p uuid) returns void language plpgsql a
 begin perform 1 from public.sessions where id = p for update; perform private.advance_waitlist(p); end $f$$cf$;
 
 -- ---- fixtures (as postgres) --------------------------------------------------
-insert into auth.users (id, email, raw_user_meta_data) values
- ('00000000-0000-4000-8000-0000000009a1','zz-of1@example.invalid','{"full_name":"zz_of_p1","provider_id":"9501"}'),
- ('00000000-0000-4000-8000-0000000009a2','zz-of2@example.invalid','{"full_name":"zz_of_p2","provider_id":"9502"}'),
- ('00000000-0000-4000-8000-0000000009a3','zz-of3@example.invalid','{"full_name":"zz_of_p3","provider_id":"9503"}'),
- ('00000000-0000-4000-8000-0000000009a4','zz-of4@example.invalid','{"full_name":"zz_of_p4","provider_id":"9504"}');
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+ ('00000000-0000-4000-8000-0000000009a1','zz-of1@example.invalid','{"full_name":"zz_of_p1","provider_id":"9501"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a2','zz-of2@example.invalid','{"full_name":"zz_of_p2","provider_id":"9502"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a3','zz-of3@example.invalid','{"full_name":"zz_of_p3","provider_id":"9503"}','{"provider":"discord"}'),
+ ('00000000-0000-4000-8000-0000000009a4','zz-of4@example.invalid','{"full_name":"zz_of_p4","provider_id":"9504"}','{"provider":"discord"}');
 insert into public.venues(id, name, timezone) values ('90000000-0000-4000-8000-000000000001', 'ZZ Offers Venue', 'America/Chicago');
 insert into public.game_tables(id, venue_id, name) values ('91000000-0000-4000-8000-000000000001','90000000-0000-4000-8000-000000000001','ZZ T1'), ('91000000-0000-4000-8000-000000000002','90000000-0000-4000-8000-000000000001','ZZ T2');
 insert into public.campaigns(id, name, type_id)
