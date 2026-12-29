@@ -177,36 +177,50 @@ export async function loadFormOptions(supabase: SupabaseClient): Promise<FormOpt
   };
 }
 
-// Names of a campaign's DMs, from list_dms() (DMs can't read other profiles).
-// A staff member whose role is no longer dm/admin isn't listed: they have no
-// powers over the campaign any more.
+// A campaign's DMs. Someone set back to player keeps their row but has no
+// powers over the campaign; they're listed so they can be removed.
+export type CampaignDm = { id: string; name: string | null; role: Role };
 export type CampaignDms = {
-  // The campaign's staff. name is null for someone who no longer has the DM
-  // role: their row gives no powers, but it's shown so it can be removed.
-  staff: { id: string; name: string | null }[];
+  staff: CampaignDm[];
   // DMs and admins who could be added as co-DMs.
   candidates: { id: string; display_name: string }[];
+  // False on a database without the migration (20261229041500).
+  canHandOver: boolean;
 };
 
 export async function loadCampaignDms(supabase: SupabaseClient, campaignId: string): Promise<CampaignDms> {
-  const [staff, dms] = await Promise.all([
-    supabase.from("campaign_staff").select("profile_id").eq("campaign_id", campaignId),
+  const [named, dms] = await Promise.all([
+    supabase.rpc("list_campaign_dms", { p_campaign_id: campaignId }),
     supabase.rpc("list_dms"),
   ]);
-  if (staff.error) throw new Error(`Couldn't load the campaign's DMs: ${staff.error.message}`);
   if (dms.error) throw new Error(`Couldn't load the DM list: ${dms.error.message}`);
   const all = (dms.data ?? []) as { id: string; display_name: string }[];
-  const names = new Map(all.map((d) => [d.id, d.display_name]));
-  const ids = (staff.data ?? []).map((r) => r.profile_id as string);
-  const staffIds = new Set(ids);
-  return {
-    staff: ids
-      .map((id) => ({ id, name: names.get(id) ?? null }))
-      .sort((a, b) => (a.name ?? "~").localeCompare(b.name ?? "~")),
-    candidates: all
-      .filter((d) => !staffIds.has(d.id))
-      .sort((a, b) => a.display_name.localeCompare(b.display_name)),
-  };
+  const canHandOver = named.error?.code !== "PGRST202"; // no such function
+  if (named.error && canHandOver) throw new Error(`Couldn't load the campaign's DMs: ${named.error.message}`);
+  const staff = canHandOver
+    ? ((named.data ?? []) as { id: string; display_name: string; role: Role }[]).map((d) => ({
+        id: d.id,
+        name: d.display_name,
+        role: d.role,
+      }))
+    : await loadStaffWithoutNames(supabase, campaignId, all);
+  const staffIds = new Set(staff.map((d) => d.id));
+  return { staff, candidates: all.filter((d) => !staffIds.has(d.id)), canHandOver };
+}
+
+// Without that migration, only people who still have the DM role have a name.
+async function loadStaffWithoutNames(
+  supabase: SupabaseClient,
+  campaignId: string,
+  dms: { id: string; display_name: string }[],
+): Promise<CampaignDm[]> {
+  const { data, error } = await supabase.from("campaign_staff").select("profile_id").eq("campaign_id", campaignId);
+  if (error) throw new Error(`Couldn't load the campaign's DMs: ${error.message}`);
+  const names = new Map(dms.map((d) => [d.id, d.display_name]));
+  return (data ?? [])
+    .map((r) => r.profile_id as string)
+    .map((id): CampaignDm => ({ id, name: names.get(id) ?? null, role: names.has(id) ? "dm" : "player" }))
+    .sort((a, b) => (a.name ?? "~").localeCompare(b.name ?? "~"));
 }
 
 export type RoleRow = {
