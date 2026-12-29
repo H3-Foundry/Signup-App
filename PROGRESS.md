@@ -101,6 +101,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - (2026-12-22) Design resources for the polish phase: fonts, icons, style references, art tools and licence notes, with a suggested order of work: `docs/design-resources.md`. Suggestions only; nothing installed. Use after the page layout work above.
 - (2026-12-22) Discord login on phones opens in the browser, so a player whose browser isn't signed in to Discord must type their Discord email and password once. Handing the login to the Discord app is only supported in Discord's game SDK; a website can do it only with an undocumented `discord://` link, and the app then often returns to a different browser than the one that started (Discord's in-app browser, for most of our players), which breaks the login. Revisit if Discord documents it. Meanwhile the login page says so (owner approved the wording).
 
+- (2026-12-29, owner) Final clean-up once the planned features are built: split the long Discord message functions, retire the old local test script, and look again for repeated code and slow pages. Details: `docs/HANDOFF.md` section 7, "Final clean-up".
+
 ## Decisions
 
 - 2026-12-29 (owner), session status: once published, a session can't go back to draft if any seats are taken; the DM cancels it and can create a new one with the same details. A save is refused if the session changed since the page was opened.

@@ -158,6 +158,11 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
 
+**Final clean-up** (owner, 2026-12-29; once the planned features are built). No change to what people see.
+- Split up the long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`). Each is one long function, so a small change means copying all of it into a new migration.
+- Retire the older test script `supabase/tests/local/run_tests.sh`. `supabase/tests/run_all.sh`, which runs on every pull request, replaced it. First check that it covers every case the old script has, and keep `auth_stub.sql` if it is still used.
+- Look again for repeated or needlessly complicated code, and for slow pages, as was done on 2026-12-29.
+
 ### Planned: archived characters and a state filter on the profile page
 
 Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or app change has been made for it.** Review the open questions below with the owner before writing a migration.
