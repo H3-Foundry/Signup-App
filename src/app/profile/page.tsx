@@ -1,4 +1,4 @@
-// Profile page: the player's display name and their characters (add, rename,
+// Profile page: the player's display name and their characters (add, edit,
 // activate, deactivate). Characters are never deleted; deactivate instead.
 // Everything here is read and written as the signed-in player, so row-level
 // security limits it to their own profile and characters.

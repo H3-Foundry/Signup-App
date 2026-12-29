@@ -79,6 +79,18 @@ export const DB_SET_ACTIVE: Record<string, string> = {
   CHARACTER_NOT_FOUND: "Couldn't change it: character not found.",
 };
 
+// save_character(): name, species and classes in one go.
+export const DB_SAVE_CHARACTER: Record<string, string> = {
+  NOT_LOGGED_IN: "You're signed out. Sign in again.",
+  CHARACTER_NOT_FOUND: "Couldn't save: character not found.",
+  NAME_LENGTH: "Enter a character name of 1 to 64 characters.",
+  SPECIES_LENGTH: "Species can be at most 64 characters.",
+  NAME_TAKEN: "You already have a character with that name there.",
+  CLASS_INVALID: "Give each class a name and a level from 1 to 20, or remove it.",
+  CLASS_TWICE: "You entered the same class twice. Put its levels together.",
+  TOTAL_LEVEL_OVER_20: "The total level can be at most 20.",
+};
+
 // move_character() on the player's own profile.
 export const DB_MOVE: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
@@ -207,13 +219,12 @@ export const PROFILE = {
   saveFailed: "Couldn't save",
   profileMissing: "Couldn't save: profile not found.",
   addFailed: "Couldn't add the character",
-  renameFailed: "Couldn't rename",
-  renameMissing: "Couldn't rename: character not found.",
+  classesUnavailable: "Classes can't be saved on this site yet.",
+  totalTooHigh: (max: number) => `It can be at most ${max}.`,
   changeFailed: "Couldn't change it",
   saved: "Saved.",
   pickTimeFormat: "Pick 12-hour or 24-hour.",
   added: (name: string) => `Added ${name}.`,
-  renamed: "Renamed.",
   activated: "Activated.",
   deactivated: "Deactivated.",
   noCampaign: "No campaign yet",

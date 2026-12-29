@@ -8,7 +8,7 @@ import {
   addCharacter,
   copyCharacter,
   moveCharacter,
-  renameCharacter,
+  saveCharacter,
   sendTestMessage,
   setCharacterActive,
   updateDisplayName,
@@ -20,6 +20,7 @@ import {
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, MESSAGE_SETTINGS, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
 import { SaveButton } from "../manage/FormButtons";
+import { EditCharacterForm } from "./EditCharacterForm";
 import type { CampaignOption, Character, MessageSettings, TestMessage, WaitlistSettings } from "@/lib/profile/data";
 
 // Edit forms submit through onSubmit so React doesn't reset them after each
@@ -303,14 +304,14 @@ export function CharacterItem({
   copyName: string | null; // the suggested name, or null = can't be copied
   returnTo?: string | null;
 }) {
-  const [renameState, renameAction, renaming] = useActionState(renameCharacter, null);
+  const [editState, editAction, editing] = useActionState(saveCharacter, null);
   const [activeState, activeAction, toggling] = useActionState(setCharacterActive, null);
   const [moveState, moveAction, moving] = useActionState(moveCharacter, null);
   const [copyState, copyAction, copying] = useActionState(copyCharacter, null);
   // Only the last action's result is shown, below the buttons.
-  const [last, setLast] = useState<"rename" | "active" | "move" | "copy" | null>(null);
+  const [last, setLast] = useState<"edit" | "active" | "move" | "copy" | null>(null);
   const [shown, busy] =
-    last === "rename" ? [renameState, renaming]
+    last === "edit" ? [editState, editing]
     : last === "active" ? [activeState, toggling]
     : last === "move" ? [moveState, moving]
     : last === "copy" ? [copyState, copying]
@@ -319,7 +320,6 @@ export function CharacterItem({
   // One panel open at a time. Each panel's key changes when its action works,
   // which closes it.
   const panels = `panels_${c.id}`;
-  const fieldId = `rename_${c.id}`;
 
   return (
     <li className={c.active ? "character" : "character is-inactive"}>
@@ -360,30 +360,14 @@ export function CharacterItem({
             </button>
           </form>
         )}
-        <details name={panels} key={`rename ${c.name}`}>
-          <summary className="btn btn-secondary">Rename</summary>
-          <form
-            action={renameAction}
-            onSubmit={(e) => {
-              setLast("rename");
-              submitWith(renameAction)(e);
-            }}
-            className="stack-form"
-          >
-            <input type="hidden" name="character_id" value={c.id} />
-            <label htmlFor={fieldId}>New name</label>
-            <div className="inline-field">
-              <input
-                id={fieldId}
-                name="name"
-                defaultValue={c.name}
-                required
-                maxLength={64}
-                autoComplete="off"
-              />
-              <SaveButton label="Save" pending={renaming} result={renameState} />
-            </div>
-          </form>
+        <details name={panels} key={`edit ${c.name} ${c.species} ${c.classes_text}`}>
+          <summary className="btn btn-secondary">Edit</summary>
+          <EditCharacterForm
+            character={c}
+            action={editAction}
+            pending={editing}
+            onSubmitted={() => setLast("edit")}
+          />
         </details>
         {canMove && (
           <details name={panels} key={`move ${c.campaign_id}`}>

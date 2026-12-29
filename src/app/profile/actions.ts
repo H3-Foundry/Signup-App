@@ -7,7 +7,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { boardReturnPath } from "@/lib/board/return-to";
-import { DB_COPY, DB_MOVE, DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
+import { DB_COPY, DB_MOVE, DB_SAVE_CHARACTER, DB_SET_ACTIVE, DB_TEST_MESSAGE, DISCORD_MESSAGES, PROFILE, dbMessage } from "@/lib/messages";
 import { createClient } from "@/lib/supabase/server";
 import { isTimeFormat } from "@/lib/time/format-pref";
 
@@ -168,33 +168,52 @@ export async function addCharacter(_prev: FormState, formData: FormData): Promis
   return { ok: true, message: PROFILE.added(name) };
 }
 
-export async function renameCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
+// Name, species and classes together. save_character() checks everything and
+// saves all of it or nothing.
+export async function saveCharacter(_prev: FormState, formData: FormData): Promise<FormState> {
   const { supabase, userId } = await signedInClient();
   if (!userId) return NOT_SIGNED_IN;
 
   const id = formData.get("character_id");
   const name = cleanName(formData.get("name"));
   if (typeof id !== "string" || !id) return { ok: false, message: PROFILE.missingCharacter };
-  if (!name) return { ok: false, message: PROFILE.nameLength(NAME_MAX) };
+  if (!name) return { ok: false, message: PROFILE.characterNameLength(NAME_MAX) };
+  const species = cleanOptional(formData.get("species"));
+  if (species === undefined) return { ok: false, message: PROFILE.speciesTooLong(NAME_MAX) };
 
-  // A DM can read a player's character but has no update policy on it, so
-  // RLS would return zero rows; owner_id here just makes that explicit.
-  const { data, error } = await supabase
-    .from("characters")
-    .update({ name })
-    .eq("id", id)
-    .eq("owner_id", userId)
-    .select("id");
-  if (error) {
-    if (error.code === "23505") {
-      return { ok: false, message: PROFILE.duplicateName(name) };
+  // Every class row sends all three fields, so the lists line up.
+  const levels = formData.getAll("class_level");
+  const subclasses = formData.getAll("subclass");
+  const classes = formData.getAll("class_name").map((class_name, i) => ({
+    class_name,
+    class_level: levels[i],
+    subclass: subclasses[i],
+  }));
+
+  const { error } = await supabase.rpc("save_character", {
+    p_character_id: id,
+    p_name: name,
+    p_species: species,
+    p_classes: classes,
+  });
+  if (error?.code === "PGRST202") {
+    // A database without save_character() yet: the name and species still save.
+    if (classes.length > 0) return { ok: false, message: PROFILE.classesUnavailable };
+    const plain = await supabase
+      .from("characters")
+      .update({ name, species })
+      .eq("id", id)
+      .eq("owner_id", userId);
+    if (plain.error) {
+      const taken = plain.error.code === "23505";
+      return { ok: false, message: taken ? PROFILE.duplicateName(name) : `${PROFILE.saveFailed}: ${plain.error.message}` };
     }
-    return { ok: false, message: `${PROFILE.renameFailed}: ${error.message}` };
+  } else if (error) {
+    return { ok: false, message: dbMessage(DB_SAVE_CHARACTER, error.message, PROFILE.saveFailed) };
   }
-  if (!data?.length) return { ok: false, message: PROFILE.renameMissing };
 
   refresh();
-  return { ok: true, message: PROFILE.renamed };
+  return { ok: true, message: PROFILE.saved };
 }
 
 // move_character() checks who may move it, and that it has never signed up.
