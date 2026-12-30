@@ -32,6 +32,8 @@ export const DB_CLAIM: Record<string, string> = {
   SESSION_FULL: "Sorry, this session is full. Someone took the last seat.",
   SEAT_HELD: "The open seat is being held for someone on the waitlist.",
   OFFER_EXPIRED: "Your time to take this seat ran out, and it has gone to another player.",
+  TOO_MANY_NOTES:
+    "You've sent this DM several notes in the last hour. Leave the note empty, or try again later.",
 };
 
 // join_waitlist(): waiting for a seat in a full session. Shares claim_seat()'s
@@ -55,6 +57,8 @@ export const DB_CANCEL: Record<string, string> = {
   SIGNUP_NOT_FOUND: "That signup wasn't found.",
   SESSION_STARTED: "This session has started, so the signup can't be cancelled.",
   ALREADY_CANCELLED: "That signup was already cancelled.",
+  TOO_MANY_NOTES:
+    "You've sent this DM several notes in the last hour. Leave the note empty, or try again later.",
 };
 
 // switch_seat(): moving a confirmed seat to an overlapping session. Any
