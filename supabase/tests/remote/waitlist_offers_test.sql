@@ -165,7 +165,7 @@ update public.sessions set starts_at = now() + interval '50 minutes' where id='9
 perform pg_temp.t('board: the seat is open', 'anon', $$select seats_taken||'/'||seats_held||'/'||seats_left from public.session_board where id='94000000-0000-4000-8000-000000000001'$$, '1/0/1');
 perform pg_temp.t('p3 (not waiting) can take it', '00000000-0000-4000-8000-0000000009a3', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000003')$$, 'confirmed');
 perform pg_temp.t('p3 cancels', '00000000-0000-4000-8000-0000000009a3', $$select status::text from public.cancel_signup((select id from public.signups where player_id = auth.uid() and session_id = '94000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
-perform pg_temp.p('p4 is told again', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '3/3');
+perform pg_temp.p('p4 is told again (the message that hadn''t gone out was dropped)', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a4' and kind='waitlist_open_seat'$$, '3/2');
 perform pg_temp.t('p4 takes it', '00000000-0000-4000-8000-0000000009a4', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000004')$$, 'confirmed');
 perform pg_temp.t('p1 leaves', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.leave_waitlist((select id from public.signups where player_id = auth.uid() and session_id = '94000000-0000-4000-8000-000000000001' and status <> 'cancelled'))$$, 'cancelled');
 
@@ -217,9 +217,9 @@ perform pg_temp.p('p3 ignored an offer and is now alone: not seated, not offered
 perform pg_temp.t('...the seat is open to anyone', 'anon', $$select seats_taken||'/'||seats_held||'/'||seats_left from public.session_board where id='94000000-0000-4000-8000-000000000003'$$, '0/0/1');
 perform pg_temp.tick('94000000-0000-4000-8000-000000000003');
 perform pg_temp.p('the timer changes nothing', $$select su.status||'/'||coalesce((select o.outcome from public.waitlist_offers o where o.signup_id=su.id order by (o.outcome='open') desc, (o.outcome='seated') desc limit 1),'none') from public.signups su where su.player_id='00000000-0000-4000-8000-0000000009a3' and su.session_id='94000000-0000-4000-8000-000000000003' and su.status<>'cancelled'$$, 'waitlist/expired');
-update public.sessions set starts_at = now() + interval '50 minutes' where id='94000000-0000-4000-8000-000000000003';
+update public.sessions set starts_at = now() + interval '50 minutes', ends_at = now() + interval '4 hours' where id='94000000-0000-4000-8000-000000000003';
 perform pg_temp.p('no notice to p3 after the cutoff either', $$select count(*)||'/'||count(*) filter (where state='pending') from public.discord_messages where profile_id='00000000-0000-4000-8000-0000000009a3' and kind like 'waitlist_open_seat' and body like '%ZZ O3%'$$, '0/0');
-update public.sessions set starts_at = '2031-09-14 17:00 America/Chicago' where id='94000000-0000-4000-8000-000000000003';
+update public.sessions set starts_at = '2031-09-14 17:00 America/Chicago', ends_at = '2031-09-14 21:00 America/Chicago' where id='94000000-0000-4000-8000-000000000003';
 update public.waitlist_offers set closed_at = closed_at - interval '1 minute' where session_id='94000000-0000-4000-8000-000000000003' and outcome='expired';
 perform pg_temp.t('p1, not waiting, takes the open seat', '00000000-0000-4000-8000-0000000009a1', $$select status::text from public.claim_seat('94000000-0000-4000-8000-000000000003','93000000-0000-4000-8000-000000000001')$$, 'confirmed');
 update public.profiles set waitlist_auto_seat = true where id = '00000000-0000-4000-8000-0000000009a3';

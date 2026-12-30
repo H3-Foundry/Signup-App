@@ -119,7 +119,7 @@ perform pg_temp.t('refused token', 'postgres', probs, 'bot_refused');
 insert into public.discord_messages (profile_id, kind, body, state, sent_at) values ((u||5)::uuid, 'test', 'x', 'sent', now() + interval '1 second');
 perform pg_temp.t('over once one arrives', 'postgres', probs, '<null>');
 delete from public.discord_messages;
-insert into public.discord_messages (profile_id, kind, body, state, last_error) select (u||g)::uuid, 'test', 'x', 'failed', 'discord_50278' from generate_series(5,7) g;
+insert into public.discord_messages (profile_id, kind, body, state, last_error) select (u||g)::uuid, 'signup_opening', 'x', 'failed', 'discord_50278' from generate_series(5,7) g;
 perform pg_temp.t('three players without a shared server', 'postgres', probs, 'bot_out');
 delete from public.discord_messages;
 
@@ -136,8 +136,8 @@ insert into public.venues (id, name, timezone) values ((u||'a')::uuid, 'zz fa ve
 insert into public.game_tables (id, venue_id, name) values ((u||'b')::uuid, (u||'a')::uuid, 'zz');
 insert into public.campaigns (name, type_id) select 'zz fa campaign', id from public.campaign_types limit 1 returning id into v_c;
 insert into public.campaign_staff (campaign_id, profile_id) values (v_c, (u||4)::uuid);
-insert into public.sessions (campaign_id, title, venue_id, table_id, dm_id, starts_at, ends_at, seat_cap, status)
-  values (v_c, 'zz fa game', (u||'a')::uuid, (u||'b')::uuid, (u||4)::uuid, now() + interval '30 days', now() + interval '30 days 3 hours', 4, 'published') returning id into v_s;
+insert into public.sessions (campaign_id, title, venue_id, table_id, dm_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at)
+  values (v_c, 'zz fa game', (u||'a')::uuid, (u||'b')::uuid, (u||4)::uuid, now() + interval '30 days', now() + interval '30 days 3 hours', 4, 'published', now(), now()) returning id into v_s;
 insert into public.characters (id, owner_id, name, campaign_id) values ((u||'c')::uuid, (u||5)::uuid, 'zz', v_c);
 insert into public.signups (session_id, player_id, character_id, status, waitlist_rank) values (v_s, (u||5)::uuid, (u||'c')::uuid, 'waitlist', 1);
 delete from private.channel_posts;

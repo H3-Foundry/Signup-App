@@ -57,7 +57,7 @@ perform pg_temp.t('still published', u||1, format('select status::text from publ
 perform pg_temp.t('other changes still save', u||1, 'update public.sessions set title = ''ZZ Bd A2'', status = ''published'' where id = '''||a||''' returning title', 'ZZ Bd A2');
 perform pg_temp.t('cancelling works', u||1, format(st,'cancelled',a), 'cancelled');
 perform pg_temp.t('not from cancelled either', u||1, format(st,'draft',a), 'ERR: SESSION_HAS_PLAYERS');
-perform pg_temp.t('a new session in its slot works', u||1, 'insert into public.sessions(campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status) select campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, ''draft'' from public.sessions where id = '''||a||''' returning status::text', 'draft');
+perform pg_temp.t('a new session in its slot works', u||1, 'insert into public.sessions(campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, status, priority_open_at, general_open_at) select campaign_id, title, venue_id, table_id, starts_at, ends_at, seat_cap, ''draft'', now(), now() from public.sessions where id = '''||a||''' returning status::text', 'draft');
 update public.signups set status = 'cancelled', cancelled_at = now() where session_id = a and player_id = (u||3)::uuid;
 perform pg_temp.t('only someone waiting: refused', u||1, format(st,'draft',a), 'ERR: SESSION_HAS_PLAYERS');
 update public.signups set status = 'cancelled', cancelled_at = now() where session_id = a;
