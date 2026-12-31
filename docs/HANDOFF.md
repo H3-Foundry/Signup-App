@@ -179,7 +179,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - They should rarely change, and a page would add to an interface that needs simplifying. It's worth it only if the owner or the DMs find themselves adjusting them often.
 
 **Final clean-up** (owner, 2026-12-29; once the planned features are built). No change to what people see.
-- Split up the long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`). Each is one long function, so a small change means copying all of it into a new migration.
+- (Moved forward to phase 3 by the owner, 2026-12-31, right after the Discord buttons.) Split up the long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`). Each is one long function, so a small change means copying all of it into a new migration.
 - Retire the older test script `supabase/tests/local/run_tests.sh`. `supabase/tests/run_all.sh`, which runs on every pull request, replaced it. First check that it covers every case the old script has, and keep `auth_stub.sql` if it is still used.
 - Look again for repeated or needlessly complicated code, and for slow pages, as was done on 2026-12-29.
 
