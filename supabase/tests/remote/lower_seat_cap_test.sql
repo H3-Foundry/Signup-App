@@ -95,7 +95,7 @@ perform pg_temp.t('7 lost the seat', 'postgres', seats, '5: 23456');
 perform pg_temp.t('7 is ahead of who was waiting', 'postgres', line, '78');
 perform pg_temp.t('told, although seat messages are off', 'postgres', msgs, '7 pending');
 perform pg_temp.t('the message', 'postgres', 'select body from public.discord_messages where kind = ''seat_moved'' and profile_id = '''||u||7||'''',
-  'The number of seats in "ZZ cap" (%) has been lowered from 6 to 5.'||chr(10)||'Your reservation has been moved to the waitlist. You''re now number 1 in line.'||chr(10)||'If a seat opens, you''ll be next. See your place or leave the waitlist %');
+  'The number of seats in "ZZ cap" (%) has been lowered from 6 to 5.'||chr(10)||'Your reservation has been moved to the waitlist. You''re now number 1 in line.'||chr(10)||'If a seat opens, you''ll be next. See the session %');
 perform pg_temp.t('it doesn''t say how players were picked', 'postgres', 'select count(*)::text from public.discord_messages where kind = ''seat_moved'' and body ilike ''%regular%''', '0');
 perform pg_temp.t('it goes out now, or in the morning', 'postgres', 'select (m.next_attempt_at = private.waitlist_send_time(now(), s.starts_at, ''America/Chicago''))::text from public.discord_messages m, public.sessions s where m.kind = ''seat_moved'' and m.profile_id = '''||u||7||''' and s.id = '''||c1||'''', 'true');
 perform pg_temp.t('no offer was made', 'postgres', 'select count(*)::text from public.waitlist_offers where session_id = '''||c1||'''', '0');
