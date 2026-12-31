@@ -5,13 +5,14 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { loadBoard, type BoardSession } from "@/lib/board/data";
-import { panelFor } from "@/lib/board/panel";
+import { msUntilOpening, panelFor } from "@/lib/board/panel";
 import { loadViewer, type Viewer } from "@/lib/board/viewer";
 import { loadPastSessions, type PastSession } from "@/lib/recaps/data";
 import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { loadTimeFormat, type TimeFormat } from "@/lib/time/format-pref";
 import { PastSessionCard } from "./PastSessionCard";
+import { RefreshWhenOpen } from "./RefreshWhenOpen";
 import { ScrollToCard } from "./ScrollToCard";
 import { SessionCard } from "./SessionCard";
 import { PageMain } from "./PageMain";
@@ -71,8 +72,14 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
     loadTimeFormat(supabase, userId),
   ]);
 
+  const cards = shown.map((s) => {
+    const roster = rosters.get(s.id) ?? [];
+    return { s, roster, panel: panelFor(s, sessions, viewer, now, roster, timeFormat) };
+  });
+
   return (
     <>
+      <RefreshWhenOpen inMs={msUntilOpening(cards.map((c) => c.panel), now)} />
       {campaigns.length > 1 ? (
         <nav aria-label="Filter by campaign" className="campaign-filter">
           <Link href="/" className={`chip${selected ? "" : " chip-active"}`} aria-current={selected ? undefined : "page"}>
@@ -99,14 +106,8 @@ async function BoardContent({ searchParams }: { searchParams: SearchParams }) {
 
       <ScrollToCard />
       <div className="session-list">
-        {shown.map((s) => (
-          <SessionCard
-            key={s.id}
-            session={s}
-            roster={rosters.get(s.id) ?? []}
-            panel={panelFor(s, sessions, viewer, now, rosters.get(s.id) ?? [], timeFormat)}
-            timeFormat={timeFormat}
-          />
+        {cards.map(({ s, roster, panel }) => (
+          <SessionCard key={s.id} session={s} roster={roster} panel={panel} timeFormat={timeFormat} />
         ))}
       </div>
 

@@ -11,6 +11,7 @@ import {
   saveCharacter,
   sendTestMessage,
   setCharacterActive,
+  signOut,
   updateDisplayName,
   updateMessageSettings,
   updateTimeFormat,
@@ -19,7 +20,7 @@ import {
 } from "./actions";
 import type { TimeFormat } from "@/lib/time/format-pref";
 import { DISCORD_MESSAGES, DISCORD_UNREACHABLE, MESSAGE_SETTINGS, PROFILE, WAITLIST_SETTINGS } from "@/lib/messages";
-import { Result, submitWithoutReset } from "../forms";
+import { Result, submitWithoutReset, useSuccessCount } from "../forms";
 import { SaveButton } from "../manage/FormButtons";
 import { EditCharacterForm } from "./EditCharacterForm";
 import type { CampaignOption, Character, MessageSettings, TestMessage, WaitlistSettings } from "@/lib/profile/data";
@@ -233,6 +234,18 @@ export function DiscordTestForm({ last }: { last: TestMessage | null }) {
   );
 }
 
+export function SignOutForm() {
+  const [state, action, pending] = useActionState(signOut, null);
+  return (
+    <form action={action}>
+      <button type="submit" className="btn btn-secondary" disabled={pending}>
+        {pending ? "Signing out…" : "Sign out"}
+      </button>
+      <Result state={state} />
+    </form>
+  );
+}
+
 export function AddCharacterForm({
   campaigns,
   canBeWithoutCampaign,
@@ -247,13 +260,14 @@ export function AddCharacterForm({
   returnTo?: string | null;
 }) {
   const [state, action, pending] = useActionState(addCharacter, null);
+  const added = useSuccessCount(state);
   const open = campaigns.filter((c) => c.allows_signups);
   if (open.length === 0 && !canBeWithoutCampaign) {
     return <p className="muted">No campaigns are taking signups right now.</p>;
   }
   return (
-    // key resets the inputs after a successful add.
-    <form action={action} className="stack-form" key={state?.ok ? state.message : "form"}>
+    // key empties the inputs after a successful add.
+    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form" key={added}>
       {returnTo && <input type="hidden" name="return_to" value={returnTo} />}
       <label htmlFor="new_name">Character name</label>
       <input id="new_name" name="name" required maxLength={64} autoComplete="off" />
@@ -311,6 +325,7 @@ export function CharacterItem({
   const [activeState, activeAction, toggling] = useActionState(setCharacterActive, null);
   const [moveState, moveAction, moving] = useActionState(moveCharacter, null);
   const [copyState, copyAction, copying] = useActionState(copyCharacter, null);
+  const copies = useSuccessCount(copyState);
   // Only the last action's result is shown, below the buttons.
   const [last, setLast] = useState<"edit" | "active" | "move" | "copy" | null>(null);
   const [shown, busy] =
@@ -375,7 +390,14 @@ export function CharacterItem({
         {canMove && (
           <details name={panels} key={`move ${c.campaign_id}`}>
             <summary className="btn btn-secondary">Move</summary>
-            <form action={moveAction} onSubmit={() => setLast("move")} className="stack-form">
+            <form
+              action={moveAction}
+              onSubmit={(e) => {
+                setLast("move");
+                submitWithoutReset(moveAction)(e);
+              }}
+              className="stack-form"
+            >
               <input type="hidden" name="character_id" value={c.id} />
               <label htmlFor={`move_${c.id}`}>Move to</label>
               <select id={`move_${c.id}`} name="campaign_id" defaultValue="" required>
@@ -398,9 +420,16 @@ export function CharacterItem({
           </details>
         )}
         {copyName !== null && (
-          <details name={panels} key={copyName}>
+          <details name={panels} key={`copy ${copyName} ${copies}`}>
             <summary className="btn btn-secondary">Copy</summary>
-            <form action={copyAction} onSubmit={() => setLast("copy")} className="stack-form">
+            <form
+              action={copyAction}
+              onSubmit={(e) => {
+                setLast("copy");
+                submitWithoutReset(copyAction)(e);
+              }}
+              className="stack-form"
+            >
               <input type="hidden" name="character_id" value={c.id} />
               <label htmlFor={`copy_name_${c.id}`}>Name of the copy</label>
               <input

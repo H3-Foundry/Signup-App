@@ -21,7 +21,7 @@ export function panelFor(
   roster: RosterEntry[],
   tf: TimeFormat = DEFAULT_TIME_FORMAT,
 ): PanelMode | null {
-  if (s.status === "cancelled") return null;
+  if (s.status === "cancelled") return viewer ? { kind: "closed" } : null;
   const started = now.getTime() >= Date.parse(s.starts_at);
 
   if (!viewer) return started ? null : { kind: "signed-out" };
@@ -58,6 +58,15 @@ export function panelFor(
   return signupMode(s, all, viewer, now, tf);
 }
 
+// How long until the first of these cards opens for signup, in milliseconds, or
+// null if none is waiting for that.
+export function msUntilOpening(panels: (PanelMode | null)[], now: Date): number | null {
+  const waits = panels.flatMap((p) =>
+    p?.kind === "notice" && p.opensAt ? [Date.parse(p.opensAt) - now.getTime()] : [],
+  );
+  return waits.length > 0 ? Math.min(...waits) : null;
+}
+
 // For a player with no confirmed seat here: a form (sign up, switch, or join
 // the waitlist when full), or the reason there is none.
 function signupMode(
@@ -66,7 +75,7 @@ function signupMode(
   viewer: Viewer,
   now: Date,
   tf: TimeFormat,
-): ({ kind: "form" } & SeatForm) | { kind: "notice"; text: string; profileHref?: string } {
+): ({ kind: "form" } & SeatForm) | { kind: "notice"; text: string; profileHref?: string; opensAt?: string } {
   const started = now.getTime() >= Date.parse(s.starts_at);
   if (started) return { kind: "notice", text: BOARD_NOTICE.started };
   if (viewer.campaignOpen.get(s.campaign_id) === false) {
@@ -79,6 +88,7 @@ function signupMode(
     const when = formatOpenTime(opensAt, s.venue_timezone, tf);
     return {
       kind: "notice",
+      opensAt,
       text: !opening || opening.early === "everyone"
         ? BOARD_NOTICE.opensAt(when)
         : opening.early === "regular"

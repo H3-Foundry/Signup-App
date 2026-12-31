@@ -81,7 +81,7 @@ perform private.send_signup_messages();
 perform pg_temp.t('regulars are told: not the DM, 4 (off), 6 (in) or 7', 'postgres', format(told,'opening'), '2,3,5');
 perform pg_temp.t('what it says', 'postgres', format(body,2,'opening'), 'Signup is open for "ZZ Main" (%).%You''re a regular, so you can sign up now, before everyone else!'||chr(10)||'Signup opens for everyone else %.%No seat is held for you%Sign up%turn these messages off%');
 perform pg_temp.t('the DM is told too', 'postgres', format(told,'dm'), '1');
-perform pg_temp.t('and what that says', 'postgres', format(body,1,'dm'), 'Signup is now open for your session "ZZ Main" (%).'||chr(10)||'Regulars can sign up now, and everyone else from %.'||chr(10)||'Reminder: you''re running it in 4 days.%See who has signed up%');
+perform pg_temp.t('and what that says', 'postgres', format(body,1,'dm'), 'Signup is now open for your session "ZZ Main" (%).'||chr(10)||'Regulars can sign up now, and everyone else from %.'||chr(10)||'Reminder: you''re running it in _ days.%See who has signed up%');
 perform pg_temp.t('no reminder yet', 'postgres', format(told,'reminder'), '<null>');
 perform private.send_signup_messages();
 perform pg_temp.t('once each', 'postgres', format('select count(*)::text from public.discord_messages where kind = ''signup_opening'' and profile_id::text like %L', u||'_'), '3');

@@ -292,16 +292,19 @@ export type SessionDefaults = {
   dm_id: string | null;
 };
 
+// The last session that actually happened (owner decision 2026-12-19): published
+// and started before now. Upcoming, cancelled and draft sessions don't count.
+export function lastPlayed(sessions: ManagedSession[], now: Date): ManagedSession | undefined {
+  return sessions.find((s) => s.status === "published" && new Date(s.starts_at) <= now);
+}
+
 export function newSessionDefaults(
   sessions: ManagedSession[], // newest first
   campaign: { usual_table_id: string | null; start_min_level: number | null; start_max_level: number | null },
   userId: string,
   now: Date,
 ): SessionDefaults {
-  // "Previous session" = the last one that actually happened (owner decision
-  // 2026-12-19): started before now and not cancelled. Upcoming sessions and
-  // drafts don't count.
-  const prev = sessions.find((s) => s.status !== "cancelled" && new Date(s.starts_at) <= now);
+  const prev = lastPlayed(sessions, now);
   if (prev) {
     return {
       table_id: prev.table_id,

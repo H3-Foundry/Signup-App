@@ -47,7 +47,7 @@ export const DB_JOIN_WAITLIST: Record<string, string> = {
 // leave_waitlist(): never gives up a confirmed seat.
 export const DB_LEAVE_WAITLIST: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
-  NOT_ON_WAITLIST: "You're not on this waitlist any more. Reload the page to see where you stand.",
+  NOT_ON_WAITLIST: "You're not on this waitlist any more.",
   SESSION_STARTED: "This session has already started.",
 };
 
@@ -65,9 +65,9 @@ export const DB_CANCEL: Record<string, string> = {
 // claim_seat() refusal can come back too; it means the old seat was kept.
 export const DB_SWITCH: Record<string, string> = {
   ...DB_CLAIM,
-  SWITCH_FROM_INVALID: "Your other seat has changed. Reload the page and try again.",
+  SWITCH_FROM_INVALID: "Your other seat has changed. Check your seats, then try again.",
   SWITCH_SAME_SESSION: "You're already signed up for this session.",
-  NOT_OVERLAPPING: "Your other seat isn't at the same time any more. Reload the page and sign up normally.",
+  NOT_OVERLAPPING: "Your other seat isn't at the same time any more, so you can sign up here without switching.",
   SESSION_STARTED: "One of the two sessions has already started, so you can't switch. You kept your seat.",
   SESSION_FULL: "Sorry, this session filled up. You kept your other seat.",
   SEAT_HELD: "The open seat is being held for someone on the waitlist. You kept your other seat.",
@@ -250,6 +250,7 @@ export const ERROR_PAGE = {
 // ---- Profile: display name and characters -------------------------------------
 
 export const PROFILE = {
+  signOutFailed: "Couldn't sign you out, so you're still signed in. Try again.",
   signedOut: "You're signed out. Sign in again.",
   nameLength: (max: number) => `Enter a name of 1 to ${max} characters.`,
   characterNameLength: (max: number) => `Enter a character name of 1 to ${max} characters.`,

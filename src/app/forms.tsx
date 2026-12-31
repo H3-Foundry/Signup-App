@@ -1,7 +1,7 @@
 "use client";
 
 // Shared by the forms: what an action answered, and submitting without a reset.
-import { startTransition } from "react";
+import { startTransition, useState } from "react";
 
 export function Result({
   state,
@@ -17,6 +17,18 @@ export function Result({
       {children}
     </p>
   );
+}
+
+// Counts the successful results. As a form's key it empties the form after a
+// success, and only then.
+export function useSuccessCount(state: { ok: boolean } | null): number {
+  const [seen, setSeen] = useState(state);
+  const [count, setCount] = useState(0);
+  if (state !== seen) {
+    setSeen(state);
+    if (state?.ok) setCount(count + 1);
+  }
+  return count;
 }
 
 // For onSubmit: runs the action without React's automatic form reset, so a

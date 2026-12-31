@@ -8,13 +8,14 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { loadBoard } from "@/lib/board/data";
-import { panelFor } from "@/lib/board/panel";
+import { msUntilOpening, panelFor } from "@/lib/board/panel";
 import { isSessionId } from "@/lib/board/return-to";
 import { loadViewer } from "@/lib/board/viewer";
 import { SESSION_PAGE } from "@/lib/messages";
 import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { loadTimeFormat } from "@/lib/time/format-pref";
+import { RefreshWhenOpen } from "../../RefreshWhenOpen";
 import { SessionCard } from "../../SessionCard";
 import { PageMain } from "../../PageMain";
 
@@ -67,14 +68,12 @@ async function SessionContent({ params }: { params: PageProps<"/sessions/[id]">[
     loadTimeFormat(supabase, userId),
   ]);
   const roster = rosters.get(session.id) ?? [];
+  const panel = panelFor(session, sessions, viewer, now, roster, timeFormat);
 
   return (
-    <SessionCard
-      session={session}
-      roster={roster}
-      panel={panelFor(session, sessions, viewer, now, roster, timeFormat)}
-      timeFormat={timeFormat}
-      ownPage
-    />
+    <>
+      <RefreshWhenOpen inMs={msUntilOpening([panel], now)} />
+      <SessionCard session={session} roster={roster} panel={panel} timeFormat={timeFormat} ownPage />
+    </>
   );
 }

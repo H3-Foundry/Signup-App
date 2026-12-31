@@ -74,19 +74,27 @@ export function BanPlayerForm({
   // The answer the user went back from: its question isn't shown again.
   const [dismissed, setDismissed] = useState<BanState>(null);
   const [player, setPlayer] = useState("");
+  const [reason, setReason] = useState("");
   const [where, setWhere] = useState(coverage.length === 1 ? coverage[0].id : "");
   const asked = state !== dismissed ? state?.confirm : undefined;
   const done = state?.ok && !state.confirm;
+  // Going back and a refusal keep what was filled in; a ban empties the form.
+  const [seen, setSeen] = useState<BanState>(null);
+  if (state !== seen) {
+    setSeen(state);
+    if (state?.confirm) setReason(state.confirm.reason);
+    else if (done) {
+      setPlayer("");
+      setReason("");
+    }
+  }
 
   if (asked) {
     const place = coverage.find((c) => c.id === asked.coverage)?.label ?? "";
     return (
       <form
         action={action}
-        onSubmit={(e) => {
-          submitWithoutReset(action)(e);
-          setPlayer(""); // the form starts empty again afterwards
-        }}
+        onSubmit={submitWithoutReset(action)}
         className="stack-form"
       >
         <input type="hidden" name="player_id" value={asked.target} />
@@ -105,8 +113,6 @@ export function BanPlayerForm({
       </form>
     );
   }
-  // After "Go back", the reason typed before is still there.
-  const reason = state?.confirm?.reason ?? "";
   return (
     <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <label htmlFor="player_id">Player</label>

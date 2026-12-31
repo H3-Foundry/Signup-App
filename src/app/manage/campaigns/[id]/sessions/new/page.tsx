@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { canEditCampaign, loadCampaignDetail } from "@/lib/manage/data";
 import {
+  lastPlayed,
   loadCampaignSessions,
   loadDmOptions,
   loadOwnOpenTimes,
@@ -136,7 +137,7 @@ async function NewSessionContent({ params, searchParams }: Props) {
       <p className="muted hint">
         {copy
           ? SESSION_FORM.copied(copy.title, datePassed)
-          : sessions.some((s) => s.status !== "cancelled" && new Date(s.starts_at) <= now)
+          : lastPlayed(sessions, now)
             ? "Table, times, seat cap, levels and DM are copied from this campaign's last session that took place. Pick the date."
             : "No session of this campaign has taken place yet, so only its usual table and starting level are filled in."}
       </p>
