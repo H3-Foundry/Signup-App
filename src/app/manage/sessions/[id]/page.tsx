@@ -114,9 +114,9 @@ async function EditSessionContent({ params, searchParams }: Props) {
           {told ? SESSION_FORM.playersTold(session.confirmed) : SESSION_FORM.playersNotTold(session.confirmed)}
         </p>
       )}
-      {session.status === "cancelled" && runsCampaign && (
+      {(session.status === "cancelled" || (ended && session.status !== "draft")) && runsCampaign && (
         <div className="return-note">
-          <p>{SESSION_FORM.copyHint}</p>
+          <p>{session.status === "cancelled" ? SESSION_FORM.copyHint : SESSION_FORM.copyHintEnded}</p>
           <p>
             <Link className="btn" href={`/manage/campaigns/${campaign.id}/sessions/new?from=${session.id}`}>
               {SESSION_FORM.copyButton}
@@ -124,7 +124,7 @@ async function EditSessionContent({ params, searchParams }: Props) {
           </p>
         </div>
       )}
-      {ended && <p className="muted">This session has ended.</p>}
+      {ended && (session.status === "draft" || !runsCampaign) && <p className="muted">This session has ended.</p>}
       {/* Null before the session starts, and on a database without attendance. */}
       {attendance && (
         <section className="profile-section" aria-labelledby="attendance-heading">

@@ -386,6 +386,12 @@ export const DB_SESSION: Record<string, string> = {
     "Players are signed up or on the waitlist, so this session can't go back to draft: they would " +
     "keep a place they can no longer see. If it can't go ahead as planned, set it to Cancelled " +
     "instead. The campaign's DMs can then create a new session with the same details from this page.",
+  SESSION_ENDED:
+    "This session has ended, so it can't move to a new date: its players, attendance and recap would " +
+    "come along. The campaign's DMs can create a new session with the same details from this page.",
+  DATE_PASSED:
+    "That date and time have passed, and players are signed up. Pick a future date, or cancel the " +
+    "session if it isn't happening.",
   OPEN_TIME_AFTER_START:
     "The usual signup time falls after this session starts. Set the signup open times for " +
     "this session yourself.",
@@ -483,13 +489,18 @@ export const SESSION_FORM = {
     "Discord if you change the time or cancel.",
   reload: "Reload the page",
   formerDm: (name: string | null) => (name ? `${name} (no longer a DM)` : "Someone who is no longer a DM"),
-  // A cancelled session's page, and the new session made from it.
+  // The page of a cancelled or ended session, and the new session made from it.
   copyHint: "This session is cancelled. You can create a new one with the same details.",
+  copyHintEnded:
+    "This session has ended. To play again, create a new one with the same details. Players, attendance and " +
+    "the recap aren't copied.",
   copyButton: "New session with these details",
   copied: (title: string, datePassed: boolean) =>
-    `The details are copied from the cancelled session "${title}". ` +
+    `The details are copied from the session "${title}". ` +
     (datePassed ? "Its date has passed, so pick a new one. " : "Change what you need. ") +
-    "Players aren't copied: they sign up again.",
+    "Players, attendance and the recap aren't copied: players sign up again.",
+  // Above the title, when the copied session had its own name.
+  renameCopy: (title: string) => `Copied from "${title}". Give this session its own name if you can.`,
 };
 
 // ---- DM/admin pages: attendance and the regulars rule ------------------------------
@@ -588,6 +599,7 @@ export const DB_BANS: Record<string, string> = {
 export const DB_BLOCK: Record<string, string> = {
   NOT_ALLOWED: "You can only block characters in campaigns you run.",
   CHARACTER_NOT_FOUND: "That character no longer exists. Reload the page.",
+  CHARACTER_MOVED: "That character has just moved to a campaign you don't run, so nothing changed. Reload the page.",
 };
 
 export const BANS = {
@@ -733,6 +745,8 @@ export const ARCHIVE = {
 
 export const VENUES = {
   notAdmin: "Only admins can change venues and tables.",
+  alreadyDeleted: "It was already deleted.",
+  goneMeanwhile: "Someone deleted it in the meantime, so there's nothing to save.",
   missingVenue: "Missing venue.",
   missingTable: "Missing table.",
   nameRequired: "Enter a name.",
