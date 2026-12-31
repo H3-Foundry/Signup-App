@@ -101,6 +101,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
   - The rotation table (moved out of phase 2).
   - How people without Discord can join. An open question; no current need.
   - A usability redesign of the site. Goes with the page layout, manage page and design items below.
+  - Leaving the waitlist with one tap from a Discord message.
 
 - (2026-12-27, owner) Two-way messages between DMs and players, in a later phase. Players would need the Messages tab too, and a way to learn they have a reply.
 

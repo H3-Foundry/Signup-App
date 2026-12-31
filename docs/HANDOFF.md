@@ -124,7 +124,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 ## 7. Later phases (don't build yet; design so they fit)
 
-**Phase 2: Fairness** (closed 2026-12-31: everything below is built. Most of its database changes are on dev only; see "Production rollout" in `PROGRESS.md`. Where a later owner decision differs from this text, `PROGRESS.md` has the current rule. Two details are simpler than written: leaving the waitlist from a Discord message takes a link to the session's page and a confirmation, not one tap, and the notice that a held seat was withdrawn has no link; and the offer time limits are settings in the database with no page to edit them.)
+**Phase 2: Fairness** (closed 2026-12-31: everything below is built. Most of its database changes are on dev only; see "Production rollout" in `PROGRESS.md`. Where a later owner decision differs from this text, `PROGRESS.md` has the current rule. Two details are simpler than written: leaving the waitlist from a Discord message takes a link to the session's page and a confirmation, not one tap (a later enhancement, see below), and the notice that a held seat was withdrawn has no link; and the offer time limits are settings in the database with no page to edit them.)
 - **Priority window:** regulars can sign up from a session's priority-open time; everyone else from its general-open time. Enforce by checking who the user is and the current time, never by the link alone. Example default: priority offered Thursday, general opens Sunday at 10:01 for a ~17:00 game. Campaigns set defaults; each session copies them, and the DM can edit them.
 - **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default (3 of 4), which each campaign or single session can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
 - **Waitlist:**
@@ -161,6 +161,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - **Rotation table** that generates upcoming sessions from a repeating pattern. Moved here from phase 2; not built.
 - **How people without Discord can join.** An open question, left unanswered on purpose because nobody needs it right now. Today Discord is the only way to get an account, and the backup email login in phase 3 is planned for existing accounts only, so the answer may change that plan.
 - **Usability redesign of the site.** The pages work, but they need a fresh design that makes them easier to use, the campaign page's Regulars section included. It belongs with the page layout, manage page and visual style items in the parking lot in `PROGRESS.md`.
+- **Leave the waitlist with one tap from a Discord message.** Today it takes a link and a confirmation on the session's page. The "Answer from Discord" buttons in phase 3 cover waitlist offers; this is the same idea for every waitlist message.
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
 
