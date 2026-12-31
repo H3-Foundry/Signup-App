@@ -122,6 +122,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - (2026-12-29, owner) To evaluate in a later phase: whether to suggest another session when one is full. The unused function for it was removed. Details: `docs/HANDOFF.md` section 7, "To evaluate in a later phase".
 
+- (2026-12-31, owner) To evaluate in a later phase, not planned: an admin page to change the waitlist offer time limits. Details: `docs/HANDOFF.md` section 7, "To evaluate in a later phase".
+
 ## Decisions
 
 - 2026-12-31 (owner): the limit of 5 notes an hour from one player about one session stays. When a rescheduled game puts a player in two games at once, they're only messaged; no seat is cancelled automatically for now, and DMs can sort it out in person.

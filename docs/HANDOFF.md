@@ -124,7 +124,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 ## 7. Later phases (don't build yet; design so they fit)
 
-**Phase 2: Fairness** (closed 2026-12-31: everything below is built. Most of its database changes are on dev only; see "Production rollout" in `PROGRESS.md`. Where a later owner decision differs from this text, `PROGRESS.md` has the current rule. Two details are simpler than written: leaving the waitlist from a Discord message takes a link to the session's page and a confirmation, not one tap (a later enhancement, see below), and the notice that a held seat was withdrawn has no link; and the offer time limits are settings in the database with no page to edit them.)
+**Phase 2: Fairness** (closed 2026-12-31: everything below is built. Most of its database changes are on dev only; see "Production rollout" in `PROGRESS.md`. Where a later owner decision differs from this text, `PROGRESS.md` has the current rule. Two details are simpler than written: leaving the waitlist from a Discord message takes a link to the session's page and a confirmation, not one tap (a later enhancement, see below), and the notice that a held seat was withdrawn has no link; and the offer time limits are settings in the database with no page to edit them (to evaluate later, see below).)
 - **Priority window:** regulars can sign up from a session's priority-open time; everyone else from its general-open time. Enforce by checking who the user is and the current time, never by the link alone. Example default: priority offered Thursday, general opens Sunday at 10:01 for a ~17:00 game. Campaigns set defaults; each session copies them, and the DM can edit them.
 - **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default (3 of 4), which each campaign or single session can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
 - **Waitlist:**
@@ -169,6 +169,10 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - Idea from phase 1: a player at a full session sees other sessions at an overlapping time that still have seats.
 - Its database function, `open_overlapping_sessions()`, was never used and was removed in `20261230060000`. The original is in `20261217214759_phase1_schema.sql`.
 - Don't restore it as it was. It ignored later rules: characters sign up only for their own campaign's sessions, bans, and signup opening times. A new version should list only sessions the player can join.
+
+**To evaluate in a later phase: an admin page for the waitlist offer time limits** (owner, 2026-12-31). Not planned work: decide with the owner whether to build it at all.
+- The limits are one set for the whole app, in the database table `waitlist_settings`. Changing one takes a database change.
+- They should rarely change, and a page would add to an interface that needs simplifying. It's worth it only if the owner or the DMs find themselves adjusting them often.
 
 **Final clean-up** (owner, 2026-12-29; once the planned features are built). No change to what people see.
 - Split up the long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`). Each is one long function, so a small change means copying all of it into a new migration.
