@@ -14,11 +14,12 @@ declare
   s text := 'f4000000-0000-4000-8000-0000000000e';   -- + 1..4: sessions
   paused uuid;
   running uuid;
-  held text := 'select coalesce(string_agg(state::text, '' '' order by created_at), ''none'') from public.discord_messages where kind = ''character_moved''';
+  held text;
   heard text;
   later text;
   body text;
 begin
+  held := 'select coalesce(string_agg(state::text, '' '' order by created_at), ''none'') from public.discord_messages where kind = ''character_moved'' and profile_id = ''' || u || '2''';
   heard := 'select count(*)::text from public.discord_messages where kind = ''waitlist_open_seat'' and profile_id = ''' || u || '2''';
   execute $cf$create temp table r(n serial, name text, expect text, got text, ok boolean)$cf$;
   execute $cf$create function pg_temp.t(p_name text, p_sql text, p_expect text) returns void language plpgsql as $f$
