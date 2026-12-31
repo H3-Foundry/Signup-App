@@ -496,8 +496,7 @@ async function saveRecap(formData: FormData): Promise<FormState> {
   const sessionId = textField(formData, "session_id");
   if (!sessionId) return { ok: false, message: SESSION_FORM.notYours };
   // Keep the DM's line breaks; only trim the ends.
-  const raw = formData.get("recap");
-  const recap = typeof raw === "string" ? raw.trim() : "";
+  const recap = textField(formData, "recap");
   if (recap.length > RECAP_MAX) return { ok: false, message: RECAP.tooLong(RECAP_MAX) };
 
   const { data: current, error: readError } = await supabase
