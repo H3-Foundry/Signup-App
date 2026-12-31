@@ -742,6 +742,10 @@ a {
   gap: 0.5rem;
 }
 
+.dm-list .regular-end {
+  flex-basis: 100%;
+}
+
 .role-list .stack-form {
   margin-top: 0.4rem;
 }

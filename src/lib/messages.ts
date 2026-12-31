@@ -528,6 +528,34 @@ export const REGULARS = {
   who: "Regulars can sign up from the priority time. If nobody qualifies yet, everyone can.",
 };
 
+// A campaign's own list of regulars.
+export const DB_REGULARS_LIST: Record<string, string> = {
+  NOT_ALLOWED: "Only this campaign's DMs and admins can change its regulars.",
+  CAMPAIGN_NOT_FOUND: "That campaign no longer exists.",
+  REGULAR_NOT_AVAILABLE: "That player can't be added. Reload the page to see who can.",
+  REGULAR_END_PAST: "The last day can't be in the past.",
+  REGULAR_NOT_LISTED: "That player is no longer on the list. Reload the page.",
+};
+
+export const REGULARS_LIST = {
+  signedOut: "You're signed out. Sign in again.",
+  nobody: "Nobody is listed, so attendance decides who is a regular.",
+  allEnded: "Everyone's last day has passed, so attendance decides who is a regular.",
+  inForce: "Only the players listed here are regulars. Attendance isn't used.",
+  noCharacter: "no character here yet",
+  ended: "ended",
+  nobodyLeft: "There's nobody else to add.",
+  pickPlayer: "Pick a player.",
+  badDate: "That isn't a valid date.",
+  added: "Regular added.",
+  addFailed: "Couldn't add the regular",
+  dateSaved: "Last day saved.",
+  dateFailed: "Couldn't save the last day",
+  removed: "Regular removed.",
+  removeFailed: "Couldn't remove the regular",
+  removeQuestion: (name: string) => `Remove ${name} from this campaign's regulars?`,
+};
+
 // ---- DM/admin pages: recaps ------------------------------------------------------
 
 export const RECAP = {
