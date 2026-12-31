@@ -11,7 +11,8 @@ export type Answer = { content: string; components: unknown[] };
 export type Deps = {
   fetch: typeof fetch;
   publicKey: string; // the Discord application's Public Key, in hex
-  answer: (messageId: string, discordId: string, action: string) => Promise<Answer>;
+  // characterId only comes with the buttons that sign somebody up.
+  answer: (messageId: string, discordId: string, action: string, characterId?: string) => Promise<Answer>;
   // Keeps work going after the response is sent.
   later: (work: Promise<unknown>) => void;
   patienceMs?: number;
@@ -34,7 +35,9 @@ const NEW_MESSAGE = 4;
 const EDIT_LATER = 6;
 const EDIT_NOW = 7;
 const ONLY_FOR_THEM = 1 << 6;
-const CUSTOM_ID = /^(take|no|leave|switch|keep):([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+const ID = "([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})";
+const WAITLIST = new RegExp(`^(take|no|leave|switch|keep):${ID}$`); // action:message
+const SIGNUP = new RegExp(`^(signup|wait|swap|stay):${ID}:${ID}$`); // action:message:character
 
 const FAILED = {
   content: "Something went wrong. Check your signup on the site, with the link in the message.",
@@ -68,11 +71,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const tap = JSON.parse(body) as Interaction;
   if (tap.type === PING) return reply(PONG);
 
-  const match = CUSTOM_ID.exec(tap.data?.custom_id ?? "");
+  const match = WAITLIST.exec(tap.data?.custom_id ?? "") ?? SIGNUP.exec(tap.data?.custom_id ?? "");
   const discordId = tap.user?.id ?? tap.member?.user?.id;
   if (tap.type !== BUTTON || !match || !discordId) return new Response(null, { status: 400 });
 
-  const result = deps.answer(match[2], discordId, match[1]).then(
+  const result = deps.answer(match[2], discordId, match[1], match[3]).then(
     (answer) => ({ ok: true as const, answer }),
     (e) => {
       console.error("discord-buttons:", e instanceof Error ? e.message : "unknown error");

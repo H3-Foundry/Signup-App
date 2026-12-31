@@ -29,7 +29,7 @@ function setup(answer: Deps["answer"] = async () => ANSWER, patienceMs = 1000) {
   const deps: Deps = {
     publicKey: hexKey,
     patienceMs,
-    answer: (...args) => (asked.push(args), answer(...args)),
+    answer: (...args) => (asked.push(args.filter((x) => x !== undefined)), answer(...args)),
     later: (work) => void jobs.push(work),
     fetch: (async (url: string, init: RequestInit) => {
       sent.push({ url, method: init.method as string, body: JSON.parse(init.body as string) });
@@ -72,9 +72,18 @@ test("who tapped is also read from a server's message", async () => {
   assert.deepEqual(asked, [[ID, "902", "leave"]]);
 });
 
+test("the buttons that sign up also say with which character", async () => {
+  const { deps, asked } = setup();
+  const character = ID.replace("0000", "abcd");
+  for (const action of ["signup", "wait", "swap", "stay"]) {
+    assert.equal((await handle(signed(tap(`${action}:${ID}:${character}`)), deps)).status, 200);
+  }
+  assert.deepEqual(asked, ["signup", "wait", "swap", "stay"].map((action) => [ID, "901", action, character]));
+});
+
 test("unknown buttons are refused", async () => {
   const { deps, asked } = setup();
-  for (const id of ["take:nope", `drop:${ID}`, `take:${ID}x`, ""]) {
+  for (const id of ["take:nope", `drop:${ID}`, `take:${ID}x`, `take:${ID}:${ID}`, `signup:${ID}`, `signup:${ID}:nope`, ""]) {
     assert.equal((await handle(signed(tap(id)), deps)).status, 400);
   }
   assert.equal(asked.length, 0);
