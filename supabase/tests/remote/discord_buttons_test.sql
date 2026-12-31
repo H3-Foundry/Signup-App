@@ -1,4 +1,5 @@
--- Buttons in the Discord waitlist messages (migration 20261231230000_discord_buttons):
+-- Buttons in the Discord waitlist messages (migrations 20261231230000_discord_buttons and
+-- 20261231233000_button_spacing):
 -- test for a hosted Supabase project (dev only). Everything rolls back, and the
 -- "error" starts with TEST_RESULTS. Every entry should have "ok": true.
 -- Cast: 1..6 players, 7 DM. Sessions: 1 cap 1, 2 at the same time as 1,
@@ -79,10 +80,14 @@ insert into public.signups(session_id, player_id, character_id, status, confirme
 -- ---- 1. sending ----------------------------------------------------------------
 update public.sessions set seat_cap = 2 where id = (s||1)::uuid;  -- 2 gets an offer
 perform pg_temp.t('an offer has buttons', 'select kind from private.message_buttons where message_id = pg_temp.msg(2, ''waitlist_offer'')', 'offer');
+perform pg_temp.t('not switched on: no extra line', 'select count(*)::text from public.claim_discord_messages(50) where body like ''%tap below%''', '0');
+update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id = (u||2)::uuid;
 perform pg_temp.t('not switched on: sent without', 'select coalesce(components::text, ''none'') from public.claim_discord_messages(50) where discord_id = ''9772''', 'none');
 update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id = (u||2)::uuid;
 insert into private.settings (key, value) values ('discord_buttons', 'on');
 perform pg_temp.t('switched on: sent with both buttons', 'select (components #>> ''{0,components,0,label}'') || ''/'' || (components #>> ''{0,components,1,label}'') || '' '' || (components #>> ''{0,components,0,custom_id}'' = ''take:'' || id) from public.claim_discord_messages(50) where discord_id = ''9772''', 'Take the seat/No thanks true');
+update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id = (u||2)::uuid;
+perform pg_temp.t('...with a line between the link and the buttons', 'select right(body, 20) from public.claim_discord_messages(50) where discord_id = ''9772''', E'\n\nOr just tap below:');
 perform pg_temp.t('sent: its place in Discord is kept', 'select public.finish_discord_message(pg_temp.msg(2, ''waitlist_offer''), 1::smallint, ''sent'', null, null, ''c1'', ''m1'')::text', 'true');
 perform pg_temp.t('...in the database', 'select channel_id || discord_message_id from private.message_buttons where message_id = pg_temp.msg(2, ''waitlist_offer'')', 'c1m1');
 perform pg_temp.t('an open offer keeps its buttons', format(rem, 2, 'waitlist_offer'), 'none');
@@ -189,7 +194,7 @@ perform pg_temp.t('...anything else is reported', 'select count(*)::text from pr
 
 -- ---- 10. permissions ---------------------------------------------------------------
 perform pg_temp.t('players and visitors can''t call any of it', $q$select count(*)::text from pg_proc p, unnest(array['anon', 'authenticated']) x
-  where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message', 'with_buttons', 'button_components', 'buttons_work', 'buttons_to_remove')
+  where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message', 'with_buttons', 'button_components', 'buttons_work', 'buttons_to_remove', 'buttons_to_send')
     and has_function_privilege(x, p.oid, 'execute')$q$, '0');
 perform pg_temp.t('the sender can', $q$select count(*)::text from pg_proc p
   where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message')
