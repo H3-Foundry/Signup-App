@@ -454,6 +454,10 @@
     // (see its index.ts), so it doesn't need a signed-in caller.
     "send-discord-messages": {
       "verify_jwt": false
+    },
+    // Called by Discord, which can't sign in. It checks Discord's signature.
+    "discord-buttons": {
+      "verify_jwt": false
     }
   },
 

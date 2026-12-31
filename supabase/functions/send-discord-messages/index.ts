@@ -9,7 +9,15 @@
 // database knows (private.settings, "sender_name"): never under this folder's
 // name, and never write the name in the repo. It takes no input and returns no
 // data. A call can only send messages that were already due, once.
-import { type ChannelPost, type Outcome, type QueuedMessage, runBatch, runPosts } from "./sender.ts";
+import {
+  type ButtonRemoval,
+  type ChannelPost,
+  type Outcome,
+  type QueuedMessage,
+  runBatch,
+  runButtonRemovals,
+  runPosts,
+} from "./sender.ts";
 
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
@@ -34,8 +42,12 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<unknown
 async function work(): Promise<void> {
   // Checked before taking a batch, so a missing token doesn't use up tries.
   const botToken = requireEnv("DISCORD_BOT_TOKEN");
-  // Each part on its own: a problem with one doesn't hold up the other.
-  const results = await Promise.allSettled([sendMessages(botToken), sendPosts(botToken)]);
+  // Each part on its own: a problem with one doesn't hold up the others.
+  const results = await Promise.allSettled([
+    sendMessages(botToken),
+    sendPosts(botToken),
+    removeOldButtons(botToken),
+  ]);
   for (const r of results) {
     if (r.status === "rejected") console.error("send-discord-messages:", r.reason?.message);
   }
@@ -73,7 +85,22 @@ function sendMessages(botToken: string): Promise<void> {
         p_id: message.id,
         p_attempt: message.attempt,
         ...problem(result),
+        // Only for a message with buttons: where it is, to remove them later.
+        ...(result.outcome === "sent" && result.channelId
+          ? { p_channel_id: result.channelId, p_discord_message_id: result.messageId }
+          : {}),
       });
+    },
+  });
+}
+
+function removeOldButtons(botToken: string): Promise<void> {
+  return runButtonRemovals({
+    fetch,
+    botToken,
+    claim: async () => (await rpc("claim_button_removals", { p_limit: 10 })) as ButtonRemoval[],
+    finish: async (item: ButtonRemoval, result: Outcome) => {
+      await rpc("finish_button_removal", { p_id: item.id, p_attempt: item.attempt, ...problem(result) });
     },
   });
 }
