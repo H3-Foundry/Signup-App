@@ -11,9 +11,16 @@ import { useEffect, useRef, useState } from "react";
 type Result = { ok: boolean; message: string } | null;
 
 // The form's current values as one string, to compare with the saved ones.
+// Hidden fields are left out: nobody types in them, and a save can change them
+// (the version number, for example).
 function snapshot(form: HTMLFormElement): string {
+  const hidden = new Set(
+    [...form.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((i) => i.name),
+  );
   return JSON.stringify(
-    [...new FormData(form).entries()].map(([k, v]) => [k, typeof v === "string" ? v : v.name]),
+    [...new FormData(form).entries()]
+      .filter(([k]) => !hidden.has(k))
+      .map(([k, v]) => [k, typeof v === "string" ? v : v.name]),
   );
 }
 
@@ -31,16 +38,28 @@ export function SaveButton({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const saved = useRef<string | null>(null);
+  // What the last submit sent, until something is typed after it.
+  const sent = useRef<string | null>(null);
+  const editedSince = useRef(false);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     const form = ref.current?.form;
     if (!form) return;
     saved.current = snapshot(form);
-    const check = () => setDirty(snapshot(form) !== saved.current);
+    const check = () => {
+      editedSince.current = true;
+      setDirty(snapshot(form) !== saved.current);
+    };
+    const submitted = () => {
+      sent.current = snapshot(form);
+      editedSince.current = false;
+    };
+    form.addEventListener("submit", submitted);
     form.addEventListener("input", check);
     form.addEventListener("change", check);
     return () => {
+      form.removeEventListener("submit", submitted);
       form.removeEventListener("input", check);
       form.removeEventListener("change", check);
     };
@@ -49,8 +68,11 @@ export function SaveButton({
   useEffect(() => {
     const form = ref.current?.form;
     if (form && result?.ok) {
-      saved.current = snapshot(form);
-      setDirty(false);
+      const now = snapshot(form);
+      // Changes made while the save was running weren't part of it, so they
+      // still need saving.
+      saved.current = editedSince.current && sent.current !== null ? sent.current : now;
+      setDirty(now !== saved.current);
     }
   }, [result]);
 
