@@ -5,9 +5,10 @@
 // Functions > Secrets). SUPABASE_URL and SUPABASE_SECRET_KEYS are provided by
 // Supabase.
 //
-// Anyone who knows the address can call this function, because it is deployed
-// with JWT checks off. That is safe: it takes no input and returns no data. A
-// call can only send messages that were already due, once.
+// It has JWT checks off, so it is deployed under a long random name that only the
+// database knows (private.settings, "sender_name"): never under this folder's
+// name, and never write the name in the repo. It takes no input and returns no
+// data. A call can only send messages that were already due, once.
 import { type ChannelPost, type Outcome, type QueuedMessage, runBatch, runPosts } from "./sender.ts";
 
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };

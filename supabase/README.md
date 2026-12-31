@@ -11,8 +11,8 @@ Run `supabase --help` to see what the CLI can do, or read the [local development
 Messages are queued in `public.discord_messages` and sent by the Edge Function `send-discord-messages` (`functions/send-discord-messages/`). The migration `20261222210000_discord_messages.sql` explains the flow. The migration alone sends nothing; each project also needs:
 
 1. The secret `DISCORD_BOT_TOKEN` in Supabase, under Edge Functions > Secrets. Set by the owner. Never in the repo or chat.
-2. The function deployed with JWT checks off (`supabase/config.jsonc` says so).
-3. The project's address, once: `insert into private.settings (key, value) values ('project_url', 'https://<project ref>.supabase.co');`
+2. The function deployed with JWT checks off, under a long random name instead of the folder's name, different in each project. Never write that name in the repo, a pull request or a log. `supabase functions deploy` would use the folder's name, so don't use it for this one.
+3. The project's address, once: `insert into private.settings (key, value) values ('project_url', 'https://<project ref>.supabase.co');` and the function's name: `insert into private.settings (key, value) values ('sender_name', '<name>');` (migration `20261231210000_sender_address.sql`). To move the sender: deploy it under a new name, update the row, check that a test message arrives, then delete the old function in the Supabase dashboard.
 
 4. For waitlist offers (migration `20261222230000_waitlist_offers.sql`), the site's address, once: `insert into private.settings (key, value) values ('site_url', 'https://<site>');`. It becomes the link in the messages. With migration `20261223171000_session_page_links.sql`, links open `/sessions/<id>`, so that site must already have the page.
 5. For the channel post (migration `20261226240000_channel_posts.sql`), the channel, once: `insert into private.settings (key, value) values ('discord_channel_id', '<channel id>');` (the last number in the channel's link). The bot needs **View Channel** and **Send Messages** there and nothing else. Keep `permissions=0` in the link below and allow those two on that channel only, in the channel's own permissions: anything granted on the bot's role applies in every channel. The bot also gets whatever @everyone may do, so to keep it out of the other channels, deny it **View Channel** on their categories (and on channels that have no category or aren't synced to it). Set the channel only when posts should start; games already open by then aren't posted.
@@ -38,7 +38,7 @@ Before:
 Then, in this order:
 
 1. List prod's applied migrations again, and apply every missing file **in file order**, starting with `20261222210000`. Order matters: later files replace functions from earlier ones. After each one, set its version in `supabase_migrations.schema_migrations` to the number in the file name. Right after the first one, add `site_url` (the live site's address) to `private.settings`, as above, so no message is written without its link.
-2. Deploy the Edge Function `send-discord-messages` (JWT checks off).
+2. Deploy the Edge Function in `functions/send-discord-messages/` under its own random name (JWT checks off), and add `sender_name` to `private.settings`.
 3. Add `project_url` to `private.settings`: from then on, messages go out. Leave `discord_channel_id` out until channel posts should start.
 4. Compare the functions and permissions with dev. The files in `tests/remote/` are for dev; don't run them against real player data without the owner's OK.
 5. The owner sends themselves a test message from their profile on the live site.
