@@ -11,6 +11,7 @@ import {
   loadFormOptions,
   loadMovableCharacters,
 } from "@/lib/manage/data";
+import { loadCampaignRegulars } from "@/lib/manage/regulars";
 import { loadCampaignSessions } from "@/lib/manage/sessions";
 import { CO_DM, MANAGE } from "@/lib/messages";
 import { loadCampaignOptions } from "@/lib/profile/data";
@@ -18,6 +19,7 @@ import { CampaignForm } from "../../CampaignForm";
 import { HandOverForm } from "../../HandOverForm";
 import { MoveCharacterForm } from "../../MoveCharacterForm";
 import { AddCoDmForm, RemoveCoDmForm } from "../../RoleForms";
+import { RegularsList } from "../../RegularsList";
 import { SessionList } from "../../SessionList";
 import { managerGate } from "../../gate";
 import { CreatedNote } from "../../CreatedNote";
@@ -62,10 +64,11 @@ async function EditCampaignContent({ params, searchParams }: Props) {
     );
   }
 
-  const [options, dms, sessions, movable, campaigns] = await Promise.all([
+  const [options, dms, sessions, regulars, movable, campaigns] = await Promise.all([
     loadFormOptions(supabase),
     loadCampaignDms(supabase, campaign.id),
     loadCampaignSessions(supabase, campaign.id),
+    loadCampaignRegulars(supabase, campaign.id),
     loadMovableCharacters(supabase, campaign.id),
     loadCampaignOptions(supabase),
   ]);
@@ -129,6 +132,12 @@ async function EditCampaignContent({ params, searchParams }: Props) {
           </>
         )}
       </section>
+      {regulars && (
+        <section className="profile-section">
+          <h2>Regulars</h2>
+          <RegularsList campaignId={campaign.id} listed={regulars.listed} candidates={regulars.candidates} />
+        </section>
+      )}
       {movable && (
         <section className="profile-section">
           <h2>Move a character</h2>
