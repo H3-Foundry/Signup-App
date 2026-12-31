@@ -83,7 +83,11 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
   return updateProfile(supabase, userId, {
     notify_openings: formData.get("notify_openings") === "on",
     notify_seats: formData.get("notify_seats") === "on",
-    // Only when the form showed these switches (it depends on the role).
+    // Only when the form showed these switches (it depends on the role, or on
+    // the database having them).
+    ...(formData.has("has_signups") && {
+      notify_signups: formData.get("notify_signups") === "on",
+    }),
     ...(formData.has("has_reminders") && {
       notify_reminders: formData.get("notify_reminders") === "on",
     }),

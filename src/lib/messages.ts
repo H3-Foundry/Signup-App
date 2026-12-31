@@ -303,6 +303,7 @@ export const MESSAGE_SETTINGS = {
     "Careful: a waitlist offer only lasts a few hours. With this off, you could be offered a seat " +
     "and lose it, or be seated automatically, without a message. You're still told if the DM " +
     "lowers the number of seats and you lose yours.",
+  signups: "Confirm it when I sign up or join a waitlist",
   reminders: "Tell me who has signed up, 90 minutes before a session I run",
   remindersHint:
     "After that, you also get a message each time a player takes or gives up a seat, until the " +
