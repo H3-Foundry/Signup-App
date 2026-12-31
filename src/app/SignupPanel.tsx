@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { BOARD_NOTICE } from "@/lib/messages";
+import { submitWithoutReset } from "./forms";
 import {
   cancelSignup,
   claimSeat,
@@ -35,7 +36,10 @@ export type SeatForm = {
 
 export type PanelMode =
   | { kind: "signed-out" }
-  | { kind: "notice"; text: string; profileHref?: string }
+  // A cancelled session: nothing to do, only the answer if someone just tried.
+  | { kind: "closed" }
+  // opensAt: when signup opens for this player, if that is what they wait for.
+  | { kind: "notice"; text: string; profileHref?: string; opensAt?: string }
   | ({ kind: "form" } & SeatForm)
   | {
       kind: "waitlisted";
@@ -148,6 +152,7 @@ export function SignupPanel({
   const defaultCharacter = form?.characters.some((c) => c.id === form.defaultCharacterId)
     ? form.defaultCharacterId
     : "";
+  if (mode.kind === "closed" && result?.ok !== false) return null;
 
   return (
     <div className="signup-panel">
@@ -207,8 +212,10 @@ export function SignupPanel({
       {form && (
         <form
           action={wait ? joinAction : from ? switchAction : claimAction}
-          onSubmit={() => {
+          onSubmit={(e) => {
             setLast(wait ? "join" : from ? "switch" : "claim");
+            // A refused signup keeps the character that was picked.
+            submitWithoutReset(wait ? joinAction : from ? switchAction : claimAction)(e);
           }}
           className="stack-form"
         >

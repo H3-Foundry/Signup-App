@@ -4,6 +4,7 @@
 import { useActionState } from "react";
 import type { MovableCharacter } from "@/lib/manage/data";
 import { MOVE, PROFILE } from "@/lib/messages";
+import { submitWithoutReset, useSuccessCount } from "../forms";
 import { moveForPlayer } from "./character-actions";
 
 type Props = {
@@ -14,12 +15,13 @@ type Props = {
 
 export function MoveCharacterForm({ characters, campaigns, canRemove }: Props) {
   const [state, action, pending] = useActionState(moveForPlayer, null);
+  const moved = useSuccessCount(state);
   return (
     <>
       {characters.length === 0 ? (
         <p className="muted">{MOVE.none}</p>
       ) : (
-        <form action={action} className="stack-form">
+        <form key={moved} action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
           <label htmlFor="move_character">Character</label>
           <select id="move_character" name="character_id" defaultValue="" required>
             <option value="" disabled>

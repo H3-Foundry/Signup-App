@@ -20,8 +20,13 @@ import { signedInClient } from "@/lib/supabase/server";
 export type SignupState = { ok: boolean; message: string } | null;
 
 const NOTE_MAX = 1000; // matches the check on signups.note_to_dm
-// Someone else has the seat: the card needs redrawing.
-const SEAT_GONE = ["SESSION_FULL", "SEAT_HELD", "OFFER_EXPIRED"];
+
+// Every refusal also redraws the card: something changed since the page was
+// loaded, so it may be showing an old state.
+function refused(message: string): SignupState {
+  refresh();
+  return { ok: false, message };
+}
 
 function uuidField(value: FormDataEntryValue | null): string | null {
   return isUuid(value) ? value : null;
@@ -29,7 +34,7 @@ function uuidField(value: FormDataEntryValue | null): string | null {
 
 export async function claimSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const { supabase, userId } = await signedInClient();
-  if (!userId) return { ok: false, message: DB_CLAIM.NOT_LOGGED_IN };
+  if (!userId) return refused(DB_CLAIM.NOT_LOGGED_IN);
 
   const sessionId = uuidField(formData.get("session_id"));
   const characterId = uuidField(formData.get("character_id"));
@@ -46,9 +51,7 @@ export async function claimSeat(_prev: SignupState, formData: FormData): Promise
     p_note_to_dm: note || null,
   });
   if (error) {
-    // Redraw the card so it offers the waitlist.
-    if (SEAT_GONE.includes(error.message)) refresh();
-    return { ok: false, message: dbMessage(DB_CLAIM, error.message, SIGNUP.claimFailed) };
+    return refused(dbMessage(DB_CLAIM, error.message, SIGNUP.claimFailed));
   }
 
   refresh();
@@ -59,7 +62,7 @@ export async function claimSeat(_prev: SignupState, formData: FormData): Promise
 // database call. If the new seat can't be taken, the old one is kept.
 export async function switchSeat(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const { supabase, userId } = await signedInClient();
-  if (!userId) return { ok: false, message: DB_SWITCH.NOT_LOGGED_IN };
+  if (!userId) return refused(DB_SWITCH.NOT_LOGGED_IN);
 
   const fromId = uuidField(formData.get("from_signup_id"));
   const sessionId = uuidField(formData.get("session_id"));
@@ -86,8 +89,7 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
   if (error) {
     // A database without the migration (20261228210000). Nothing was switched.
     if (oldNote && error.code === "PGRST202") return { ok: false, message: SIGNUP.oldNoteUnavailable };
-    if (SEAT_GONE.includes(error.message)) refresh();
-    return { ok: false, message: dbMessage(DB_SWITCH, error.message, SIGNUP.switchFailed) };
+    return refused(dbMessage(DB_SWITCH, error.message, SIGNUP.switchFailed));
   }
 
   refresh();
@@ -99,7 +101,7 @@ export async function switchSeat(_prev: SignupState, formData: FormData): Promis
 
 export async function cancelSignup(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const { supabase, userId } = await signedInClient();
-  if (!userId) return { ok: false, message: DB_CANCEL.NOT_LOGGED_IN };
+  if (!userId) return refused(DB_CANCEL.NOT_LOGGED_IN);
 
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
@@ -115,7 +117,7 @@ export async function cancelSignup(_prev: SignupState, formData: FormData): Prom
   if (error) {
     // A database without the migration (20261228220000). Nothing was cancelled.
     if (note && error.code === "PGRST202") return { ok: false, message: SIGNUP.cancelNoteUnavailable };
-    return { ok: false, message: dbMessage(DB_CANCEL, error.message, SIGNUP.cancelFailed) };
+    return refused(dbMessage(DB_CANCEL, error.message, SIGNUP.cancelFailed));
   }
 
   refresh();
@@ -125,7 +127,7 @@ export async function cancelSignup(_prev: SignupState, formData: FormData): Prom
 // Wait for a seat in a full session.
 export async function joinWaitlist(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const { supabase, userId } = await signedInClient();
-  if (!userId) return { ok: false, message: DB_JOIN_WAITLIST.NOT_LOGGED_IN };
+  if (!userId) return refused(DB_JOIN_WAITLIST.NOT_LOGGED_IN);
 
   const sessionId = uuidField(formData.get("session_id"));
   const characterId = uuidField(formData.get("character_id"));
@@ -142,9 +144,7 @@ export async function joinWaitlist(_prev: SignupState, formData: FormData): Prom
     p_note_to_dm: note || null,
   });
   if (error) {
-    // A seat opened in the meantime: redraw the card so it offers the signup.
-    if (error.message === "SEATS_AVAILABLE") refresh();
-    return { ok: false, message: dbMessage(DB_JOIN_WAITLIST, error.message, SIGNUP.joinFailed) };
+    return refused(dbMessage(DB_JOIN_WAITLIST, error.message, SIGNUP.joinFailed));
   }
 
   refresh();
@@ -153,14 +153,14 @@ export async function joinWaitlist(_prev: SignupState, formData: FormData): Prom
 
 export async function leaveWaitlist(_prev: SignupState, formData: FormData): Promise<SignupState> {
   const { supabase, userId } = await signedInClient();
-  if (!userId) return { ok: false, message: DB_LEAVE_WAITLIST.NOT_LOGGED_IN };
+  if (!userId) return refused(DB_LEAVE_WAITLIST.NOT_LOGGED_IN);
 
   const signupId = uuidField(formData.get("signup_id"));
   if (!signupId) return { ok: false, message: SIGNUP.missingSignup };
 
   const { error } = await supabase.rpc("leave_waitlist", { p_signup_id: signupId });
   if (error) {
-    return { ok: false, message: dbMessage(DB_LEAVE_WAITLIST, error.message, SIGNUP.leaveFailed) };
+    return refused(dbMessage(DB_LEAVE_WAITLIST, error.message, SIGNUP.leaveFailed));
   }
 
   refresh();

@@ -10,9 +10,8 @@ import { signedInClient } from "@/lib/supabase/server";
 import { hasSupabaseEnv } from "@/lib/supabase/env";
 import { isSessionId, sessionCardPath } from "@/lib/board/return-to";
 import { loadCampaignOptions, loadCharacters, loadLatestTestMessage, loadMovableCharacters, loadProfile } from "@/lib/profile/data";
-import { signOut } from "./actions";
 import { nextCopyName } from "@/lib/profile/copy-name";
-import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
+import { AddCharacterForm, CharacterItem, DiscordTestForm, DisplayNameForm, MessageSettingsForm, SignOutForm, TimeFormatForm, WaitlistSettingsForm } from "./ProfileForms";
 import { PageMain } from "../PageMain";
 
 export const metadata: Metadata = { title: "Your profile · D&D Session Signup" };
@@ -143,9 +142,7 @@ async function ProfileContent({ searchParams }: { searchParams: SearchParams }) 
         </section>
       )}
 
-      <form action={signOut}>
-        <button type="submit" className="btn btn-secondary">Sign out</button>
-      </form>
+      <SignOutForm />
     </>
   );
 }

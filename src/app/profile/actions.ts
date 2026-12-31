@@ -273,8 +273,9 @@ export async function sendTestMessage(): Promise<FormState> {
   return { ok: true, message: DISCORD_MESSAGES.queued };
 }
 
-export async function signOut() {
+export async function signOut(): Promise<FormState> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) return { ok: false, message: PROFILE.signOutFailed };
   redirect("/");
 }

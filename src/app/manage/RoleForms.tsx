@@ -4,7 +4,7 @@
 // functions behind them decide who may do what; these only show results.
 import Link from "next/link";
 import { useActionState } from "react";
-import { Result, submitWithoutReset } from "../forms";
+import { Result, submitWithoutReset, useSuccessCount } from "../forms";
 import { formatOpenTime } from "@/lib/board/format";
 import { CO_DM, ROLES } from "@/lib/messages";
 import type { TimeFormat } from "@/lib/time/format-pref";
@@ -101,6 +101,7 @@ export function AddCoDmForm({
   candidates: { id: string; display_name: string }[];
 }) {
   const [state, action, pending] = useActionState(addCoDm, null);
+  const added = useSuccessCount(state);
   if (candidates.length === 0) {
     // Keep showing the last result: adding the only remaining DM empties the list.
     return (
@@ -111,7 +112,8 @@ export function AddCoDmForm({
     );
   }
   return (
-    <form action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
+    // key: back to "Pick a DM" after each one, never on to the next name.
+    <form key={added} action={action} onSubmit={submitWithoutReset(action)} className="stack-form">
       <input type="hidden" name="campaign_id" value={campaignId} />
       <label htmlFor="add_dm">Add a co-DM</label>
       <p className="muted hint" id="add_dm_hint">
