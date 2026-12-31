@@ -4,11 +4,15 @@
 --   1. An open seat in the last hour isn't announced while the campaign is paused.
 --   2. A player who moves their own character doesn't get a held message about
 --      an earlier move by a DM.
---   3. A past session that is moved to a future date needs a valid DM, as when
---      it's published.
+--   3. A session that has started and is moved to a later time needs a valid DM,
+--      as when it's published.
 --   4. Blocking a character is refused if it has just left the DM's campaign.
 --   5. A held "session moved" or "back on" message is written again just before
 --      it's sent, so it fits the player's seats at that moment.
+--   6. A session that has ended can't move to a future date: its players,
+--      attendance and recap would come along. The pages offer a copy instead.
+--      And an upcoming game with players can't move to a date in the past,
+--      because after that slip it couldn't be moved back.
 
 -- ---- 1. Open seats in a paused campaign ----------------------------------------------
 create or replace function private.advance_waitlist(p_session_id uuid, p_actor uuid default null)
@@ -392,7 +396,7 @@ begin
 end;
 $$;
 
--- ---- 3. A past session moved to a future date ----------------------------------------
+-- ---- 3. A started session moved to a later time --------------------------------------
 create or replace function private.check_session_has_dm()
 returns trigger
 language plpgsql
@@ -404,8 +408,8 @@ begin
   if auth.uid() is null or new.status <> 'published' or new.starts_at <= now() then
     return new;
   end if;
-  -- New: "and old.starts_at > now()". A past session moved to a future date is
-  -- checked like one that is published now.
+  -- New: "and old.starts_at > now()". A session that has started and is moved to
+  -- a later time is checked like one that is published now.
   if tg_op = 'UPDATE' and old.status = 'published' and old.starts_at > now()
      and new.dm_id is not distinct from old.dm_id then
     return new;
@@ -738,3 +742,34 @@ begin
   returning m.id, p.discord_id, m.body, m.attempts;
 end;
 $$;
+
+-- ---- 6. Ended sessions stay in the past -----------------------------------------------
+create function private.check_ended_session()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Only what someone does on the site: scripts and tests may set up anything.
+  if auth.uid() is null then
+    return new;
+  end if;
+  if old.ends_at <= now() and new.starts_at > now() then
+    raise exception 'SESSION_ENDED';
+  end if;
+  if old.starts_at > now() and new.starts_at <= now() and new.status = 'published'
+     and exists (select 1 from public.signups where session_id = new.id and status <> 'cancelled') then
+    raise exception 'DATE_PASSED';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function private.check_ended_session() from public, anon, authenticated;
+
+-- A draft has no players, so it can go anywhere.
+create trigger check_ended_session
+  before update of starts_at on public.sessions
+  for each row
+  when (old.status <> 'draft' and new.starts_at is distinct from old.starts_at)
+  execute function private.check_ended_session();

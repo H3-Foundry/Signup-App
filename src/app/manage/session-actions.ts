@@ -22,7 +22,7 @@ import {
 } from "@/lib/messages";
 import { RECAP_MAX } from "@/lib/manage/recap";
 import { parseRegulars, type RegularRule } from "@/lib/manage/regulars";
-import { recapVersion, sessionVersion, toLocalInput, type SessionDetails } from "@/lib/manage/sessions";
+import { recapVersion, sessionVersion, toLocalInput, toLocalParts, type SessionDetails } from "@/lib/manage/sessions";
 import { signedInClient, type createClient } from "@/lib/supabase/server";
 
 // Players who'd lose their seat under a lower cap, in their new waitlist order.
@@ -367,6 +367,13 @@ async function saveSession(formData: FormData): Promise<FormState> {
   if (typeof parsed === "string") return { ok: false, message: parsed };
   const venue = await tableVenue(supabase, parsed.fields.table_id);
   if (!venue) return { ok: false, message: SESSION_FORM.badOption };
+
+  // Not to be confirmed first and then refused: the database checks both too.
+  const localNow = toLocalParts(new Date().toISOString(), venue.tz);
+  const toFuture = parsed.start > `${localNow.date} ${localNow.time}`;
+  if (current.status !== "draft" && new Date(current.ends_at) <= new Date() && toFuture) {
+    return { ok: false, message: DB_SESSION.SESSION_ENDED };
+  }
 
   // A cap below the signups: show the DM who would move, and save nothing
   // until they confirm that same list. Only a published session has a waitlist;

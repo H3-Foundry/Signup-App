@@ -16,6 +16,7 @@ declare
   running uuid;
   held text := 'select coalesce(string_agg(state::text, '' '' order by created_at), ''none'') from public.discord_messages where kind = ''character_moved''';
   heard text;
+  later text;
   body text;
 begin
   heard := 'select count(*)::text from public.discord_messages where kind = ''waitlist_open_seat'' and profile_id = ''' || u || '2''';
@@ -106,15 +107,29 @@ perform pg_temp.t('the message is dropped', held, 'expired');
 perform pg_temp.t('the DM can block in their own campaign', format('select pg_temp.act(%L, %L)', u||5, format('select dm_blocked::text from public.set_character_dm_block(%L, true)', h||2)), 'true');
 perform pg_temp.t('and unblock', format('select pg_temp.act(%L, %L)', u||5, format('select dm_blocked::text from public.set_character_dm_block(%L, false)', h||2)), 'false');
 
--- ---- 3. a past session moved to a future date
+-- ---- 3. a started session moved to a later time
+later := 'update public.sessions set starts_at = now() + interval ''6 days'', ends_at = now() + interval ''6 days 3 hours'' where id = %L returning status::text';
+update public.sessions set starts_at = now() - interval '1 hour', ends_at = now() + interval '2 hours' where id = (s||4)::uuid;
 update public.profiles set role = 'player' where id = (u||5)::uuid;
-perform pg_temp.t('refused while its DM is a player', format('select pg_temp.act(%L, %L)', u||6,
-  format('update public.sessions set starts_at = now() + interval ''6 days'', ends_at = now() + interval ''6 days 3 hours'' where id = %L returning status::text', s||4)), 'ERR: NO_VALID_DM');
+perform pg_temp.t('refused while its DM is a player', format('select pg_temp.act(%L, %L)', u||6, format(later, s||4)), 'ERR: NO_VALID_DM');
 perform pg_temp.t('its other details can still be saved', format('select pg_temp.act(%L, %L)', u||6,
   format('update public.sessions set title = ''ZZ Past 2'' where id = %L returning title', s||4)), 'ZZ Past 2');
 update public.profiles set role = 'dm' where id = (u||5)::uuid;
-perform pg_temp.t('allowed with a valid DM', format('select pg_temp.act(%L, %L)', u||6,
-  format('update public.sessions set starts_at = now() + interval ''6 days'', ends_at = now() + interval ''6 days 3 hours'' where id = %L returning status::text', s||4)), 'published');
+perform pg_temp.t('allowed with a valid DM', format('select pg_temp.act(%L, %L)', u||6, format(later, s||4)), 'published');
+
+-- ---- 6. ended sessions stay in the past
+update public.sessions set starts_at = now() - interval '5 days', ends_at = now() - interval '4 days 20 hours' where id = (s||4)::uuid;
+perform pg_temp.t('an ended session can''t move to a future date', format('select pg_temp.act(%L, %L)', u||5, format(later, s||4)), 'ERR: SESSION_ENDED');
+perform pg_temp.t('its date in the past can be corrected', format('select pg_temp.act(%L, %L)', u||5,
+  format('update public.sessions set starts_at = starts_at - interval ''1 day'', ends_at = ends_at - interval ''1 day'' where id = %L returning status::text', s||4)), 'published');
+update public.sessions set status = 'cancelled' where id = (s||4)::uuid;
+perform pg_temp.t('nor when it was cancelled', format('select pg_temp.act(%L, %L)', u||5, format(later, s||4)), 'ERR: SESSION_ENDED');
+update public.sessions set status = 'draft' where id = (s||4)::uuid;
+perform pg_temp.t('a draft can move', format('select pg_temp.act(%L, %L)', u||5, format(later, s||4)), 'draft');
+perform pg_temp.t('an upcoming game with players can''t move to the past', format('select pg_temp.act(%L, %L)', u||5,
+  format('update public.sessions set starts_at = now() - interval ''20 days'', ends_at = now() - interval ''19 days 20 hours'' where id = %L returning status::text', s||2)), 'ERR: DATE_PASSED');
+perform pg_temp.t('without players it can', format('select pg_temp.act(%L, %L)', u||5,
+  format('update public.sessions set starts_at = now() - interval ''20 days'', ends_at = now() - interval ''19 days 20 hours'' where id = %L returning status::text', s||3)), 'published');
 
   raise exception 'TEST_RESULTS %', (select json_agg(json_build_object('n',n,'ok',ok,'name',name,'got',got) order by n) from r);
 end

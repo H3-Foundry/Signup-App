@@ -172,6 +172,7 @@ export function SessionForm({
   sessionId = null,
   version = "",
   copied = false,
+  titleHint = null,
   canChangeDm = true,
   openDefaultHint = null,
   timeFormat,
@@ -187,8 +188,10 @@ export function SessionForm({
   sessionId?: string | null;
   // Editing: sessionVersion() of the details shown here.
   version?: string;
-  // Creating: filled in from a cancelled session.
+  // Creating: filled in from a cancelled or ended session.
   copied?: boolean;
+  // Creating from a session with its own name: asks for a new one.
+  titleHint?: string | null;
   // A fill-in DM can edit the session but not hand it to someone else.
   canChangeDm?: boolean;
   // What the database fills in when the opening times are left empty.
@@ -240,6 +243,7 @@ export function SessionForm({
 
       <label htmlFor="title">Title (optional)</label>
       <p className="muted hint" id="title_hint">
+        {titleHint && <>{titleHint} </>}
         Leave empty to use the campaign name, &quot;{campaignName}&quot;.
       </p>
       <input
