@@ -588,6 +588,7 @@ export const DB_BANS: Record<string, string> = {
 export const DB_BLOCK: Record<string, string> = {
   NOT_ALLOWED: "You can only block characters in campaigns you run.",
   CHARACTER_NOT_FOUND: "That character no longer exists. Reload the page.",
+  CHARACTER_MOVED: "That character has just moved to a campaign you don't run, so nothing changed. Reload the page.",
 };
 
 export const BANS = {
@@ -733,6 +734,8 @@ export const ARCHIVE = {
 
 export const VENUES = {
   notAdmin: "Only admins can change venues and tables.",
+  alreadyDeleted: "It was already deleted.",
+  goneMeanwhile: "Someone deleted it in the meantime, so there's nothing to save.",
   missingVenue: "Missing venue.",
   missingTable: "Missing table.",
   nameRequired: "Enter a name.",

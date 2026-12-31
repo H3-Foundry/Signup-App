@@ -46,6 +46,17 @@ function isKnownTimezone(tz: string): boolean {
   }
 }
 
+// RLS turns a refused change into "0 rows", and so does a row that's gone.
+// Anyone can read venues and tables, so looking it up tells which it was.
+async function isGone(
+  supabase: Awaited<ReturnType<typeof signedInClient>>["supabase"],
+  table: "venues" | "game_tables",
+  id: string,
+): Promise<boolean> {
+  const { data, error } = await supabase.from(table).select("id").eq("id", id).maybeSingle();
+  return !error && !data;
+}
+
 function parseSort(raw: string): number | null {
   if (raw === "") return 0;
   if (!/^\d{1,3}$/.test(raw)) return null;
@@ -87,7 +98,10 @@ export async function saveVenue(_prev: FormState, formData: FormData): Promise<F
     .eq("id", id)
     .maybeSingle<{ timezone: string }>();
   if (curErr) return { ok: false, message: `${VENUES.saveFailed}: ${curErr.message}` };
-  if (!current) return { ok: false, message: VENUES.missingVenue };
+  if (!current) {
+    refresh();
+    return { ok: false, message: VENUES.goneMeanwhile };
+  }
   if (current.timezone !== timezone) {
     const { count, error: cErr } = await supabase
       .from("sessions")
@@ -102,7 +116,11 @@ export async function saveVenue(_prev: FormState, formData: FormData): Promise<F
   if (error) {
     return { ok: false, message: dbError(error, VENUES.venueNameTaken, VENUES.saveFailed, VENUES.saveFailed) };
   }
-  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  if (!data || data.length === 0) {
+    if (!(await isGone(supabase, "venues", id))) return { ok: false, message: VENUES.notAdmin };
+    refresh();
+    return { ok: false, message: VENUES.goneMeanwhile };
+  }
   refresh();
   return { ok: true, message: VENUES.saved };
 }
@@ -117,7 +135,11 @@ export async function deleteVenue(_prev: FormState, formData: FormData): Promise
   if (error) {
     return { ok: false, message: dbError(error, VENUES.venueNameTaken, VENUES.venueInUse, VENUES.deleteFailed) };
   }
-  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  if (!data || data.length === 0) {
+    if (!(await isGone(supabase, "venues", id))) return { ok: false, message: VENUES.notAdmin };
+    refresh();
+    return { ok: true, message: VENUES.alreadyDeleted };
+  }
   refresh();
   return { ok: true, message: VENUES.deleted };
 }
@@ -156,7 +178,11 @@ export async function saveTable(_prev: FormState, formData: FormData): Promise<F
   if (error) {
     return { ok: false, message: dbError(error, VENUES.tableNameTaken, VENUES.saveFailed, VENUES.saveFailed) };
   }
-  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  if (!data || data.length === 0) {
+    if (!(await isGone(supabase, "game_tables", id))) return { ok: false, message: VENUES.notAdmin };
+    refresh();
+    return { ok: false, message: VENUES.goneMeanwhile };
+  }
   refresh();
   return { ok: true, message: VENUES.saved };
 }
@@ -171,7 +197,11 @@ export async function deleteTable(_prev: FormState, formData: FormData): Promise
   if (error) {
     return { ok: false, message: dbError(error, VENUES.tableNameTaken, VENUES.tableInUse, VENUES.deleteFailed) };
   }
-  if (!data || data.length === 0) return { ok: false, message: VENUES.notAdmin };
+  if (!data || data.length === 0) {
+    if (!(await isGone(supabase, "game_tables", id))) return { ok: false, message: VENUES.notAdmin };
+    refresh();
+    return { ok: true, message: VENUES.alreadyDeleted };
+  }
   refresh();
   return { ok: true, message: VENUES.deleted };
 }
