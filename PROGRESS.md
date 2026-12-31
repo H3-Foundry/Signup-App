@@ -85,15 +85,22 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - 2026-12-31 (owner decision): **The Discord sender's address is a setting. The migration is on dev since 2026-12-31 with the owner's OK, not on prod.** Migration `20261231210000_sender_address`: the Edge Function is deployed under a long random name, and the database reads that name from `private.settings` (`sender_name`), so the repo no longer says where it is. Order matters: deploy under the new name, set the row, then apply the migration; without the row, messages wait. Moving it later needs no migration (see `supabase/README.md`). Test: `sender_address_test.sql` (6).
 - 2026-12-31 (owner's request): **More small fixes from the general review. The migration is on dev since 2026-12-31 with the owner's OK, not on prod.** Migration `20261231220000_leave_list_fixes` (functions and triggers): an open seat in the last hour isn't announced while the campaign is paused; a player who moves their own character no longer gets a held message about a DM's earlier move; a started session moved to a later time needs a valid DM, as when it's published; blocking a character is refused if it has just moved to another campaign; a held "session moved" or "back on" message is written again just before it's sent (`private.schedule_message_body`). Pages: saving or deleting a venue or table that's already gone says so instead of "Only admins…". Test `leave_list_test.sql`. Also (owner decision, same day): **a session that has ended can't move to a future date; its page offers a copy instead** ("New session with these details", as for cancelled ones). Players, attendance and the recap aren't copied. A session with its own name becomes "Copy 1 of …" with a hint to pick a new name; one named after its campaign keeps that. An upcoming game with players can't be moved to a past date, since that slip couldn't be undone.
 
+- 2026-12-31 (owner decision): **Phase 2 is closed.** Everything in it is built, except the rotation table, which moved to a later phase. Closed means built and on dev: most of its database changes still wait for the production rollout below. Docs only.
+
 ## Next
 
-- **Priority windows and regulars** (all 7 steps built and on dev; none of the database changes are on prod, which waits for the server owner's OK for the bot): 1. attendance and the rule in the database (done, on dev), 2. attendance page and the N of M fields (done), 3. the owner's past attendance on dev as private records (done), 4. early signup for regulars and 5. default opening times (3 days before / same day, 10:01) (both done, on dev), 6. messages to regulars (done, on dev), 7. a channel post on the day (done, on dev). Character rules are built, see above. The rotation table is on hold until the owner asks.
+- **Priority windows and regulars** (all 7 steps built and on dev; none of the database changes are on prod, which waits for the server owner's OK for the bot): 1. attendance and the rule in the database (done, on dev), 2. attendance page and the N of M fields (done), 3. the owner's past attendance on dev as private records (done), 4. early signup for regulars and 5. default opening times (3 days before / same day, 10:01) (both done, on dev), 6. messages to regulars (done, on dev), 7. a channel post on the day (done, on dev). Character rules are built, see above. The rotation table is no longer part of phase 2 (see Parking lot).
 - **Production rollout** (waiting, not a development task): the group's server owner has to agree to the bot, probably after the holidays. Prod gets its own Discord app and bot (owner's choice); dev keeps its bot in a private server. Every database change after `20261222220000` is on dev only. Steps: `supabase/README.md`, "Production rollout". Until then the live waitlist is first come, first served, and a cap below the signups is refused.
 
 1. Phase 1 milestone check on production: the owner creates the real venue and tables (Manage → Venues / Tables), a real campaign and session, and a test signup with a friend.
 2. Optional small migration: indexes for the unindexed foreign keys the advisor lists (`docs/schema-review-notes.md`).
 
 ## Parking lot
+
+- (2026-12-31, owner) For a later phase, number not chosen yet; details in `docs/HANDOFF.md` section 7, "Later, phase not chosen yet":
+  - The rotation table (moved out of phase 2).
+  - How people without Discord can join. An open question; no current need.
+  - A usability redesign of the site. Goes with the page layout, manage page and design items below.
 
 - (2026-12-27, owner) Two-way messages between DMs and players, in a later phase. Players would need the Messages tab too, and a way to learn they have a reply.
 
@@ -115,6 +122,9 @@ Update this at the end of every thread so the next one can pick up cleanly.
 - (2026-12-29, owner) To evaluate in a later phase: whether to suggest another session when one is full. The unused function for it was removed. Details: `docs/HANDOFF.md` section 7, "To evaluate in a later phase".
 
 ## Decisions
+
+- 2026-12-31 (owner): the limit of 5 notes an hour from one player about one session stays. When a rescheduled game puts a player in two games at once, they're only messaged; no seat is cancelled automatically for now, and DMs can sort it out in person.
+- 2026-12-31 (owner): the rotation table moves to a later phase, so phase 2 can close. This replaces "on hold" in the 2026-12-22 entry below.
 
 - 2026-12-29 (owner), session status: once published, a session can't go back to draft if any seats are taken; the DM cancels it and can create a new one with the same details. A save is refused if the session changed since the page was opened.
 - 2026-12-29 (owner), returning to a page: if you leave a page and come back, or reload it, it shows the current status. New pages use `PageMain` instead of `<main>`.

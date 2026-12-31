@@ -76,7 +76,7 @@ Check current docs and free-tier limits for each service rather than relying on 
 | `game_tables` | Table 1, Table 2, … |
 | `venues` | e.g. The Broken Dice Guild |
 | `sessions` | Campaign, title (**defaults to the campaign name**, DM can edit), date, start time, end time, venue, table, DM (per session, for fill-ins), seat cap, level, description, status, priority-open time, general-open time, recap |
-| `rotation` | Repeating pattern used to generate upcoming sessions |
+| `rotation` (later phase) | Repeating pattern used to generate upcoming sessions |
 | `signups` | Session, player, character, status (`confirmed` / `waitlist` / `cancelled`), optional note to DM, timestamps |
 | `waitlist_offers` (phase 2) | Signup, offered at, expires at, outcome |
 | `attendance_sheets`, `attendance` | One sheet per marked session (or a past game day from before the app: campaign and date only), marked by, marked at. One row per player on it: came or didn't |
@@ -124,7 +124,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 ## 7. Later phases (don't build yet; design so they fit)
 
-**Phase 2: Fairness**
+**Phase 2: Fairness** (closed 2026-12-31: everything below is built. Most of its database changes are on dev only; see "Production rollout" in `PROGRESS.md`. Where a later owner decision differs from this text, `PROGRESS.md` has the current rule. Two details are simpler than written: leaving the waitlist from a Discord message takes a link to the session's page and a confirmation, not one tap, and the notice that a held seat was withdrawn has no link; and the offer time limits are settings in the database with no page to edit them.)
 - **Priority window:** regulars can sign up from a session's priority-open time; everyone else from its general-open time. Enforce by checking who the user is and the current time, never by the link alone. Example default: priority offered Thursday, general opens Sunday at 10:01 for a ~17:00 game. Campaigns set defaults; each session copies them, and the DM can edit them.
 - **Regulars:** a player is a regular for a campaign if they're on its manual list and the entry hasn't expired, **or** they attended N of the campaign's last M sessions. N and M have a system default (3 of 4), which each campaign or single session can override. Unmarked sessions are left out of the calculation. No-shows count as not attending, with no other penalty.
 - **Waitlist:**
@@ -138,7 +138,8 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
   - Every waitlist notification includes a one-tap "leave the waitlist" option.
   - Lowering a cap below current signups moves the latest signups to the waitlist and notifies them, after a warning to the DM.
 - **Bans:** a DM's private list (visible only to that DM and admins), scoped to one campaign or all of that DM's campaigns, plus a global list that all DMs and admins can see. Banned players see a neutral "unable to sign up, please contact an admin."
-- Rotation table that generates upcoming sessions. Campaign staff, so co-DMs and fill-in DMs work.
+- Campaign staff, so co-DMs and fill-in DMs work.
+- The rotation table was moved out of this phase (owner, 2026-12-31); see "Later, phase not chosen yet" below.
 
 **Phase 3: Notifications**
 - Profile preference: Discord DM, email, or both. Email addresses are verified before use.
@@ -155,6 +156,11 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Phase 5: Calendar**
 - Month view colored by campaign, a list view on phones, filters, DMs click a day to create a session, and a calendar subscribe link (an iCal feed).
+
+**Later, phase not chosen yet** (owner, 2026-12-31; ask the owner which phase before starting any of these)
+- **Rotation table** that generates upcoming sessions from a repeating pattern. Moved here from phase 2; not built.
+- **How people without Discord can join.** An open question, left unanswered on purpose because nobody needs it right now. Today Discord is the only way to get an account, and the backup email login in phase 3 is planned for existing accounts only, so the answer may change that plan.
+- **Usability redesign of the site.** The pages work, but they need a fresh design that makes them easier to use, the campaign page's Regulars section included. It belongs with the page layout, manage page and visual style items in the parking lot in `PROGRESS.md`.
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
 
@@ -206,15 +212,15 @@ Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or 
 
 ### Planned: Users tab (archive, ban, deletion)
 
-Added 2026-12-22 at the owner's request. **Planned for phase 2, built first there together with bans. No schema change has been made.** The admin "Roles" tab was renamed **Users** (`/manage/users`) to hold this. Review the open questions with the owner before writing a migration.
+Added 2026-12-22 at the owner's request. **Bans and archiving were built in phase 2** (2026-12-28; decisions in `PROGRESS.md`). There is still no delete in the app. The admin "Roles" tab was renamed **Users** (`/manage/users`) to hold this.
 
-- **Bans are built** (2026-12-28; decisions in `PROGRESS.md`), on their own tab under Manage. That answers questions 3 to 5 below.
+- Bans have their own tab under Manage. Questions 1 to 5 below are answered; question 6 is still open.
 - **Global ban** (admins): a `bans` row keyed on the player's **Discord ID** as well as the profile, so deleting an account and signing in again doesn't escape it. `claim_seat()` refuses a banned player in the same transaction (neutral message: "unable to sign up, please contact an admin"). The phase 2 DM-scoped bans (one campaign, or all of a DM's campaigns) use the same table with a scope column.
 - **Archive** (admins): hide a person who has stopped playing from lists and pickers without losing history (rosters, recaps, attendance still show them). Reversible. Archiving never deletes anything.
 - **Delete: no hard delete in the app.** Signups reference the player without cascading (on purpose, so history can't vanish), and removing a Supabase login needs the server's secret key, which the app never holds. A real deletion (for example a request to remove someone's data) is a rare manual step in Supabase, following written steps: delete their signups, then their `auth.users` row, which cascades to profile, characters, character classes and campaign memberships. Rosters of past sessions lose that player.
 - **Test resets on dev** (owner, 2026-12-22): testers sign in on the preview (dev database); afterwards the same manual steps reset them on dev, after the owner confirms the counts. Never on prod with real players.
 
-Open questions:
+Questions from the original plan (only 6 is still open):
 1. Can an archived player still sign in? If they do, are they un-archived automatically, or do they see "contact an admin"?
 2. Does archiving cancel their upcoming seats, refuse until they're cancelled, or leave them?
 3. Should a ban also hide the player's characters from rosters, or only stop new signups?
