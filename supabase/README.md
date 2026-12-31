@@ -24,6 +24,8 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
    4. Deploy the current sender (`functions/send-discord-messages/`, same name as before). An older one ignores the buttons.
    5. `insert into private.settings (key, value) values ('discord_buttons', 'on');`
 
+   The "Sign up" buttons (migration `20261231235500_signup_buttons.sql`) use the same setup. If `discord-buttons` was deployed before that migration existed, deploy its new version under the same name first: the old one refuses these taps.
+
    To stop sending buttons, delete that row. If Discord's checks of the address ever fail, it removes the address and emails the application's owner: taps then fail, but the links in the messages still work.
 
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
@@ -32,7 +34,7 @@ The bot can only message people who share a Discord server with it. Add it with 
 
 With migration `20261230070000_failure_alerts.sql`, admins get Discord alerts and a page at Manage > Status. Neither can report that the site, the database, the timer or the bot is down. For that, point a free uptime checker at `https://<site>/health`: it answers 200 while all of those work, else 503. It reveals nothing about what is wrong.
 
-Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `node --test functions/discord-buttons/taps.test.ts`, `tests/remote/discord_buttons_test.sql`, `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
+Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `node --test functions/discord-buttons/taps.test.ts`, `tests/remote/discord_buttons_test.sql`, `tests/remote/signup_buttons_test.sql`, `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
 
 ## Production rollout
 

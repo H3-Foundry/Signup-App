@@ -1,5 +1,5 @@
 // Edge Function: Discord calls this when somebody taps a button in a message
-// from the bot (see the discord_buttons migration).
+// from the bot (see the migrations discord_buttons and signup_buttons).
 //
 // Secrets it reads: DISCORD_PUBLIC_KEY (set by the owner in Supabase, Edge
 // Functions > Secrets; from the Discord application's General Information page).
@@ -18,15 +18,17 @@ function requireEnv(name: string): string {
   return value;
 }
 
-async function answer(messageId: string, discordId: string, action: string): Promise<Answer> {
+async function answer(messageId: string, discordId: string, action: string, characterId?: string): Promise<Answer> {
+  const name = characterId ? "answer_signup_message" : "answer_waitlist_message";
   const secretKey = (JSON.parse(requireEnv("SUPABASE_SECRET_KEYS")) as Record<string, string>)["default"];
-  const res = await fetch(`${requireEnv("SUPABASE_URL")}/rest/v1/rpc/answer_waitlist_message`, {
+  const res = await fetch(`${requireEnv("SUPABASE_URL")}/rest/v1/rpc/${name}`, {
     method: "POST",
     // The new secret keys go in "apikey" only, never in "Authorization".
     headers: { apikey: secretKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_message_id: messageId, p_discord_id: discordId, p_action: action }),
+    // Without a character, JSON.stringify leaves p_character_id out.
+    body: JSON.stringify({ p_message_id: messageId, p_discord_id: discordId, p_action: action, p_character_id: characterId }),
   });
-  if (!res.ok) throw new Error(`answer_waitlist_message failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`${name} failed: ${res.status} ${await res.text()}`);
   return res.json();
 }
 
