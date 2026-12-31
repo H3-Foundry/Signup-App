@@ -40,7 +40,7 @@ A web app where players in a Discord D&D group reserve seats at weekly Sunday ga
 | Hosting | Vercel. `main` = production; every branch gets a preview URL |
 | Source control | GitHub. The repo is **public, owned by the owner's GitHub organization** (Vercel's free plan can't deploy private org repos). The Claude GitHub App is installed on the org |
 | Where Claude works | A Claude Code **Project** with cloud threads that work on the GitHub repo, not a local folder |
-| Email (phase 3) | Resend, from a custom domain (not yet bought) |
+| Email (future enhancement, not scheduled) | Resend, from a custom domain (not yet bought) |
 | Domain and DNS | Cloudflare (domain not yet bought; use the Vercel URL until then) |
 | Scheduled jobs | Supabase scheduled tasks (pg_cron) rather than Vercel cron |
 
@@ -142,12 +142,11 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - The rotation table was moved out of this phase (owner, 2026-12-31); see "Later, phase not chosen yet" below.
 
 **Phase 3: Notifications**
-- Profile preference: Discord DM, email, or both. Email addresses are verified before use.
-- Confirmations, reminders, seat changes, waitlist offers, and an email to the DM on each signup.
+- **Discord only** (owner, 2026-12-31). Everything that needs email moved to a future enhancement, not scheduled; see "Future enhancement: email" below.
+- Built early, in phase 2: messages about signup opening, waitlist seats and changed games, and the reminder to DMs 90 minutes before a game. Still to build: a confirmation when a player signs up, and a reminder to players before their game.
 - **Answer from Discord** (owner, 2026-12-23; first piece of this phase): "Take the seat" and "No thanks" buttons inside the waitlist message, so nobody has to sign in on the site. Needs a public endpoint that checks Discord's request signature. Discord allows one such endpoint per app, so dev and prod each need their own Discord app. The page per session stays as the fallback.
-- Discord DMs need a bot. Fall back to email or a role ping if a player blocks DMs.
+- Discord DMs need a bot. If a player blocks DMs, a role ping is the only fallback left without email. **Not confirmed:** ask the owner whether to build it.
 - Optional channel posts of signups and seats left (owner, 2026-12-23: probably just one channel for everything; settle this against "per campaign" when building it): **off by default**, on per campaign, ideally one message per session edited in place. Built early, in phase 2 (2026-12-26): one post per game in one channel for all campaigns, edited in place; no switch per campaign.
-- Backup **email login, linked to an existing account only** (it can't create new accounts), for when Discord is down.
 
 **Phase 4: Messaging and attendance**
 - In-app player ↔ DM messages. Notifications say only that a new message arrived. Block and report.
@@ -157,9 +156,15 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 **Phase 5: Calendar**
 - Month view colored by campaign, a list view on phones, filters, DMs click a day to create a session, and a calendar subscribe link (an iCal feed).
 
+**Future enhancement: email** (owner, 2026-12-31; not scheduled, because it needs a domain the owner doesn't want to buy yet. Don't start any of it without the owner.)
+- Profile preference: Discord DM, email, or both. Email addresses are verified before use.
+- An email to the DM on each signup.
+- Email as the fallback when a player blocks the bot's messages.
+- Backup **email login, linked to an existing account only** (it can't create new accounts), for when Discord is down.
+
 **Later, phase not chosen yet** (owner, 2026-12-31; ask the owner which phase before starting any of these)
 - **Rotation table** that generates upcoming sessions from a repeating pattern. Moved here from phase 2; not built.
-- **How people without Discord can join.** An open question, left unanswered on purpose because nobody needs it right now. Today Discord is the only way to get an account, and the backup email login in phase 3 is planned for existing accounts only, so the answer may change that plan.
+- **How people without Discord can join.** An open question, left unanswered on purpose because nobody needs it right now. Today Discord is the only way to get an account, and the backup email login (a future enhancement, not scheduled) is planned for existing accounts only, so the answer may change that plan.
 - **Usability redesign of the site.** The pages work, but they need a fresh design that makes them easier to use, the campaign page's Regulars section included. It belongs with the page layout, manage page and visual style items in the parking lot in `PROGRESS.md`.
 - **Leave the waitlist with one tap from a Discord message.** Today it takes a link and a confirmation on the session's page. The "Answer from Discord" buttons in phase 3 cover waitlist offers; this is the same idea for every waitlist message.
 
