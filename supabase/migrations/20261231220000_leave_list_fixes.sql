@@ -1,4 +1,4 @@
--- Small fixes (owner decision, 2026-12-31). Functions and one trigger only: no
+-- Small fixes (owner decision, 2026-12-31). Functions and triggers only: no
 -- table and no saved row changes. Each function is a full copy of the one it
 -- replaces; search for "New" to find what changed.
 --   1. An open seat in the last hour isn't announced while the campaign is paused.
