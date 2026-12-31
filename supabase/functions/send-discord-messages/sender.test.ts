@@ -2,7 +2,7 @@
 // Uses a fake Discord; nothing is sent.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type ChannelPost, type Outcome, type QueuedMessage, runBatch, sendOne, sendPost } from "./sender.ts";
+import { type ChannelPost, type Outcome, type QueuedMessage, removeButtons, runBatch, sendOne, sendPost } from "./sender.ts";
 
 const msg = (n: number): QueuedMessage => ({
   id: `0000000${n}-1111-4222-8333-444444444444`,
@@ -101,4 +101,28 @@ test("missing permission is tried again; a deleted post is not", async () => {
   assert.deepEqual(await sendPost(post(null), denied), { outcome: "retry", error: "discord_50013", stop: false });
   const gone = fakeDiscord([json(404, { code: 10008 })]);
   assert.deepEqual(await sendPost(post("555"), gone), { outcome: "failed", error: "discord_10008" });
+});
+
+test("a message with buttons: sends them, and returns where the message is", async () => {
+  const d = fakeDiscord([json(200, { id: "chan" }), json(200, { id: "m" })]);
+  const components = [{ type: 1, components: [] }];
+  assert.deepEqual(await sendOne({ ...msg(1), components }, d), { outcome: "sent", messageId: "m", channelId: "chan" });
+  assert.deepEqual(d.calls[1].body.components, components);
+});
+
+test("a message without buttons doesn't mention them", async () => {
+  const d = fakeDiscord([json(200, { id: "chan" }), json(200, { id: "m" })]);
+  assert.deepEqual(await sendOne({ ...msg(1), components: null }, d), { outcome: "sent" });
+  assert.ok(!("components" in d.calls[1].body));
+});
+
+test("removing buttons edits the message in place, without a ping", async () => {
+  const item = { id: "x", channel_id: "77", discord_message_id: "555", body: "You have a seat", attempt: 1 };
+  const d = fakeDiscord([json(200, { id: "555" })]);
+  assert.deepEqual(await removeButtons(item, d), { outcome: "sent" });
+  assert.equal(d.calls[0].method, "PATCH");
+  assert.match(d.calls[0].url, /\/channels\/77\/messages\/555$/);
+  assert.deepEqual(d.calls[0].body, { content: "You have a seat", components: [], allowed_mentions: { parse: [] } });
+  const gone = fakeDiscord([json(404, { code: 10008 })]);
+  assert.deepEqual(await removeButtons(item, gone), { outcome: "failed", error: "discord_10008" });
 });

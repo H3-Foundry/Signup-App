@@ -17,13 +17,22 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
 4. For waitlist offers (migration `20261222230000_waitlist_offers.sql`), the site's address, once: `insert into private.settings (key, value) values ('site_url', 'https://<site>');`. It becomes the link in the messages. With migration `20261223171000_session_page_links.sql`, links open `/sessions/<id>`, so that site must already have the page.
 5. For the channel post (migration `20261226240000_channel_posts.sql`), the channel, once: `insert into private.settings (key, value) values ('discord_channel_id', '<channel id>');` (the last number in the channel's link). The bot needs **View Channel** and **Send Messages** there and nothing else. Keep `permissions=0` in the link below and allow those two on that channel only, in the channel's own permissions: anything granted on the bot's role applies in every channel. The bot also gets whatever @everyone may do, so to keep it out of the other channels, deny it **View Channel** on their categories (and on channels that have no category or aren't synced to it). Set the channel only when posts should start; games already open by then aren't posted.
 
+6. For the buttons in the waitlist messages (migration `20261231230000_discord_buttons.sql`), in this order. Until the last step, messages go out without buttons.
+   1. Deploy the Edge Function in `functions/discord-buttons/` with JWT checks off, under its own long random name, like the sender. Only Discord is told this name; the database doesn't need it.
+   2. The owner copies the **Public Key** from the Discord application (General Information) into the secret `DISCORD_PUBLIC_KEY` in Supabase, under Edge Functions > Secrets. Use the application the bot belongs to.
+   3. The owner pastes the function's address, `https://<project ref>.supabase.co/functions/v1/<name>`, into **Interactions Endpoint URL** on the same Discord page and saves. Discord tests it first, and refuses to save if step 1 or 2 is wrong.
+   4. Deploy the current sender (`functions/send-discord-messages/`, same name as before). An older one ignores the buttons.
+   5. `insert into private.settings (key, value) values ('discord_buttons', 'on');`
+
+   To stop sending buttons, delete that row. If Discord's checks of the address ever fail, it removes the address and emails the application's owner: taps then fail, but the links in the messages still work.
+
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
 
 ## Failure alerts: an outside checker
 
 With migration `20261230070000_failure_alerts.sql`, admins get Discord alerts and a page at Manage > Status. Neither can report that the site, the database, the timer or the bot is down. For that, point a free uptime checker at `https://<site>/health`: it answers 200 while all of those work, else 503. It reveals nothing about what is wrong.
 
-Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
+Tests: `node --test functions/send-discord-messages/sender.test.ts` (fake Discord), `node --test functions/discord-buttons/taps.test.ts`, `tests/remote/discord_buttons_test.sql`, `tests/remote/discord_messages_test.sql` and `tests/remote/channel_posts_test.sql`.
 
 ## Production rollout
 
@@ -39,7 +48,7 @@ Then, in this order:
 
 1. List prod's applied migrations again, and apply every missing file **in file order**, starting with `20261222210000`. Order matters: later files replace functions from earlier ones. After each one, set its version in `supabase_migrations.schema_migrations` to the number in the file name. Right after the first one, add `site_url` (the live site's address) to `private.settings`, as above, so no message is written without its link.
 2. Deploy the Edge Function in `functions/send-discord-messages/` under its own random name (JWT checks off), and add `sender_name` to `private.settings`.
-3. Add `project_url` to `private.settings`: from then on, messages go out. Leave `discord_channel_id` out until channel posts should start.
+3. Add `project_url` to `private.settings`: from then on, messages go out. Leave `discord_channel_id` out until channel posts should start. Then set up the buttons (step 6 of the one-time setup above), with the **production** bot's own application.
 4. Compare the functions and permissions with dev. The files in `tests/remote/` are for dev; don't run them against real player data without the owner's OK.
 5. The owner sends themselves a test message from their profile on the live site.
 

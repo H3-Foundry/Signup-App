@@ -1,7 +1,23 @@
 // Sends one batch of queued messages as the Discord bot. No Deno-specific
 // code here, so it can be tested with plain Node (sender.test.ts).
 
-export type QueuedMessage = { id: string; discord_id: string; body: string; attempt: number };
+export type QueuedMessage = {
+  id: string;
+  discord_id: string;
+  body: string;
+  attempt: number;
+  // Buttons, in Discord's own format. The database writes them (button_components).
+  components?: unknown[] | null;
+};
+
+// A sent message whose buttons are no use any more. body is what it should say.
+export type ButtonRemoval = {
+  id: string;
+  channel_id: string;
+  discord_message_id: string;
+  body: string;
+  attempt: number;
+};
 
 // A post in the group's channel. With discord_message_id it is edited in place.
 export type ChannelPost = {
@@ -13,7 +29,7 @@ export type ChannelPost = {
 };
 
 export type Outcome =
-  | { outcome: "sent"; messageId?: string }
+  | { outcome: "sent"; messageId?: string; channelId?: string }
   | { outcome: "failed"; error: string }
   // stop: the problem affects every message (rate limit, bad token), so leave
   // the rest of the batch for later instead of repeating the same refusal.
@@ -94,9 +110,13 @@ export async function sendOne(message: QueuedMessage, deps: Discord): Promise<Ou
       allowed_mentions: { parse: [] }, // text like @everyone never pings anyone
       flags: SUPPRESS_EMBEDS,
       ...nonce(message.id),
+      ...(message.components ? { components: message.components } : {}),
     });
     if (!sendRes.ok) return await readProblem(sendRes);
-    return { outcome: "sent" };
+    if (!message.components) return { outcome: "sent" };
+    // Where it is, so its buttons can be removed later.
+    const { id } = (await sendRes.json()) as { id: string };
+    return { outcome: "sent", messageId: id, channelId: channel.id };
   } catch (e) {
     return noAnswer(e);
   }
@@ -117,8 +137,22 @@ export async function sendPost(post: ChannelPost, deps: Discord): Promise<Outcom
   }
 }
 
+export async function removeButtons(item: ButtonRemoval, deps: Discord): Promise<Outcome> {
+  try {
+    const res = await call(deps, "PATCH", `/channels/${item.channel_id}/messages/${item.discord_message_id}`, {
+      content: item.body,
+      components: [],
+      allowed_mentions: { parse: [] },
+    });
+    return res.ok ? { outcome: "sent" } : await readProblem(res);
+  } catch (e) {
+    return noAnswer(e);
+  }
+}
+
 export const runBatch = (deps: Deps) => run(deps, sendOne);
 export const runPosts = (deps: Deps<ChannelPost>) => run(deps, sendPost);
+export const runButtonRemovals = (deps: Deps<ButtonRemoval>) => run(deps, removeButtons);
 
 async function run<T>(deps: Deps<T>, send: (item: T, deps: Discord) => Promise<Outcome>): Promise<void> {
   const messages = await deps.claim();

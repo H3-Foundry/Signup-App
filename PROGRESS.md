@@ -89,9 +89,11 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 - 2026-12-31 (owner decision): **Everything that needs email moved out of phase 3** to a future enhancement, not scheduled, because it needs a domain: the Discord/email/both choice, the DM's email per signup, email as the fallback for blocked messages, and the backup email login. Phase 3 is Discord only. Docs only.
 
+- 2026-12-31 (phase 3, first piece; **built, not on dev or prod yet**): **Buttons in the Discord waitlist messages.** Owner decisions: all four messages get them: "Take the seat" / "No thanks" on a held seat and on the last hour's open seat, "Leave the waitlist" on "moved to the waitlist" and "held seat withdrawn". "No thanks" and "Leave" take the player off that waitlist at once, without "Are you sure?". Someone with a seat at the same time is asked to switch or keep it; keeping it leaves the waitlist. Buttons that are no use any more are taken off the message, within about a minute. Migration `20261231230000_discord_buttons`; new Edge Function `discord-buttons`, and a new version of the sender. Every tap goes through the same database functions as the site. Nothing changes for players until the setup in `supabase/README.md` (step 6) is done.
+
 ## Next
 
-- **Phase 3, Discord only:** 1. "Take the seat" and "No thanks" buttons in the waitlist message (being designed; the choices go to the owner before anything is built), 2. a confirmation when a player signs up, 3. a reminder to players before their game. A role ping for players who block the bot is not confirmed. Plan: `docs/HANDOFF.md` section 7, phase 3.
+- **Phase 3, Discord only:** 1. "Take the seat" and "No thanks" buttons in the waitlist message (built, see above; next: the owner reviews the migration, then dev), 2. a confirmation when a player signs up, 3. a reminder to players before their game. A role ping for players who block the bot is not confirmed. Plan: `docs/HANDOFF.md` section 7, phase 3.
 - **Priority windows and regulars** (all 7 steps built and on dev; none of the database changes are on prod, which waits for the server owner's OK for the bot): 1. attendance and the rule in the database (done, on dev), 2. attendance page and the N of M fields (done), 3. the owner's past attendance on dev as private records (done), 4. early signup for regulars and 5. default opening times (3 days before / same day, 10:01) (both done, on dev), 6. messages to regulars (done, on dev), 7. a channel post on the day (done, on dev). Character rules are built, see above. The rotation table is no longer part of phase 2 (see Parking lot).
 - **Production rollout** (waiting, not a development task): the group's server owner has to agree to the bot, probably after the holidays. Prod gets its own Discord app and bot (owner's choice); dev keeps its bot in a private server. Every database change after `20261222220000` is on dev only. Steps: `supabase/README.md`, "Production rollout". Until then the live waitlist is first come, first served, and a cap below the signups is refused.
 
@@ -106,7 +108,6 @@ Update this at the end of every thread so the next one can pick up cleanly.
   - The rotation table (moved out of phase 2).
   - How people without Discord can join. An open question; no current need.
   - A usability redesign of the site. Goes with the page layout, manage page and design items below.
-  - Leaving the waitlist with one tap from a Discord message.
 
 - (2026-12-27, owner) Two-way messages between DMs and players, in a later phase. Players would need the Messages tab too, and a way to learn they have a reply.
 
