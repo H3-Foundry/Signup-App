@@ -333,6 +333,10 @@ const CANT_REACH =
 
 export const DISCORD_MESSAGES = {
   unavailable: "The app doesn't send Discord messages yet.",
+  // Always shown, at the top of My notifications (owner, 2027-01-01).
+  keepUnblocked:
+    "Please don't block the app's bot on Discord, or you could miss important notifications.\n" +
+    "Use the settings below to control/limit messaging.",
   intro:
     "When you're on a waitlist and a seat opens for you, the app messages you on Discord. " +
     "Send a test now to check that messages reach you.",
