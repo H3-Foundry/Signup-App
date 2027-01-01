@@ -114,6 +114,19 @@ export function MessageSettingsForm({ current }: { current: MessageSettings }) {
           {MESSAGE_SETTINGS.seats}
         </label>
         <p className="muted hint" id="seats_hint">{MESSAGE_SETTINGS.seatsHint}</p>
+        {current.notify_signups !== null && (
+          <>
+            <input type="hidden" name="has_signups" value="1" />
+            <label className="choice">
+              <input
+                type="checkbox"
+                name="notify_signups"
+                defaultChecked={current.notify_signups}
+              />
+              {MESSAGE_SETTINGS.signups}
+            </label>
+          </>
+        )}
         {current.notify_reminders !== null && (
           <>
             <input type="hidden" name="has_reminders" value="1" />

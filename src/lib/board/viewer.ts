@@ -32,12 +32,12 @@ export type Viewer = {
   // Campaign id -> whether its status allows signups.
   campaignOpen: Map<string, boolean>;
   // Sessions with a priority window that aren't open to everyone yet: when
-  // signup opens for this player, and why if that's early. Empty on a database
+  // signup opens for this player. Empty on a database
   // without early signup; the general opening then applies.
   openings: Map<string, Opening>;
 };
 
-export type Opening = { opens_at: string; early: "regular" | "everyone" | null };
+export type Opening = { opens_at: string };
 
 type CampaignRow = { id: string; campaign_statuses: { allows_signups: boolean } | null };
 

@@ -124,12 +124,12 @@ perform pg_temp.t('...signed in as nobody afterwards', 'select coalesce(auth.uid
 perform pg_temp.t('a second tap changes nothing', 'select pg_temp.tap(1, ''signup'')', 'no buttons: You have a seat in "ZZ One" (%');
 update private.message_buttons set next_attempt_at = now() where message_id = pg_temp.msg(1);
 perform pg_temp.t('the answer is written once more', format(rem, 1), 'You have a seat in "ZZ One" (%');
-perform pg_temp.t('a character that can''t', 'select pg_temp.tap(2, ''signup'', 4)', 'Sign up as A\_Mira/Sign up as SB2: Signup is open%**A DM blocked your character, so it can''t sign up. Contact the DM.**');
+perform pg_temp.t('a character that can''t', 'select pg_temp.tap(2, ''signup'', 4)', 'Sign up as A\_Mira/Sign up as SB2: You can sign up now%**A DM blocked your character, so it can''t sign up. Contact the DM.**');
 perform pg_temp.t('2 picks the second character', 'select pg_temp.tap(2, ''signup'', 2)', 'no buttons: You have a seat in "ZZ One" (%) as A\\\_Mira.%');
 perform pg_temp.t('...that one is seated', format(seat, 1, 2), 'confirmed A\_Mira');
 
 -- ---- 5. a seat at the same time ------------------------------------------------------------------
-perform pg_temp.t('5: asked first', 'select pg_temp.tap(5, ''signup'')', 'Switch/Keep my other seat: Signup is open%Switch games?%"ZZ Two"%');
+perform pg_temp.t('5: asked first', 'select pg_temp.tap(5, ''signup'')', 'Switch/Keep my other seat: You can sign up now%Switch games?%"ZZ Two"%');
 perform pg_temp.t('...nothing changed yet', format(seat, 1, 5), 'none');
 perform pg_temp.t('...the buttons carry the character', format('select (private.signup_switch_buttons(pg_temp.msg(5), %L) #>> ''{0,components,0,custom_id}'') = ''swap:'' || pg_temp.msg(5) || '':'' || %L', h||51, h||51), 'true');
 perform pg_temp.t('...and stay', format(rem, 5), 'none');
@@ -138,7 +138,7 @@ perform pg_temp.t('...seated in One', format(seat, 1, 5), 'confirmed SB5');
 perform pg_temp.t('...not in Two', format(seat, 2, 5), 'cancelled SB5');
 
 -- ---- 6. the table is full now ------------------------------------------------------------------------
-perform pg_temp.t('7 is too late: offered the waitlist', 'select pg_temp.tap(7, ''signup'')', 'Join the waitlist as SB7: Signup is open%**Sorry, this session is full now. You can join the waitlist.**');
+perform pg_temp.t('7 is too late: offered the waitlist', 'select pg_temp.tap(7, ''signup'')', 'Join the waitlist as SB7: You can sign up now%**Sorry, this session is full now. You can join the waitlist.**');
 perform pg_temp.t('...not put on it without asking', format(seat, 1, 7), 'none');
 perform pg_temp.t('joins', 'select pg_temp.tap(7, ''wait'')', 'no buttons: You''re number 1 on the waitlist for "ZZ One" (%) as SB7.%See your place or leave the waitlist%');
 perform pg_temp.t('...waiting', format(seat, 1, 7), 'waitlist SB7');

@@ -70,7 +70,7 @@ perform private.refresh_channel_posts();
 perform private.refresh_channel_posts();
 perform pg_temp.t('open to everyone: one post', 'postgres', format(cnt,1), '1 0');
 perform pg_temp.t('what it says, names as typed', 'postgres', txt,
-  '**Signup is open to everyone: "ZZ \\[x\\]\\(y\\) @everyone"**'||chr(10)||'ZZ \\*CP\\*, %'||chr(10)||'2 of 2 seats left'||chr(10)||'Sign up%');
+  '**Signup is open: "ZZ \\[x\\]\\(y\\) @everyone", a session of ZZ \\*CP\\***'||chr(10)||'___, %'||chr(10)||'2 of 2 seats left'||chr(10)||'Sign up%');
 perform pg_temp.t('players cannot read posts', u||1, 'select count(*)::text from private.channel_posts', 'ERR: permission denied%');
 perform pg_temp.t('players cannot take them', u||1, 'select count(*)::text from public.claim_channel_posts(5)', 'ERR: permission denied%');
 perform pg_temp.t('or finish them', u||1, 'select public.finish_channel_post(gen_random_uuid(), 1::smallint, ''sent'')::text', 'ERR: permission denied%');
@@ -93,7 +93,7 @@ perform pg_temp.t('given up after 5', 'postgres', st, 'failed 5 discord_http_502
 insert into public.signups(session_id, player_id, character_id, status, confirmed_at) values (a, (u||2)::uuid, (h||2)::uuid, 'confirmed', now());
 perform private.refresh_channel_posts();
 perform pg_temp.t('a new text gets new tries', 'postgres', st, 'idle 0 discord_http_502 555 f');
-perform pg_temp.t('full: the waitlist', 'postgres', txt, '**Signup is open to everyone:%The table is full, but you can join the waitlist%Join the waitlist%');
+perform pg_temp.t('full: the waitlist', 'postgres', txt, '**Signup is open:%The table is full, but you can join the waitlist%Join the waitlist%');
 perform public.claim_channel_posts(5);
 perform public.finish_channel_post(p.id, 1::smallint, 'sent', null, null, '555') from private.channel_posts p where p.session_id = a;
 perform pg_temp.t('up to date', 'postgres', st, 'idle 0 555 t');
@@ -124,7 +124,7 @@ update public.sessions set status = 'published', general_open_at = now() + inter
 delete from public.attendance where player_id = (u||1)::uuid;
 perform private.refresh_channel_posts();
 perform pg_temp.t('nobody is a regular: posted at the regulars'' time', 'postgres', format(cnt,2), '1 0');
-perform pg_temp.t('title = campaign: named once; one seat', 'postgres', 'select body from private.channel_posts where session_id = '''||b||'''', '**Signup is open to everyone: "ZZ \\*CP\\*"**'||chr(10)||'___, %'||chr(10)||'1 of 1 seat left%');
+perform pg_temp.t('title = campaign: named once; one seat', 'postgres', 'select body from private.channel_posts where session_id = '''||b||'''', '**Signup is open: "ZZ \\*CP\\*"**'||chr(10)||'___, %'||chr(10)||'1 of 1 seat left%');
 update private.channel_posts set sent_body = body, discord_message_id = '556' where session_id = b;
 update public.sessions set starts_at = now() - interval '1 minute', ends_at = now() + interval '3 hours', general_open_at = now() - interval '1 hour', priority_open_at = now() - interval '2 hours' where id = b;
 update private.channel_posts set game_date = (now() at time zone 'America/Chicago')::date where session_id = b;
