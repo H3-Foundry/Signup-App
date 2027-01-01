@@ -169,8 +169,8 @@ export function AttendanceForm({
   );
 }
 
-// For a game that is over and not marked: cancels it, then goes to the Manage
-// page, where the other unmarked games are.
+// For a game that is over and not marked: cancels it, then goes to the
+// list of the other unmarked games.
 export function DidntHappenForm({ sessionId }: { sessionId: string }) {
   const [state, action, pending] = useActionState(markDidntHappen, null);
   return (

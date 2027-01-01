@@ -56,10 +56,10 @@ export type UnmarkedGame = {
 };
 
 // Games that are over and not marked, latest first: the ones this user runs,
-// or all of them for admins. None on a database without the migration.
-export async function loadUnmarkedGames(supabase: SupabaseClient): Promise<UnmarkedGame[]> {
+// or all of them for admins. Null on a database without the migration (20270101210000).
+export async function loadUnmarkedGames(supabase: SupabaseClient): Promise<UnmarkedGame[] | null> {
   const { data, error } = await supabase.rpc("unmarked_games");
-  if (error?.code === "PGRST202") return []; // no such function
+  if (error?.code === "PGRST202") return null; // no such function
   if (error) throw new Error(`Couldn't load the games without attendance: ${error.message}`);
   return (data ?? []) as UnmarkedGame[];
 }
