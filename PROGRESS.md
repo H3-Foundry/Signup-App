@@ -142,6 +142,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Decisions
 
+- 2027-01-01 (owner): user documentation is written as one of the last steps of the project. It has to include the warning about blocking the bot; see `docs/HANDOFF.md` section 7, "User documentation".
 - 2027-01-01 (owner): no role ping for players who block the bot. The app will run on a Discord server the owner doesn't control, so it can't define roles or choose who has them. Until there is email, players have to keep the bot unblocked and manage its messages on their profile.
 - 2026-12-31 (owner): the limit of 5 notes an hour from one player about one session stays. When a rescheduled game puts a player in two games at once, they're only messaged; no seat is cancelled automatically for now, and DMs can sort it out in person.
 - 2026-12-31 (owner): the rotation table moves to a later phase, so phase 2 can close. This replaces "on hold" in the 2026-12-22 entry below.

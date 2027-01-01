@@ -183,6 +183,9 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - Retire the older test script `supabase/tests/local/run_tests.sh`. `supabase/tests/run_all.sh`, which runs on every pull request, replaced it. First check that it covers every case the old script has, and keep `auth_stub.sql` if it is still used.
 - Look again for repeated or needlessly complicated code, and for slow pages, as was done on 2026-12-29.
 
+**User documentation** (owner, 2027-01-01; one of the last steps of the project, not started)
+- Has to say that players must keep the bot unblocked, because Discord is the only way the app can reach them: a player who blocks it can miss a held waitlist seat or a cancelled game. They choose which messages they get under My notifications on their profile.
+
 ### Planned: archived characters and a state filter on the profile page
 
 Added 2026-12-19 at the owner's request. **Planned, not scheduled. No schema or app change has been made for it.** Review the open questions below with the owner before writing a migration.
