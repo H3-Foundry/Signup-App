@@ -85,18 +85,16 @@ perform pg_temp.t('one character: one button', format(btn, 1), 'Sign up as SB1')
 perform pg_temp.t('two: one each; not inactive, blocked or elsewhere', format(btn, 2), 'Sign up as A_Mira/Sign up as SB2');
 perform pg_temp.t('no character: none', format(btn, 3), 'no buttons');
 perform pg_temp.t('six: the first five by name', format(btn, 4), 'Sign up as Four2/Sign up as Four3/Sign up as Four4/Sign up as Four5/Sign up as Four6');
-perform pg_temp.t('...and a line about the link', 'select private.tap_line(pg_temp.msg(4))', '%Or just tap below. To use a different character, sign up with the link above.');
 insert into public.signups(session_id, player_id, character_id, status, cancelled_at, created_at) values
   ((s||2)::uuid, (u||4)::uuid, (h||41)::uuid, 'cancelled', now(), now() - interval '9 days'),
   ((s||2)::uuid, (u||4)::uuid, (h||45)::uuid, 'cancelled', now(), now() - interval '2 days');
 perform pg_temp.t('the ones used last come first', format(btn, 4), 'Sign up as Four5/Sign up as SB4/Sign up as Four2/Sign up as Four3/Sign up as Four4');
 update public.characters set active = false where id = (h||46)::uuid;
 perform pg_temp.t('five: five', format(btn, 4), '%/%/%/%/%');
-perform pg_temp.t('...and the usual line', 'select private.tap_line(pg_temp.msg(4))', E'\n\nOr just tap below:');
 update public.characters set name = repeat('x', 64) where id = (h||11)::uuid;
 perform pg_temp.t('Discord''s limits: 80 and 100 characters', 'select (max(length(c ->> ''label'')) || '' '' || max(length(c ->> ''custom_id''))) from jsonb_array_elements(private.signup_buttons(pg_temp.msg(1), true) #> ''{0,components}'') c', '71 78');
 update public.characters set name = 'SB1' where id = (h||11)::uuid;
-perform pg_temp.t('it goes out with them', 'select pg_temp.labels(components) || right(body, 20) from public.claim_discord_messages(50) where discord_id = ''9781''', E'Sign up as SB1\n\nOr just tap below:');
+perform pg_temp.t('it goes out with them, and a line about other characters', 'select pg_temp.labels(components) || right(body, 79) from public.claim_discord_messages(50) where discord_id = ''9781''', E'Sign up as SB1\n\nOr just tap below. To sign up with a different character, use the link above.');
 perform pg_temp.t('the DM''s message has none', format('select count(*)::text from private.message_buttons b join public.discord_messages m on m.id = b.message_id where m.profile_id = %L', u||9), '0');
 update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id::text like u||'_' and state = 'sending';
 

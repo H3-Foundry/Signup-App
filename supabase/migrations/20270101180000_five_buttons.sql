@@ -1,10 +1,12 @@
 -- =============================================================================
--- "Sign up as ..." for players with more than 5 characters (owner decision,
--- 2027-01-01)
+-- "Sign up as ..." buttons: other characters (owner decisions, 2027-01-01)
 --
--- Until now they got no buttons, only the link. Now they get 5, for the
--- characters they signed up with last (then by name), and the last line says:
---   "Or just tap below. To use a different character, sign up with the link above."
+--   * More than 5 characters: 5 buttons, for the ones they signed up with last
+--     (then by name). Until now these players got no buttons, only the link.
+--   * Every message with these buttons, however many, now ends with:
+--       "Or just tap below. To sign up with a different character, use the link
+--        above."
+--     Waitlist messages keep "Or just tap below:".
 --
 -- Functions only; no data changes. Needs 20270101170000.
 -- =============================================================================
@@ -53,8 +55,9 @@ language sql
 stable
 set search_path = ''
 as $$
-  select case when (select count(*) from private.button_characters(p_message_id)) > 5
-    then E'\n\nOr just tap below. To use a different character, sign up with the link above.'
+  select case when exists (select 1 from private.message_buttons b
+                           where b.message_id = p_message_id and b.kind = 'signup')
+    then E'\n\nOr just tap below. To sign up with a different character, use the link above.'
     else E'\n\nOr just tap below:' end;
 $$;
 
