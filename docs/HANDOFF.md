@@ -150,7 +150,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Phase 4: Messaging and attendance**
 - In-app player ↔ DM messages. Notifications say only that a new message arrived. Block and report.
-- Attendance is marked by the session's DM or an admin. Alert if still unmarked two weeks after a session.
+- Attendance is marked by the session's DM or an admin. Alert if still unmarked (owner, 2027-01-01, replacing "two weeks after a session"): the DM after one and two weeks, admins after three. Built 2027-01-01; `PROGRESS.md` has the rules and where it is switched on.
 - Session log page: past sessions, recaps, who attended.
 
 **Phase 5: Calendar**

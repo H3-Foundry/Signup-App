@@ -23,6 +23,7 @@ export type MessageSettings = {
   notify_signups: boolean | null; // null only if the database doesn't have it yet
   notify_games: boolean | null; // null only if the database doesn't have it yet
   notify_reminders: boolean | null; // DMs and admins
+  notify_attendance: boolean | null; // DMs and admins
   notify_new_users: boolean | null; // admins
   notify_problems: boolean | null; // admins
 };
@@ -79,6 +80,7 @@ export async function loadProfile(supabase: SupabaseClient, userId: string): Pro
             notify_signups: p.notify_signups ?? null,
             notify_games: p.notify_games ?? null,
             notify_reminders: p.role === "player" ? null : (p.notify_reminders ?? null),
+            notify_attendance: p.role === "player" ? null : (p.notify_attendance ?? null),
             notify_new_users: p.role === "admin" ? (p.notify_new_users ?? null) : null,
             notify_problems: p.role === "admin" ? (p.notify_problems ?? null) : null,
           },
