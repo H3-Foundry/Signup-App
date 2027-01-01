@@ -4,7 +4,7 @@
 -- It runs the timer's own function, so real sessions are looked at too; what
 -- that would queue is rolled back with the rest.
 -- Cast: 1..8 regulars, 9 DM. 1 has one character; 2 two (and three it can't
--- use); 3 none; 4 six; 5 a seat at the same time; 6..8 one each.
+-- use); 3 none; 4 six (five buttons); 5 a seat at the same time; 6..8 one each.
 -- Sessions: 1 the one announced, 2 at the same time.
 do $do$
 declare
@@ -84,9 +84,15 @@ perform private.send_signup_messages();
 perform pg_temp.t('one character: one button', format(btn, 1), 'Sign up as SB1');
 perform pg_temp.t('two: one each; not inactive, blocked or elsewhere', format(btn, 2), 'Sign up as A_Mira/Sign up as SB2');
 perform pg_temp.t('no character: none', format(btn, 3), 'no buttons');
-perform pg_temp.t('six: none', format(btn, 4), 'no buttons');
+perform pg_temp.t('six: the first five by name', format(btn, 4), 'Sign up as Four2/Sign up as Four3/Sign up as Four4/Sign up as Four5/Sign up as Four6');
+perform pg_temp.t('...and a line about the link', 'select private.tap_line(pg_temp.msg(4))', '%Or just tap below. To use a different character, sign up with the link above.');
+insert into public.signups(session_id, player_id, character_id, status, cancelled_at, created_at) values
+  ((s||2)::uuid, (u||4)::uuid, (h||41)::uuid, 'cancelled', now(), now() - interval '9 days'),
+  ((s||2)::uuid, (u||4)::uuid, (h||45)::uuid, 'cancelled', now(), now() - interval '2 days');
+perform pg_temp.t('the ones used last come first', format(btn, 4), 'Sign up as Four5/Sign up as SB4/Sign up as Four2/Sign up as Four3/Sign up as Four4');
 update public.characters set active = false where id = (h||46)::uuid;
 perform pg_temp.t('five: five', format(btn, 4), '%/%/%/%/%');
+perform pg_temp.t('...and the usual line', 'select private.tap_line(pg_temp.msg(4))', E'\n\nOr just tap below:');
 update public.characters set name = repeat('x', 64) where id = (h||11)::uuid;
 perform pg_temp.t('Discord''s limits: 80 and 100 characters', 'select (max(length(c ->> ''label'')) || '' '' || max(length(c ->> ''custom_id''))) from jsonb_array_elements(private.signup_buttons(pg_temp.msg(1), true) #> ''{0,components}'') c', '71 78');
 update public.characters set name = 'SB1' where id = (h||11)::uuid;
@@ -155,7 +161,7 @@ perform pg_temp.t('...not in One', format(seat, 1, 8), 'none');
 -- ---- 7. on the site, the reminder, and a moved game --------------------------------------------------------
 update public.sessions set general_open_at = now() - interval '1 minute' where id = (s||1)::uuid;
 perform private.send_signup_messages();
-perform pg_temp.t('the reminder has them too', 'select pg_temp.labels(private.buttons_to_send(pg_temp.msg(4, ''signup_reminder'')))', 'Sign up as Four2/%');
+perform pg_temp.t('the reminder has them too', 'select pg_temp.labels(private.buttons_to_send(pg_temp.msg(4, ''signup_reminder'')))', 'Sign up as Four5/%');
 perform pg_temp.deliver();
 insert into public.signups(session_id, player_id, character_id, status, confirmed_at) values ((s||1)::uuid, (u||4)::uuid, (h||43)::uuid, 'confirmed', now());
 perform pg_temp.t('4 signed up on the site: off both messages', 'select count(*)::text from public.claim_button_removals(50) where id in (pg_temp.msg(4, ''signup_opening''), pg_temp.msg(4, ''signup_reminder''))', '2');
@@ -173,7 +179,7 @@ perform pg_temp.t('cancelled: refused, no buttons', 'select pg_temp.tap(3, ''sig
 
 -- ---- 8. permissions ---------------------------------------------------------------------------------------------
 perform pg_temp.t('players and visitors can''t call any of it', $q$select count(*)::text from pg_proc p, unnest(array['anon', 'authenticated']) x
-  where p.proname in ('answer_signup_message', 'answer_waitlist_message', 'signup_buttons', 'signup_switch_buttons', 'refresh_signup_messages', 'clashing_signup', 'tap_refusal', 'buttons_work', 'buttons_to_send')
+  where p.proname in ('answer_signup_message', 'answer_waitlist_message', 'signup_buttons', 'button_characters', 'tap_line', 'signup_switch_buttons', 'refresh_signup_messages', 'clashing_signup', 'tap_refusal', 'buttons_work', 'buttons_to_send')
     and has_function_privilege(x, p.oid, 'execute')$q$, '0');
 perform pg_temp.t('the tap function can', $q$select has_function_privilege('service_role', 'public.answer_signup_message(uuid, text, text, uuid)', 'execute')::text$q$, 'true');
 
