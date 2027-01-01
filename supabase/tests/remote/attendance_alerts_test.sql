@@ -66,6 +66,9 @@ insert into public.signups(session_id, player_id, character_id, status, confirme
 cnt := 'select string_agg(p || ''x'' || k, '','' order by p) from (select right(profile_id::text,1) p, count(*) k from public.discord_messages where kind = ''%s'' and profile_id::text like '''||u||'_'' group by 1) q';
 body := 'select body from public.discord_messages where kind = ''%s'' and state = ''pending'' and profile_id::text like '''||u||'_'' order by created_at desc limit 1';
 
+-- The database's own games have been asked about already, as far as this test knows.
+insert into private.attendance_alerts(session_id, step) select id, 3 from public.sessions where id <> a on conflict do nothing;
+
 -- ---- when ---------------------------------------------------------------------------------
 perform pg_temp.at(a, 7);
 perform pg_temp.t('its first week ended before the switch-on: nothing', 'postgres', format(cnt,'attendance_dm'), '<null>');
