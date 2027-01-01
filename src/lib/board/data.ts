@@ -1,6 +1,7 @@
 // Reads the public session board. Uses the session_board and session_roster
 // views, which anyone (signed in or not) may read; they expose only public
 // columns and hide draft sessions.
+import { cancelledLast } from "@/lib/cancelled-last";
 import { createClient } from "@/lib/supabase/server";
 
 export type BoardSession = {
@@ -48,11 +49,12 @@ export type Board = {
 };
 
 // Upcoming sessions: anything that hasn't ended yet, soonest first.
-// Cancelled sessions stay visible (marked) so players aren't left guessing.
+// Cancelled sessions stay visible (marked) so players aren't left guessing,
+// but below all the active ones, also soonest first.
 export async function loadBoard(now: Date): Promise<Board> {
   const supabase = await createClient();
 
-  const { data: sessions, error } = await supabase
+  const { data, error } = await supabase
     .from("session_board")
     // "*" for the same reason as the roster below (seats_held is new).
     .select("*")
@@ -60,6 +62,7 @@ export async function loadBoard(now: Date): Promise<Board> {
     .order("starts_at", { ascending: true })
     .overrideTypes<BoardSession[], { merge: false }>();
   if (error) throw new Error(`Couldn't load sessions: ${error.message}`);
+  const sessions = cancelledLast(data);
 
   const rosters = new Map<string, RosterEntry[]>();
   if (sessions.length === 0) return { sessions, rosters };
