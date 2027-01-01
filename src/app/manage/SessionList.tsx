@@ -1,6 +1,8 @@
 // A list of sessions on the DM/admin pages: when, title, status, seats.
+// Shown in the order given, except that cancelled sessions go last.
 import Link from "next/link";
 import { formatSessionTime } from "@/lib/board/format";
+import { cancelledLast } from "@/lib/cancelled-last";
 import type { ManagedSession } from "@/lib/manage/sessions";
 import type { TimeFormat } from "@/lib/time/format-pref";
 
@@ -18,7 +20,7 @@ export function SessionList({
   if (sessions.length === 0) return <p className="muted">No sessions yet.</p>;
   return (
     <ul className="manage-list">
-      {sessions.map((s) => {
+      {cancelledLast(sessions).map((s) => {
         const past = new Date(s.ends_at) <= now;
         return (
           <li key={s.id} className={s.status === "cancelled" ? "muted" : undefined}>
