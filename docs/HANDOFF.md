@@ -143,9 +143,9 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Phase 3: Notifications**
 - **Discord only** (owner, 2026-12-31). Everything that needs email moved to a future enhancement, not scheduled; see "Future enhancement: email" below.
-- Built early, in phase 2: messages about signup opening, waitlist seats and changed games, and the reminder to DMs 90 minutes before a game. Built in phase 3: a confirmation when a player signs up or joins a waitlist. Still to build: a reminder to players before their game.
+- Built early, in phase 2: messages about signup opening, waitlist seats and changed games, and the reminder to DMs 90 minutes before a game. Built in phase 3: a confirmation when a player signs up or joins a waitlist, and a reminder to players on game day.
 - **Answer from Discord** (owner, 2026-12-23; first piece of this phase): "Take the seat" and "No thanks" buttons inside the waitlist message, so nobody has to sign in on the site. Needs a public endpoint that checks Discord's request signature. Discord allows one such endpoint per app, so dev and prod each need their own Discord app. The page per session stays as the fallback. **Built 2026-12-31**, for all four waitlist messages, with a one-tap "Leave the waitlist" where there is no seat to take; `PROGRESS.md` has the rules and where it is switched on.
-- Discord DMs need a bot. If a player blocks DMs, a role ping is the only fallback left without email. **Not confirmed:** ask the owner whether to build it.
+- Discord DMs need a bot. There is no fallback for a player who blocks them: until there is email, players have to keep the bot unblocked, and choose what it sends them on their profile. **No role ping** (owner decision, 2027-01-01): the app will run on a Discord server the owner doesn't control, so it can't define roles or choose who has them.
 - Optional channel posts of signups and seats left (owner, 2026-12-23: probably just one channel for everything; settle this against "per campaign" when building it): **off by default**, on per campaign, ideally one message per session edited in place. Built early, in phase 2 (2026-12-26): one post per game in one channel for all campaigns, edited in place; no switch per campaign.
 
 **Phase 4: Messaging and attendance**
