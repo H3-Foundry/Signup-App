@@ -113,7 +113,7 @@ execute older;
 execute fail;
 perform private.advance_waitlist(s::uuid);
 perform pg_temp.t('4 skipped, 3 offered', 'postgres', held, '3');
-perform pg_temp.t('3 is told it then opens to anyone', 'postgres', 'select (body like ''%the seat opens to anyone%'')::text from public.discord_messages where profile_id = '''||u||'3'' order by created_at desc, state = ''pending'' desc limit 1', 'true');
+perform pg_temp.t('3 is told it then opens to anyone', 'postgres', 'select (body like ''%the seat opens to anyone%'')::text from public.discord_messages where kind = ''waitlist_offer'' and profile_id = '''||u||'3'' order by created_at desc, state = ''pending'' desc limit 1', 'true');
 execute older;
 update public.waitlist_offers set expires_at = now() where session_id = s::uuid and outcome = 'open';
 perform private.advance_waitlist(s::uuid);
