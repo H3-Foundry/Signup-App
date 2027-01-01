@@ -898,3 +898,11 @@ a {
 .pre-line {
   white-space: pre-line;
 }
+
+/* A warning that is always on the page, e.g. at the top of My notifications. */
+.callout {
+  border-left: 4px solid currentColor;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+  white-space: pre-line;
+}

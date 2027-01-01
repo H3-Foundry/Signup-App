@@ -29,6 +29,7 @@ async function NotificationsContent() {
 
   return (
     <section className="profile-section">
+      <p className="callout">{DISCORD_MESSAGES.keepUnblocked}</p>
       <h2>Discord messages</h2>
       <DiscordTestForm last={lastTest} />
       {profile.messages && <MessageSettingsForm current={profile.messages} />}
