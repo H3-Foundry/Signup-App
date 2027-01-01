@@ -103,7 +103,7 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Next
 
-- **Phase 3, Discord only:** 1. buttons in the waitlist messages (on dev, see above), 2. split `advance_waitlist` and `send_signup_messages` into smaller functions, with no change for players (on dev, see above), 3. "Sign up" buttons in the messages to regulars (on dev, see above), 4. a confirmation when a player signs up (built, see above), 5. a reminder to players before their game. A role ping for players who block the bot is not confirmed. Plan: `docs/HANDOFF.md` section 7, phase 3.
+- **Phase 3, Discord only:** 1. buttons in the waitlist messages (on dev, see above), 2. split `advance_waitlist` and `send_signup_messages` into smaller functions, with no change for players (on dev, see above), 3. "Sign up" buttons in the messages to regulars (on dev, see above), 4. a confirmation when a player signs up (built, see above), 5. a reminder to players on game day (on dev, see above). No role ping (owner decision, 2027-01-01, see Decisions). Plan: `docs/HANDOFF.md` section 7, phase 3.
 - **Priority windows and regulars** (all 7 steps built and on dev; none of the database changes are on prod, which waits for the server owner's OK for the bot): 1. attendance and the rule in the database (done, on dev), 2. attendance page and the N of M fields (done), 3. the owner's past attendance on dev as private records (done), 4. early signup for regulars and 5. default opening times (3 days before / same day, 10:01) (both done, on dev), 6. messages to regulars (done, on dev), 7. a channel post on the day (done, on dev). Character rules are built, see above. The rotation table is no longer part of phase 2 (see Parking lot).
 - **Production rollout** (waiting, not a development task): the group's server owner has to agree to the bot, probably after the holidays. Prod gets its own Discord app and bot (owner's choice); dev keeps its bot in a private server. Every database change after `20261222220000` is on dev only. Steps: `supabase/README.md`, "Production rollout". Until then the live waitlist is first come, first served, and a cap below the signups is refused.
 
@@ -142,6 +142,8 @@ Update this at the end of every thread so the next one can pick up cleanly.
 
 ## Decisions
 
+- 2027-01-01 (owner): user documentation is written as one of the last steps of the project. It has to include the warning about blocking the bot; see `docs/HANDOFF.md` section 7, "User documentation".
+- 2027-01-01 (owner): no role ping for players who block the bot. The app will run on a Discord server the owner doesn't control, so it can't define roles or choose who has them. Until there is email, players have to keep the bot unblocked and manage its messages on their profile.
 - 2026-12-31 (owner): the limit of 5 notes an hour from one player about one session stays. When a rescheduled game puts a player in two games at once, they're only messaged; no seat is cancelled automatically for now, and DMs can sort it out in person.
 - 2026-12-31 (owner): the rotation table moves to a later phase, so phase 2 can close. This replaces "on hold" in the 2026-12-22 entry below.
 

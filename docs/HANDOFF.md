@@ -143,9 +143,9 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 
 **Phase 3: Notifications**
 - **Discord only** (owner, 2026-12-31). Everything that needs email moved to a future enhancement, not scheduled; see "Future enhancement: email" below.
-- Built early, in phase 2: messages about signup opening, waitlist seats and changed games, and the reminder to DMs 90 minutes before a game. Built in phase 3: a confirmation when a player signs up or joins a waitlist. Still to build: a reminder to players before their game.
+- Built early, in phase 2: messages about signup opening, waitlist seats and changed games, and the reminder to DMs 90 minutes before a game. Built in phase 3: a confirmation when a player signs up or joins a waitlist, and a reminder to players on game day.
 - **Answer from Discord** (owner, 2026-12-23; first piece of this phase): "Take the seat" and "No thanks" buttons inside the waitlist message, so nobody has to sign in on the site. Needs a public endpoint that checks Discord's request signature. Discord allows one such endpoint per app, so dev and prod each need their own Discord app. The page per session stays as the fallback. **Built 2026-12-31**, for all four waitlist messages, with a one-tap "Leave the waitlist" where there is no seat to take; `PROGRESS.md` has the rules and where it is switched on.
-- Discord DMs need a bot. If a player blocks DMs, a role ping is the only fallback left without email. **Not confirmed:** ask the owner whether to build it.
+- Discord DMs need a bot. There is no fallback for a player who blocks them: until there is email, players have to keep the bot unblocked, and choose what it sends them on their profile. **No role ping** (owner decision, 2027-01-01): the app will run on a Discord server the owner doesn't control, so it can't define roles or choose who has them.
 - Optional channel posts of signups and seats left (owner, 2026-12-23: probably just one channel for everything; settle this against "per campaign" when building it): **off by default**, on per campaign, ideally one message per session edited in place. Built early, in phase 2 (2026-12-26): one post per game in one channel for all campaigns, edited in place; no switch per campaign.
 
 **Phase 4: Messaging and attendance**
@@ -182,6 +182,9 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - (Done early, in phase 3.) The long Discord message functions in the database (`advance_waitlist`, `send_signup_messages`) are split into short ones.
 - Retire the older test script `supabase/tests/local/run_tests.sh`. `supabase/tests/run_all.sh`, which runs on every pull request, replaced it. First check that it covers every case the old script has, and keep `auth_stub.sql` if it is still used.
 - Look again for repeated or needlessly complicated code, and for slow pages, as was done on 2026-12-29.
+
+**User documentation** (owner, 2027-01-01; one of the last steps of the project, not started)
+- Has to say that players must keep the bot unblocked, because Discord is the only way the app can reach them: a player who blocks it can miss a held waitlist seat or a cancelled game. They choose which messages they get under My notifications on their profile.
 
 ### Planned: archived characters and a state filter on the profile page
 
