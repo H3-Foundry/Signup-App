@@ -17,7 +17,7 @@ export const DB_CLAIM: Record<string, string> = {
   NOT_LOGGED_IN: "You're signed out. Sign in again.",
   SESSION_NOT_FOUND: "This session isn't open for signups.",
   SESSION_NOT_OPEN: "This session isn't open for signups.",
-  SIGNUPS_NOT_OPEN_YET: "Signups for this session haven't opened for you yet.",
+  SIGNUPS_NOT_OPEN_YET: "Signup for this session hasn't opened yet.",
   SESSION_STARTED: "This session has already started.",
   // Banned from this campaign or everywhere. Neutral on purpose (owner decision).
   SIGNUP_UNAVAILABLE: "Unable to sign up, please contact an admin.",
@@ -161,10 +161,9 @@ export const SIGNUP = {
 export const BOARD_NOTICE = {
   started: "This session has started.",
   campaignClosed: (campaign: string) => `${campaign} isn't taking signups right now.`,
-  opensAt: (when: string) => `Signups open ${when}.`,
-  // A session with a priority window: regulars, and everyone else.
-  opensForRegular: (when: string) => `You're a regular, so signups open for you ${when}.`,
-  opensAfterRegulars: (when: string) => `Signups open for you ${when}. Regulars can sign up sooner.`,
+  // The time for this player. Never says that others can sign up sooner (owner
+  // decision, 2027-01-01).
+  opensAt: (when: string) => `Signup opens on ${when}.`,
   full: "This session is full.",
   // Above "Join the waitlist".
   waitlistIntro: (held: boolean) =>
@@ -296,8 +295,8 @@ export const DB_TEST_MESSAGE: Record<string, string> = {
 
 // The two switches that turn Discord messages off, on the profile page.
 export const MESSAGE_SETTINGS = {
-  openings: "Tell me when signup opens for games where I'm a regular or the DM",
-  openingsHint: "Regulars also get one reminder, when signup opens to everyone, if they haven't signed up.",
+  openings: "Tell me when I can sign up for a game, or when signup opens for a game I run",
+  openingsHint: "You may also get one reminder if you haven't signed up.",
   seats: "Tell me about my seats and waitlist offers",
   seatsHint:
     "Careful: a waitlist offer only lasts a few hours. With this off, you could be offered a seat " +

@@ -89,11 +89,7 @@ function signupMode(
     return {
       kind: "notice",
       opensAt,
-      text: !opening || opening.early === "everyone"
-        ? BOARD_NOTICE.opensAt(when)
-        : opening.early === "regular"
-          ? BOARD_NOTICE.opensForRegular(when)
-          : BOARD_NOTICE.opensAfterRegulars(when),
+      text: BOARD_NOTICE.opensAt(when),
     };
   }
   const full = s.seats_left <= 0;
