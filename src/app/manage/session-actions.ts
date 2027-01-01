@@ -603,5 +603,5 @@ export async function markDidntHappen(_prev: FormState, formData: FormData): Pro
   if (error) return { ok: false, message: dbError(error, ATTENDANCE.didntHappenFailed) };
   if (!data?.length) return { ok: false, message: ATTENDANCE.didntHappenChanged };
 
-  redirect("/manage?cancelled=1");
+  redirect("/manage/attendance?cancelled=1");
 }

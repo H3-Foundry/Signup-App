@@ -3,12 +3,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { formatSessionTime } from "@/lib/board/format";
 import { loadUnmarkedGames } from "@/lib/manage/attendance";
 import { loadManagedCampaigns, loadMovableCharacters } from "@/lib/manage/data";
 import { loadDmSessions, type ManagedSession } from "@/lib/manage/sessions";
-import { ATTENDANCE } from "@/lib/messages";
-import { CreatedNote } from "./CreatedNote";
+import { CampaignTabs } from "./CampaignTabs";
 import { MoveCharacterForm } from "./MoveCharacterForm";
 import { SessionList } from "./SessionList";
 import { managerGate } from "./gate";
@@ -16,7 +14,7 @@ import { PageMain } from "../PageMain";
 
 export const metadata: Metadata = { title: "Manage campaigns · D&D Session Signup" };
 
-export default function ManagePage({ searchParams }: PageProps<"/manage">) {
+export default function ManagePage() {
   return (
     <PageMain>
       <p>
@@ -24,7 +22,7 @@ export default function ManagePage({ searchParams }: PageProps<"/manage">) {
       </p>
       <h1>Manage campaigns</h1>
       <Suspense fallback={<p className="muted">Loading your campaigns…</p>}>
-        <ManageContent searchParams={searchParams} />
+        <ManageContent />
       </Suspense>
       <p className="bottom-nav">
         <Link href="/">← Session board</Link>
@@ -33,8 +31,7 @@ export default function ManagePage({ searchParams }: PageProps<"/manage">) {
   );
 }
 
-async function ManageContent({ searchParams }: Pick<PageProps<"/manage">, "searchParams">) {
-  const { cancelled } = await searchParams;
+async function ManageContent() {
   const gate = await managerGate("/manage");
   if (!gate.ok) return gate.node;
   const { supabase, manager } = gate;
@@ -56,7 +53,7 @@ async function ManageContent({ searchParams }: Pick<PageProps<"/manage">, "searc
 
   return (
     <>
-      {cancelled === "1" && <CreatedNote>{ATTENDANCE.markedCancelled}</CreatedNote>}
+      <CampaignTabs tab="campaigns" unmarked={unmarked} />
       <p>
         <Link href="/manage/campaigns/new" className="btn">
           New campaign
@@ -83,24 +80,6 @@ async function ManageContent({ searchParams }: Pick<PageProps<"/manage">, "searc
             </li>
           ))}
         </ul>
-      )}
-      {unmarked.length > 0 && (
-        <section className="profile-section">
-          <h2>{ATTENDANCE.unmarked(unmarked.length)}</h2>
-          <ul className="manage-list">
-            {unmarked.map((g) => (
-              <li key={g.session_id}>
-                <Link href={`/manage/sessions/${g.session_id}`}>{g.title}</Link>
-                <br />
-                <span className="muted hint">
-                  {g.campaign_name} ·{" "}
-                  {formatSessionTime(g.starts_at, g.ends_at, g.venue_timezone, manager.timeFormat)} ·{" "}
-                  {g.confirmed}/{g.seat_cap} seats
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
       {fillIns.length > 0 && (
         <section className="profile-section">

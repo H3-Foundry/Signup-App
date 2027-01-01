@@ -552,7 +552,10 @@ export const ATTENDANCE = {
   didntHappenFailed: "Couldn't mark the game as cancelled",
   didntHappenChanged: "This game has changed since you opened it. Reload the page.",
   markedCancelled: "The game is marked as cancelled.",
-  unmarked: (n: number) => `Attendance not marked (${n})`,
+  // The two tabs under Manage, Campaigns.
+  campaignsTab: "Campaign list",
+  attendanceTab: (n: number) => (n > 0 ? `Attendance to mark (${n})` : "Attendance to mark"),
+  nothingToMark: "Every game that's over has its attendance marked.",
 };
 
 export const REGULARS = {
