@@ -107,13 +107,17 @@ test("a message with buttons: sends them, and returns where the message is", asy
   const d = fakeDiscord([json(200, { id: "chan" }), json(200, { id: "m" })]);
   const components = [{ type: 1, components: [] }];
   assert.deepEqual(await sendOne({ ...msg(1), components }, d), { outcome: "sent", messageId: "m", channelId: "chan" });
-  assert.deepEqual(d.calls[1].body.components, components);
+  const { content, flags } = d.calls[1].body;
+  assert.deepEqual([content, flags], [undefined, 1 << 15]);
+  assert.deepEqual(d.calls[1].body.components, [{ type: 10, content: "hello 1" }, ...components]);
+  assert.deepEqual(d.calls[1].body.allowed_mentions, { parse: [] });
 });
 
 test("a message without buttons doesn't mention them", async () => {
   const d = fakeDiscord([json(200, { id: "chan" }), json(200, { id: "m" })]);
   assert.deepEqual(await sendOne({ ...msg(1), components: null }, d), { outcome: "sent" });
   assert.ok(!("components" in d.calls[1].body));
+  assert.deepEqual([d.calls[1].body.content, d.calls[1].body.flags], ["hello 1", 1 << 2]);
 });
 
 test("removing buttons edits the message in place, without a ping", async () => {
@@ -122,7 +126,9 @@ test("removing buttons edits the message in place, without a ping", async () => 
   assert.deepEqual(await removeButtons(item, d), { outcome: "sent" });
   assert.equal(d.calls[0].method, "PATCH");
   assert.match(d.calls[0].url, /\/channels\/77\/messages\/555$/);
-  assert.deepEqual(d.calls[0].body, { content: "You have a seat", components: [], allowed_mentions: { parse: [] } });
+  assert.deepEqual(d.calls[0].body, {
+    flags: 1 << 15, content: null, embeds: [], components: [{ type: 10, content: "You have a seat" }], allowed_mentions: { parse: [] },
+  });
   const gone = fakeDiscord([json(404, { code: 10008 })]);
   assert.deepEqual(await removeButtons(item, gone), { outcome: "failed", error: "discord_10008" });
 });

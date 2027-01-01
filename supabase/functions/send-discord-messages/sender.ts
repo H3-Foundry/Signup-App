@@ -6,7 +6,7 @@ export type QueuedMessage = {
   discord_id: string;
   body: string;
   attempt: number;
-  // Buttons, in Discord's own format. The database writes them (button_components).
+  // Buttons and what goes below them, in Discord's own format. The database writes them.
   components?: unknown[] | null;
 };
 
@@ -44,6 +44,11 @@ export type Deps<T = QueuedMessage> = Discord & {
 const API = "https://discord.com/api/v10";
 const TIMEOUT_MS = 8000;
 const SUPPRESS_EMBEDS = 1 << 2; // no link preview box under the message
+// Discord's newer format: the message is a list of parts, so text can go below
+// the buttons. It never has link previews. Once set, it can't be taken off.
+const IN_PARTS = 1 << 15;
+const TEXT = 10;
+const text = (content: string) => ({ type: TEXT, content });
 
 // Discord error codes that mean this person can't be reached by the bot.
 // 10013 unknown user, 50007 can't message this user (DMs off or bot blocked),
@@ -106,11 +111,11 @@ export async function sendOne(message: QueuedMessage, deps: Discord): Promise<Ou
     const channel = (await channelRes.json()) as { id: string };
 
     const sendRes = await post(`/channels/${channel.id}/messages`, {
-      content: message.body,
       allowed_mentions: { parse: [] }, // text like @everyone never pings anyone
-      flags: SUPPRESS_EMBEDS,
       ...nonce(message.id),
-      ...(message.components ? { components: message.components } : {}),
+      ...(message.components
+        ? { flags: IN_PARTS, components: [text(message.body), ...message.components] }
+        : { flags: SUPPRESS_EMBEDS, content: message.body }),
     });
     if (!sendRes.ok) return await readProblem(sendRes);
     if (!message.components) return { outcome: "sent" };
@@ -140,8 +145,12 @@ export async function sendPost(post: ChannelPost, deps: Discord): Promise<Outcom
 export async function removeButtons(item: ButtonRemoval, deps: Discord): Promise<Outcome> {
   try {
     const res = await call(deps, "PATCH", `/channels/${item.channel_id}/messages/${item.discord_message_id}`, {
-      content: item.body,
-      components: [],
+      // Also moves a message from before the newer format to it: then Discord
+      // wants the old fields emptied.
+      flags: IN_PARTS,
+      content: null,
+      embeds: [],
+      components: [text(item.body)],
       allowed_mentions: { parse: [] },
     });
     return res.ok ? { outcome: "sent" } : await readProblem(res);

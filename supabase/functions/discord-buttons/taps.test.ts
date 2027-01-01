@@ -66,6 +66,19 @@ test("a tap: asks the database and changes the message, without a ping", async (
   assert.equal(jobs.length, 0);
 });
 
+test("a message in the newer format stays in it, answered at once or late", async () => {
+  const message = { message: { flags: (1 << 15) | 4 } };
+  const buttons = [{ type: 1, components: [] }];
+  const data = { flags: 1 << 15, components: [{ type: 10, content: "Switch?" }, ...buttons], allowed_mentions: { parse: [] } };
+  const answer = { content: "Switch?", components: buttons };
+  const quick = setup(async () => answer);
+  assert.deepEqual(await (await handle(signed({ ...tap(`take:${ID}`), ...message }), quick.deps)).json(), { type: 7, data });
+  const slow = setup(() => new Promise((r) => setTimeout(() => r(answer), 40)), 5);
+  await handle(signed({ ...tap(`take:${ID}`), ...message }), slow.deps);
+  await Promise.all(slow.jobs);
+  assert.deepEqual(slow.sent[0].body, data);
+});
+
 test("who tapped is also read from a server's message", async () => {
   const { deps, asked } = setup();
   await handle(signed(tap(`leave:${ID}`, { member: { user: { id: "902" } } })), deps);
