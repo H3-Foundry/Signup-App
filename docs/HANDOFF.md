@@ -80,7 +80,6 @@ Check current docs and free-tier limits for each service rather than relying on 
 | `signups` | Session, player, character, status (`confirmed` / `waitlist` / `cancelled`), optional note to DM, timestamps |
 | `waitlist_offers` (phase 2) | Signup, offered at, expires at, outcome |
 | `attendance_sheets`, `attendance` | One sheet per marked session (or a past game day from before the app: campaign and date only), marked by, marked at. One row per player on it: came or didn't |
-| `conversations`, `messages` (phase 4) | In-app messaging |
 
 **Constraints to enforce:**
 - One signup per player per session.
@@ -148,10 +147,10 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 - Discord DMs need a bot. There is no fallback for a player who blocks them: until there is email, players have to keep the bot unblocked, and choose what it sends them on their profile. **No role ping** (owner decision, 2027-01-01): the app will run on a Discord server the owner doesn't control, so it can't define roles or choose who has them.
 - Optional channel posts of signups and seats left (owner, 2026-12-23: probably just one channel for everything; settle this against "per campaign" when building it): **off by default**, on per campaign, ideally one message per session edited in place. Built early, in phase 2 (2026-12-26): one post per game in one channel for all campaigns, edited in place; no switch per campaign.
 
-**Phase 4: Messaging and attendance**
-- In-app player ↔ DM messages. Notifications say only that a new message arrived. Block and report.
+**Phase 4: Attendance** (everything below is built; its attendance database changes are on dev only, see "Production rollout" in `PROGRESS.md`)
+- **No in-app messaging between players and DMs** (owner, 2027-01-01): they message each other directly on Discord, where admins don't see it. Block and report went with it. Players' one-way notes to the DM stay. See "Later, phase not chosen yet" below.
 - Attendance is marked by the session's DM or an admin. Alert if still unmarked (owner, 2027-01-01, replacing "two weeks after a session"): the DM after one and two weeks, admins after three. Built 2027-01-01; `PROGRESS.md` has the rules and where it is switched on.
-- Session log page: past sessions, recaps, who attended.
+- Session log: each campaign's page lists its past sessions with their recaps. **Marked attendance isn't shown to the public** (owner, 2027-01-01); a recap may name the players who were there. Revisit only if someone asks.
 
 **Phase 5: Calendar**
 - Month view colored by campaign, a list view on phones, filters, DMs click a day to create a session, and a calendar subscribe link (an iCal feed).
@@ -165,6 +164,7 @@ Goal: Table 1 can actually take signups. Nothing in later phases should be neede
 **Later, phase not chosen yet** (owner, 2026-12-31; ask the owner which phase before starting any of these)
 - **Rotation table** that generates upcoming sessions from a repeating pattern. Moved here from phase 2; not built.
 - **How people without Discord can join.** An open question, left unanswered on purpose because nobody needs it right now. Today Discord is the only way to get an account, and the backup email login (a future enhancement, not scheduled) is planned for existing accounts only, so the answer may change that plan.
+- **In-app messages between players and DMs**, with block and report. Taken out of phase 4 (owner, 2027-01-01) and not planned. Only to be looked at again if people without Discord can join, since they couldn't use Discord messages.
 - **Usability redesign of the site.** The pages work, but they need a fresh design that makes them easier to use, the campaign page's Regulars section included. It belongs with the page layout, manage page and visual style items in the parking lot in `PROGRESS.md`.
 
 **Later:** game requests (players mark nights they'd play), themes, two-way email relay.
