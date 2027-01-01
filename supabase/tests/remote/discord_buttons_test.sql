@@ -1,5 +1,5 @@
 -- Buttons in the Discord waitlist messages (migrations 20261231230000_discord_buttons and
--- 20261231233000_button_spacing):
+-- 20261231233000_button_spacing; the link's words: 20261231235800_link_wording):
 -- test for a hosted Supabase project (dev only). Everything rolls back, and the
 -- "error" starts with TEST_RESULTS. Every entry should have "ok": true.
 -- Cast: 1..6 players, 7 DM. Sessions: 1 cap 1, 2 at the same time as 1,
@@ -80,6 +80,8 @@ insert into public.signups(session_id, player_id, character_id, status, confirme
 -- ---- 1. sending ----------------------------------------------------------------
 update public.sessions set seat_cap = 2 where id = (s||1)::uuid;  -- 2 gets an offer
 perform pg_temp.t('an offer has buttons', 'select kind from private.message_buttons where message_id = pg_temp.msg(2, ''waitlist_offer'')', 'offer');
+perform pg_temp.t('the link doesn''t repeat the buttons', 'select body from public.discord_messages where id = pg_temp.msg(2, ''waitlist_offer'')', '%
+See the session %');
 perform pg_temp.t('not switched on: no extra line', 'select count(*)::text from public.claim_discord_messages(50) where body like ''%tap below%''', '0');
 update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id = (u||2)::uuid;
 perform pg_temp.t('not switched on: sent without', 'select coalesce(components::text, ''none'') from public.claim_discord_messages(50) where discord_id = ''9772''', 'none');
