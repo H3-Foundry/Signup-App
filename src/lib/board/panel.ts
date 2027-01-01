@@ -120,9 +120,9 @@ function signupMode(
       text: full
         ? `${BOARD_NOTICE.full} ${BOARD_NOTICE.noCharacterWait(s.campaign_name)}`
         : BOARD_NOTICE.noCharacter(s.campaign_name),
-      // The profile page pre-picks this campaign and, after an add or a
+      // The Characters tab pre-picks this campaign and, after an add or a
       // reactivation, sends the player straight back to this card.
-      profileHref: `/profile?campaign=${s.campaign_id}&from=${s.id}`,
+      profileHref: `/profile/characters?campaign=${s.campaign_id}&from=${s.id}`,
     };
   }
   return {

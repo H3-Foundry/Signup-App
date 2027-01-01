@@ -331,6 +331,7 @@ const CANT_REACH =
   "Then send another test.";
 
 export const DISCORD_MESSAGES = {
+  unavailable: "The app doesn't send Discord messages yet.",
   intro:
     "When you're on a waitlist and a seat opens for you, the app messages you on Discord. " +
     "Send a test now to check that messages reach you.",
