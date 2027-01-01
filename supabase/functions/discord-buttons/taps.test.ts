@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { test } from "node:test";
-import { type Answer, type Deps, handle } from "./taps.ts";
+import { type Answer, type Deps, answeredBy, handle } from "./taps.ts";
 
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const hexKey = publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex");
@@ -92,6 +92,17 @@ test("the buttons that sign up also say with which character", async () => {
     assert.equal((await handle(signed(tap(`${action}:${ID}:${character}`)), deps)).status, 200);
   }
   assert.deepEqual(asked, ["signup", "wait", "swap", "stay"].map((action) => [ID, "901", action, character]));
+});
+
+test("each button is answered by its own database function", async () => {
+  const { deps, asked } = setup();
+  for (const action of ["cant", "giveup", "keepseat"]) {
+    assert.equal((await handle(signed(tap(`${action}:${ID}`)), deps)).status, 200);
+    assert.equal(answeredBy(action), "answer_reminder_message");
+  }
+  assert.deepEqual(asked.map((a) => a[2]), ["cant", "giveup", "keepseat"]);
+  for (const action of ["take", "no", "leave", "switch", "keep"]) assert.equal(answeredBy(action), "answer_waitlist_message");
+  assert.equal(answeredBy("signup", ID), "answer_signup_message");
 });
 
 test("unknown buttons are refused", async () => {

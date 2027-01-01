@@ -88,6 +88,9 @@ export async function updateMessageSettings(_prev: FormState, formData: FormData
     ...(formData.has("has_signups") && {
       notify_signups: formData.get("notify_signups") === "on",
     }),
+    ...(formData.has("has_games") && {
+      notify_games: formData.get("notify_games") === "on",
+    }),
     ...(formData.has("has_reminders") && {
       notify_reminders: formData.get("notify_reminders") === "on",
     }),
