@@ -127,6 +127,15 @@ export function MessageSettingsForm({ current }: { current: MessageSettings }) {
             </label>
           </>
         )}
+        {current.notify_games !== null && (
+          <>
+            <input type="hidden" name="has_games" value="1" />
+            <label className="choice">
+              <input type="checkbox" name="notify_games" defaultChecked={current.notify_games} />
+              {MESSAGE_SETTINGS.games}
+            </label>
+          </>
+        )}
         {current.notify_reminders !== null && (
           <>
             <input type="hidden" name="has_reminders" value="1" />

@@ -39,8 +39,14 @@ const ONLY_FOR_THEM = 1 << 6;
 const IN_PARTS = 1 << 15; // Discord's newer format, see sender.ts
 const TEXT = 10;
 const ID = "([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})";
-const WAITLIST = new RegExp(`^(take|no|leave|switch|keep):${ID}$`); // action:message
+const SIMPLE = new RegExp(`^(take|no|leave|switch|keep|cant|giveup|keepseat):${ID}$`); // action:message
 const SIGNUP = new RegExp(`^(signup|wait|swap|stay):${ID}:${ID}$`); // action:message:character
+
+// The database function that answers a button.
+export function answeredBy(action: string, characterId?: string): string {
+  if (characterId) return "answer_signup_message";
+  return ["cant", "giveup", "keepseat"].includes(action) ? "answer_reminder_message" : "answer_waitlist_message";
+}
 
 const FAILED = {
   content: "Something went wrong. Check your signup on the site, with the link in the message.",
@@ -78,7 +84,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const tap = JSON.parse(body) as Interaction;
   if (tap.type === PING) return reply(PONG);
 
-  const match = WAITLIST.exec(tap.data?.custom_id ?? "") ?? SIGNUP.exec(tap.data?.custom_id ?? "");
+  const match = SIMPLE.exec(tap.data?.custom_id ?? "") ?? SIGNUP.exec(tap.data?.custom_id ?? "");
   const discordId = tap.user?.id ?? tap.member?.user?.id;
   if (tap.type !== BUTTON || !match || !discordId) return new Response(null, { status: 400 });
 

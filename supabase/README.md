@@ -28,6 +28,8 @@ Messages are queued in `public.discord_messages` and sent by the Edge Function `
 
    Migration `20270101190000_turn_off_line_last.sql` puts text below the buttons. Deploy the new versions of both functions, under the same names, BEFORE applying it: with an older sender, Discord refuses every message with buttons.
 
+   Migration `20270101200000_game_reminders.sql` adds the button "I can't make it". Deploy the new version of `discord-buttons` BEFORE applying it: the old one refuses a tap on it.
+
    To stop sending buttons, delete that row. If Discord's checks of the address ever fail, it removes the address and emails the application's owner: taps then fail, but the links in the messages still work.
 
 The bot can only message people who share a Discord server with it. Add it with `https://discord.com/oauth2/authorize?client_id=<application id>&scope=bot&permissions=0`; whoever opens the link needs Manage Server there. If the `bot` scope is missing, Discord still says "added" but no bot joins, and messages fail with `discord_50278`. The bot always shows as offline, which is normal.
