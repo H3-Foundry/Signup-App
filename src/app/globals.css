@@ -807,6 +807,14 @@ a {
 .manage-tabs a[aria-current="page"] {
   border-bottom-color: currentColor;
 }
+/* Three longer labels: keeps them on one row on a phone. */
+.profile-tabs {
+  gap: 0;
+}
+.profile-tabs a {
+  padding-inline: 0.35rem;
+  font-size: 0.95rem;
+}
 
 /* A Save button with nothing to save yet: plain, not "busy". */
 .btn.btn-idle:disabled {

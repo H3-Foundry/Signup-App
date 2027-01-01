@@ -9,8 +9,8 @@ import { PageMain } from "../PageMain";
 
 const TABS = [
   { key: "profile", href: "/profile", label: "Profile" },
-  { key: "characters", href: "/profile/characters", label: "Characters" },
-  { key: "notifications", href: "/profile/notifications", label: "Notifications" },
+  { key: "characters", href: "/profile/characters", label: "My characters" },
+  { key: "notifications", href: "/profile/notifications", label: "My notifications" },
 ] as const;
 
 export function ProfileFrame({ tab, children }: { tab: (typeof TABS)[number]["key"]; children: React.ReactNode }) {
@@ -20,7 +20,7 @@ export function ProfileFrame({ tab, children }: { tab: (typeof TABS)[number]["ke
         <Link href="/">← Session board</Link>
       </p>
       <h1>Your profile</h1>
-      <ul className="manage-tabs" aria-label="Your profile">
+      <ul className="manage-tabs profile-tabs" aria-label="Your profile">
         {TABS.map((t) => (
           <li key={t.key}>
             <Link href={t.href} aria-current={tab === t.key ? "page" : undefined}>
