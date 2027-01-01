@@ -95,6 +95,13 @@ update public.characters set name = repeat('x', 64) where id = (h||11)::uuid;
 perform pg_temp.t('Discord''s limits: 80 and 100 characters', 'select (max(length(c ->> ''label'')) || '' '' || max(length(c ->> ''custom_id''))) from jsonb_array_elements(private.signup_buttons(pg_temp.msg(1), true) #> ''{0,components}'') c', '71 78');
 update public.characters set name = 'SB1' where id = (h||11)::uuid;
 perform pg_temp.t('it goes out with them, and a line about other characters', 'select pg_temp.labels(components) || right(body, 79) from public.claim_discord_messages(50) where discord_id = ''9781''', E'Sign up as SB1\n\nOr just tap below. To sign up with a different character, use the link above.');
+update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where id = pg_temp.msg(1);
+perform pg_temp.t('the "turn off" line: not in the text, but last, below the buttons', 'select (body like ''%turn these%'') || '' '' || jsonb_array_length(components) || '' '' || (components #>> ''{0,type}'') || '' '' || (components #>> ''{1,type}'') || '' '' || (components #>> ''{2,content}'') from public.claim_discord_messages(50) where discord_id = ''9781''', 'false 3 1 14 You can turn these messages off on your profile.');
+update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where id = pg_temp.msg(1);
+update private.settings set value = 'off' where key = 'discord_buttons';
+perform pg_temp.t('without buttons: last in the text, after a blank line', 'select coalesce(components::text, ''none'') || right(body, 50) from public.claim_discord_messages(50) where discord_id = ''9781''', E'none\n\nYou can turn these messages off on your profile.');
+update private.settings set value = 'on' where key = 'discord_buttons';
+perform pg_temp.t('a message without that line: nothing below the buttons', 'select private.below_buttons(''x'')::text || private.spaced_body(''x'')', '[]x');
 perform pg_temp.t('the DM''s message has none', format('select count(*)::text from private.message_buttons b join public.discord_messages m on m.id = b.message_id where m.profile_id = %L', u||9), '0');
 update public.discord_messages set state = 'pending', attempts = 0, next_attempt_at = now() where profile_id::text like u||'_' and state = 'sending';
 

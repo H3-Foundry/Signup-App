@@ -196,7 +196,7 @@ perform pg_temp.t('...anything else is reported', 'select count(*)::text from pr
 
 -- ---- 10. permissions ---------------------------------------------------------------
 perform pg_temp.t('players and visitors can''t call any of it', $q$select count(*)::text from pg_proc p, unnest(array['anon', 'authenticated']) x
-  where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message', 'with_buttons', 'button_components', 'buttons_work', 'buttons_to_remove', 'buttons_to_send')
+  where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message', 'with_buttons', 'button_components', 'buttons_work', 'buttons_to_remove', 'buttons_to_send', 'body_above_buttons', 'below_buttons', 'spaced_body')
     and has_function_privilege(x, p.oid, 'execute')$q$, '0');
 perform pg_temp.t('the sender can', $q$select count(*)::text from pg_proc p
   where p.proname in ('answer_waitlist_message', 'claim_button_removals', 'finish_button_removal', 'claim_discord_messages', 'finish_discord_message')

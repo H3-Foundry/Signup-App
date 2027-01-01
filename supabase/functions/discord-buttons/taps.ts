@@ -23,6 +23,7 @@ type Interaction = {
   application_id: string;
   token: string;
   data?: { custom_id?: string };
+  message?: { flags?: number }; // the message with the button
   user?: { id: string }; // in a direct message
   member?: { user?: { id: string } }; // in a server
 };
@@ -35,6 +36,8 @@ const NEW_MESSAGE = 4;
 const EDIT_LATER = 6;
 const EDIT_NOW = 7;
 const ONLY_FOR_THEM = 1 << 6;
+const IN_PARTS = 1 << 15; // Discord's newer format, see sender.ts
+const TEXT = 10;
 const ID = "([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})";
 const WAITLIST = new RegExp(`^(take|no|leave|switch|keep):${ID}$`); // action:message
 const SIGNUP = new RegExp(`^(signup|wait|swap|stay):${ID}:${ID}$`); // action:message:character
@@ -45,7 +48,11 @@ const FAILED = {
 };
 
 const reply = (type: number, data?: unknown) => Response.json(data ? { type, data } : { type });
-const edited = (a: Answer) => ({ ...a, allowed_mentions: { parse: [] } }); // never pings
+// The message keeps the format it was sent in. Neither ever pings.
+const edited = (a: Answer, inParts: boolean) => ({
+  ...(inParts ? { flags: IN_PARTS, components: [{ type: TEXT, content: a.content }, ...a.components] } : a),
+  allowed_mentions: { parse: [] },
+});
 
 function fromHex(hex: string, bytes: number): Uint8Array<ArrayBuffer> | null {
   if (hex.length !== bytes * 2 || !/^[0-9a-f]+$/i.test(hex)) return null;
@@ -75,6 +82,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const discordId = tap.user?.id ?? tap.member?.user?.id;
   if (tap.type !== BUTTON || !match || !discordId) return new Response(null, { status: 400 });
 
+  const inParts = ((tap.message?.flags ?? 0) & IN_PARTS) !== 0;
   const result = deps.answer(match[2], discordId, match[1], match[3]).then(
     (answer) => ({ ok: true as const, answer }),
     (e) => {
@@ -88,7 +96,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   });
   const quick = await Promise.race([result, slow]);
   clearTimeout(timer);
-  if (quick) return quick.ok ? reply(EDIT_NOW, edited(quick.answer)) : reply(NEW_MESSAGE, FAILED);
+  if (quick) return quick.ok ? reply(EDIT_NOW, edited(quick.answer, inParts)) : reply(NEW_MESSAGE, FAILED);
 
   // Slow database: tell Discord the tap arrived, and change the message when
   // it's done. The token in the address allows that for 15 minutes.
@@ -98,7 +106,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const res = await deps.fetch(r.ok ? `${url}/messages/@original` : url, {
         method: r.ok ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(r.ok ? edited(r.answer) : FAILED),
+        body: JSON.stringify(r.ok ? edited(r.answer, inParts) : FAILED),
       });
       if (!res.ok) console.error("discord-buttons: late answer refused,", res.status);
     }).catch(() => console.error("discord-buttons: late answer not sent")),
