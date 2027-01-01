@@ -308,6 +308,8 @@ export const MESSAGE_SETTINGS = {
   remindersHint:
     "After that, you also get a message each time a player takes or gives up a seat, until the " +
     "session starts. These are sent at any hour.",
+  attendance: "Remind me when attendance isn't marked for a game",
+  attendanceHint: "One and two weeks after a game you ran. Admins hear about any game after three weeks.",
   newUsers: "Tell me when someone new joins the app",
   newUsersHint: "New users are listed under Messages either way.",
   problems: "Tell me when something in the app isn't working",
@@ -520,6 +522,7 @@ export const DB_ATTENDANCE: Record<string, string> = {
   ATTENDANCE_INCOMPLETE: "Mark everyone who had a seat before saving.",
   ATTENDANCE_CONFLICT: "Someone is marked both ways. Reload the page and try again.",
   ATTENDANCE_NOT_IN_CAMPAIGN: "Someone you added has no character in this campaign.",
+  ATTENDANCE_BAD_GUESTS: "The number of people who aren't on the site must be a whole number from 0 to 50.",
 };
 
 // Top of every page, except on production.
@@ -532,10 +535,24 @@ export const ATTENDANCE = {
   nobodyListed: "Nobody had a seat.",
   newPlayer:
     "Someone brand new? Have them sign in and add a character in this campaign. Then reload this page to add them.",
+  guests: "People who came but aren't on the site",
+  guestsHint:
+    "Just how many. If one of them joins later and adds a character in this campaign, you can add " +
+    "them here by name.",
   left: (n: number) => `${n} still to mark.`,
   saveFailed: "Couldn't save attendance",
   saved: "Attendance saved.",
   savedNobody: "Attendance saved with nobody there. A day nobody came to doesn't count toward who is a regular.",
+  savedGuestsOnly:
+    "Attendance saved. A day when nobody from the site came doesn't count toward who is a regular.",
+  didntHappen: "This game didn't happen",
+  didntHappenQuestion:
+    "Mark this game as cancelled? Players don't get a message. You can change it back on this page.",
+  didntHappenConfirm: "Yes, mark it as cancelled",
+  didntHappenFailed: "Couldn't mark the game as cancelled",
+  didntHappenChanged: "This game has changed since you opened it. Reload the page.",
+  markedCancelled: "The game is marked as cancelled.",
+  unmarked: (n: number) => `Attendance not marked (${n})`,
 };
 
 export const REGULARS = {

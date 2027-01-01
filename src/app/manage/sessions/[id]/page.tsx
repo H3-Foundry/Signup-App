@@ -17,11 +17,11 @@ import {
   toLocalParts,
   withCurrentDm,
 } from "@/lib/manage/sessions";
-import { loadAttendance } from "@/lib/manage/attendance";
+import { loadAttendance, loadAttendanceSheet } from "@/lib/manage/attendance";
 import { emptyTimesHint } from "@/lib/manage/open-times";
 import { loadSessionRule } from "@/lib/manage/regulars";
 import { SESSION_FORM } from "@/lib/messages";
-import { AttendanceForm } from "../../AttendanceForm";
+import { AttendanceForm, DidntHappenForm } from "../../AttendanceForm";
 import { RecapForm } from "../../RecapForm";
 import { SessionForm } from "../../SessionForm";
 import { managerGate } from "../../gate";
@@ -89,11 +89,12 @@ async function EditSessionContent({ params, searchParams }: Props) {
   const now = new Date();
   const ended = new Date(session.ends_at) <= now;
   const started = new Date(session.starts_at) <= now;
-  const [tables, dms, rule, attendance, told] = await Promise.all([
+  const [tables, dms, rule, attendance, sheet, told] = await Promise.all([
     loadTableOptions(supabase),
     loadDmOptions(supabase).then((all) => withCurrentDm(supabase, all, session)),
     loadSessionRule(supabase, session.id),
     started && session.status === "published" ? loadAttendance(supabase, session.id) : null,
+    started && session.status === "published" ? loadAttendanceSheet(supabase, session.id) : null,
     playersAreTold(supabase, session),
   ]);
   const tz = session.venue_timezone;
@@ -126,10 +127,16 @@ async function EditSessionContent({ params, searchParams }: Props) {
       )}
       {ended && (session.status === "draft" || !runsCampaign) && <p className="muted">This session has ended.</p>}
       {/* Null before the session starts, and on a database without attendance. */}
-      {attendance && (
+      {attendance && sheet && (
         <section className="profile-section" aria-labelledby="attendance-heading">
           <h2 id="attendance-heading">Attendance</h2>
-          <AttendanceForm sessionId={session.id} people={attendance} />
+          <AttendanceForm
+            sessionId={session.id}
+            people={attendance}
+            marked={sheet.marked}
+            guests={sheet.guests}
+          />
+          {ended && !sheet.marked && <DidntHappenForm sessionId={session.id} />}
         </section>
       )}
       {/* Recap before the details once the session has started: that's what the DM comes

@@ -4,9 +4,11 @@
 // count as coming. The database refuses a save that leaves out someone who
 // had a seat.
 import { startTransition, useActionState, useState } from "react";
+import { Result, submitWithoutReset } from "../forms";
 import type { AttendancePerson } from "@/lib/manage/attendance";
 import { ATTENDANCE } from "@/lib/messages";
-import { saveAttendance } from "./session-actions";
+import { ConfirmDeleteButton } from "./FormButtons";
+import { markDidntHappen, saveAttendance } from "./session-actions";
 
 type Marks = Record<string, "came" | "absent">;
 
@@ -17,17 +19,30 @@ function initialMarks(people: AttendancePerson[]): Marks {
 }
 
 // Order-independent, to compare with what was last saved.
-const key = (marks: Marks) => JSON.stringify(Object.entries(marks).sort());
+const key = (marks: Marks, guests: string) =>
+  JSON.stringify([Object.entries(marks).sort(), Number(guests || 0)]);
 
-export function AttendanceForm({ sessionId, people }: { sessionId: string; people: AttendancePerson[] }) {
+export function AttendanceForm({
+  sessionId,
+  people,
+  marked,
+  guests: savedGuests,
+}: {
+  sessionId: string;
+  people: AttendancePerson[];
+  marked: boolean; // attendance has been saved before
+  guests: number | null; // null = this database can't store it
+}) {
   const [marks, setMarks] = useState<Marks>(() => initialMarks(people));
-  const [saved, setSaved] = useState(() => key(initialMarks(people)));
+  const [guests, setGuests] = useState(String(savedGuests ?? 0));
+  // Null until the first save: then even "nobody came" is something to save.
+  const [saved, setSaved] = useState(() => (marked ? key(initialMarks(people), guests) : null));
   // What the last save sent: its result is hidden once the marks change.
   const [sent, setSent] = useState("");
   const [state, action, pending] = useActionState(
     async (prev: Awaited<ReturnType<typeof saveAttendance>>, data: FormData) => {
       const result = await saveAttendance(prev, data);
-      if (result?.ok) setSaved(key(marks));
+      if (result?.ok) setSaved(key(marks, guests));
       return result;
     },
     null,
@@ -36,7 +51,9 @@ export function AttendanceForm({ sessionId, people }: { sessionId: string; peopl
   const listed = people.filter((p) => p.had_seat || marks[p.player_id]);
   const others = people.filter((p) => !p.had_seat && !marks[p.player_id]);
   const left = listed.filter((p) => !marks[p.player_id]).length;
-  const dirty = key(marks) !== saved;
+  const current = key(marks, guests);
+  // Not marked yet: nothing to save until someone is marked or there is nobody to mark.
+  const dirty = saved === null ? left === 0 || Object.keys(marks).length > 0 : current !== saved;
 
   const mark = (id: string, value: "came" | "absent") => setMarks((m) => ({ ...m, [id]: value }));
   const remove = (id: string) =>
@@ -49,7 +66,7 @@ export function AttendanceForm({ sessionId, people }: { sessionId: string; peopl
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        setSent(key(marks));
+        setSent(current);
         startTransition(() => action(data));
       }}
     >
@@ -111,7 +128,27 @@ export function AttendanceForm({ sessionId, people }: { sessionId: string; peopl
           </select>
         </>
       )}
-      <p className="muted hint">{ATTENDANCE.newPlayer}</p>
+      {savedGuests === null ? (
+        <p className="muted hint">{ATTENDANCE.newPlayer}</p>
+      ) : (
+        <>
+          <label htmlFor="guests">{ATTENDANCE.guests}</label>
+          <input
+            id="guests"
+            name="guests"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={50}
+            className="short-number"
+            value={guests}
+            disabled={pending}
+            aria-describedby="guests_hint"
+            onChange={(e) => setGuests(e.target.value)}
+          />
+          <p className="muted hint" id="guests_hint">{ATTENDANCE.guestsHint}</p>
+        </>
+      )}
       {left > 0 && <p className="muted hint">{ATTENDANCE.left(left)}</p>}
       <p>
         <button
@@ -123,11 +160,30 @@ export function AttendanceForm({ sessionId, people }: { sessionId: string; peopl
           {pending ? "Saving…" : "Save attendance"}
         </button>
       </p>
-      {state && !pending && key(marks) === sent && (
+      {state && !pending && current === sent && (
         <p role={state.ok ? "status" : "alert"} className={state.ok ? "muted" : "error"}>
           {state.message}
         </p>
       )}
+    </form>
+  );
+}
+
+// For a game that is over and not marked: cancels it, then goes to the Manage
+// page, where the other unmarked games are.
+export function DidntHappenForm({ sessionId }: { sessionId: string }) {
+  const [state, action, pending] = useActionState(markDidntHappen, null);
+  return (
+    <form action={action} onSubmit={submitWithoutReset(action)}>
+      <input type="hidden" name="session_id" value={sessionId} />
+      <ConfirmDeleteButton
+        label={ATTENDANCE.didntHappen}
+        question={ATTENDANCE.didntHappenQuestion}
+        confirmLabel={ATTENDANCE.didntHappenConfirm}
+        pending={pending}
+        pendingLabel="Saving…"
+      />
+      <Result state={state} />
     </form>
   );
 }

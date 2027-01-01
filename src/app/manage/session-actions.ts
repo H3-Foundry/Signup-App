@@ -556,13 +556,52 @@ export async function saveAttendance(_prev: FormState, formData: FormData): Prom
       .filter(([k, v]) => k.startsWith("mark_") && v === value)
       .map(([k]) => k.slice("mark_".length));
   const came = marked("came");
+  // The field is missing on a database that can't store the number.
+  const guestsText = formData.has("guests") ? textField(formData, "guests") || "0" : null;
+  if (guestsText !== null && !/^\d{1,2}$/.test(guestsText)) {
+    return { ok: false, message: DB_ATTENDANCE.ATTENDANCE_BAD_GUESTS };
+  }
+  const guests = Number(guestsText ?? 0);
   const { error } = await supabase.rpc("save_attendance", {
     p_session_id: textField(formData, "session_id"),
     p_came: came,
     p_absent: marked("absent"),
+    ...(guestsText !== null && { p_guests: guests }),
   });
   if (error) return { ok: false, message: dbMessage(DB_ATTENDANCE, error.message, ATTENDANCE.saveFailed) };
 
   refresh();
-  return { ok: true, message: came.length > 0 ? ATTENDANCE.saved : ATTENDANCE.savedNobody };
+  const message =
+    came.length > 0 ? ATTENDANCE.saved : guests > 0 ? ATTENDANCE.savedGuestsOnly : ATTENDANCE.savedNobody;
+  return { ok: true, message };
+}
+
+// "This game didn't happen": cancels a game that is over and has no attendance.
+// Nobody gets a message, because the game's time has passed.
+export async function markDidntHappen(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { supabase, userId } = await signedInClient();
+  if (!userId) return { ok: false, message: SESSION_FORM.signedOut };
+
+  const sessionId = textField(formData, "session_id");
+  const { data: sheet, error: sheetError } = await supabase
+    .from("attendance_sheets")
+    .select("id")
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (sheetError) return { ok: false, message: `${ATTENDANCE.didntHappenFailed}: ${sheetError.message}` };
+  if (sheet) return { ok: false, message: ATTENDANCE.didntHappenChanged };
+
+  // RLS: zero rows updated means this user doesn't manage the session, or it
+  // was changed meanwhile.
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ status: "cancelled" })
+    .eq("id", sessionId)
+    .eq("status", "published")
+    .lte("ends_at", new Date().toISOString())
+    .select("id");
+  if (error) return { ok: false, message: dbError(error, ATTENDANCE.didntHappenFailed) };
+  if (!data?.length) return { ok: false, message: ATTENDANCE.didntHappenChanged };
+
+  redirect("/manage?cancelled=1");
 }

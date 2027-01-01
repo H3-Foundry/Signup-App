@@ -851,6 +851,10 @@ a {
   gap: 0 1.5rem;
 }
 
+.page input.short-number {
+  width: 6rem;
+}
+
 /* "Test site" strip above the navigation, everywhere but production. */
 .test-banner {
   padding: 0.4rem 1.25rem;

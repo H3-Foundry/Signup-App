@@ -151,6 +151,21 @@ export function MessageSettingsForm({ current }: { current: MessageSettings }) {
             <p className="muted hint" id="reminders_hint">{MESSAGE_SETTINGS.remindersHint}</p>
           </>
         )}
+        {current.notify_attendance !== null && (
+          <>
+            <input type="hidden" name="has_attendance" value="1" />
+            <label className="choice">
+              <input
+                type="checkbox"
+                name="notify_attendance"
+                defaultChecked={current.notify_attendance}
+                aria-describedby="attendance_hint"
+              />
+              {MESSAGE_SETTINGS.attendance}
+            </label>
+            <p className="muted hint" id="attendance_hint">{MESSAGE_SETTINGS.attendanceHint}</p>
+          </>
+        )}
         {current.notify_new_users !== null && (
           <>
             <input type="hidden" name="has_new_users" value="1" />
